@@ -14,7 +14,7 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 3. Une fois le projet ouvert : menu **Snow Rush → Setup → Tout configurer (projet + scène d'essai)**.
    - configure le projet pour le mobile (paysage, IL2CPP/ARM64, espace linéaire) ;
    - crée le pipeline URP avec trois profils de qualité (Low / Medium / High) ;
-   - active l'Input System (Unity demande alors un **redémarrage** : acceptez, puis relancez l'étape 2 du menu si la scène n'a pas été générée) ;
+   - active le nouvel Input System si nécessaire (Unity demande alors un **redémarrage** : acceptez) ;
    - génère la scène `Assets/SnowRush/Scenes/Phase1_Playground.unity`.
 4. Appuyer sur **Play**.
 

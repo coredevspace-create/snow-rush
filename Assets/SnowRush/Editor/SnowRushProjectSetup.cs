@@ -129,8 +129,9 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>
-        /// Active les deux systèmes d'entrée ("Both"). Le code du jeu utilise le nouvel Input System
-        /// quand il est disponible ; l'ancien reste un repli. Unity demande un redémarrage.
+        /// Active le nouvel Input System si le projet n'utilise encore que l'ancien Input Manager
+        /// (déprécié dans Unity 6.x). Un réglage déjà sur "nouveau" ou "les deux" est conservé.
+        /// Unity demande un redémarrage après modification.
         /// </summary>
         private static void ConfigureInputHandling()
         {
@@ -138,10 +139,10 @@ namespace SnowRush.EditorTools
             if (assets == null || assets.Length == 0) return;
             var so = new SerializedObject(assets[0]);
             var prop = so.FindProperty("activeInputHandler");
-            if (prop == null || prop.intValue == 2) return;
-            prop.intValue = 2;
+            if (prop == null || prop.intValue != 0) return; // 0 = ancien uniquement, 1 = nouveau, 2 = les deux
+            prop.intValue = 1;
             so.ApplyModifiedProperties();
-            Debug.Log("[SnowRush] Gestion des entrées réglée sur 'Both'. Redémarrez Unity pour l'appliquer.");
+            Debug.Log("[SnowRush] Gestion des entrées réglée sur 'Input System Package (New)'. Redémarrez Unity pour l'appliquer.");
         }
     }
 
