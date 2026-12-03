@@ -10,7 +10,7 @@ namespace SnowRush.Player
     public sealed class UnityGroundProbe : IGroundProbe
     {
         private readonly RaycastHit[] _hits = new RaycastHit[12];
-        private readonly Dictionary<int, (bool ignore, SurfaceKind surface)> _colliderInfo = new Dictionary<int, (bool, SurfaceKind)>();
+        private readonly Dictionary<Collider, (bool ignore, SurfaceKind surface)> _colliderInfo = new Dictionary<Collider, (bool, SurfaceKind)>();
 
         public LayerMask Mask { get; set; }
 
@@ -50,12 +50,11 @@ namespace SnowRush.Player
 
         private (bool ignore, SurfaceKind surface) GetInfo(Collider c)
         {
-            int id = c.GetInstanceID();
-            if (_colliderInfo.TryGetValue(id, out var info)) return info;
+            if (_colliderInfo.TryGetValue(c, out var info)) return info;
             var obstacle = c.GetComponentInParent<Obstacle>();
             var surface = c.GetComponentInParent<SnowSurface>();
             info = (obstacle != null && !obstacle.landable, surface != null ? surface.kind : SurfaceKind.Groomed);
-            _colliderInfo[id] = info;
+            _colliderInfo[c] = info;
             return info;
         }
 
