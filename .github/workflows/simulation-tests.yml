@@ -1,0 +1,18 @@
+name: Simulation tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Tests de la physique de glisse
+        run: dotnet test Tools/SimulationTests
+      - name: Compilation des scripts runtime (références UnityEngine)
+        run: dotnet build Tools/RuntimeCompileCheck

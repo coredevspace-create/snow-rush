@@ -1,0 +1,391 @@
+using System.Collections.Generic;
+using SnowRush.CameraSystem;
+using SnowRush.Controls;
+using SnowRush.Core;
+using SnowRush.Data;
+using SnowRush.DebugTools;
+using SnowRush.Level;
+using SnowRush.Player;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using CameraSettings = SnowRush.Data.CameraSettings;
+
+namespace SnowRush.EditorTools
+{
+    /// <summary>
+    /// Génère la scène "Phase1_Playground" : une longue pente enneigée avec tremplins, sapins,
+    /// rochers, montagnes en arrière-plan, le rider provisoire, la caméra de poursuite et l'éclairage.
+    /// Objectif : régler la sensation de glisse (Phase 1). La scène peut être régénérée à tout moment.
+    /// </summary>
+    public static class PlaygroundSceneBuilder
+    {
+        public const string ScenePath = SnowRushProjectSetup.Root + "/Scenes/Phase1_Playground.unity";
+        private const string SettingsFolder = SnowRushProjectSetup.Root + "/Settings/Gameplay";
+        private const string MeshFolder = SnowRushProjectSetup.Root + "/Art/Placeholder/Meshes";
+
+        [MenuItem("Snow Rush/Setup/2. Générer la scène d'essai (Phase 1)", priority = 2)]
+        public static void BuildPlayground()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorFolders.Ensure(SnowRushProjectSetup.Root + "/Scenes");
+            EditorFolders.Ensure(SettingsFolder);
+            EditorFolders.Ensure(MeshFolder);
+
+            var mats = PlaceholderMaterials.CreateAll();
+            var physicsSettings = LoadOrCreate<SnowboardPhysicsSettings>(SettingsFolder + "/SnowboardPhysics_Default.asset");
+            var cameraSettings = LoadOrCreate<CameraSettings>(SettingsFolder + "/Camera_Default.asset");
+            var controlSettings = LoadOrCreate<ControlSettings>(SettingsFolder + "/Controls_Default.asset");
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var rnd = new System.Random(1234);
+
+            var sun = BuildLighting(mats);
+            var terrain = BuildTerrain(mats);
+            var kickerZones = BuildKickers(terrain, mats);
+            BuildTrees(terrain, mats, rnd, kickerZones);
+            BuildRocks(terrain, mats, rnd, kickerZones);
+            BuildBackdrop(terrain, mats);
+
+            var player = BuildPlayer(terrain, mats, physicsSettings, controlSettings);
+            var cam = BuildCamera(player, cameraSettings, mats);
+            BuildPostProcessing();
+
+            var systems = new GameObject("Systems");
+            systems.AddComponent<GameBootstrap>();
+            var hud = systems.AddComponent<RiderDebugHud>();
+            SetRef(hud, "player", player);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddSceneToBuild(ScenePath);
+            Selection.activeGameObject = player.gameObject;
+            Debug.Log("[SnowRush] Scène d'essai générée : " + ScenePath + ". Appuyez sur Play. " +
+                      "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter. Clavier : flèches/QD, Espace.");
+        }
+
+        // ------------------------------------------------------------------ Éclairage
+
+        private static Light BuildLighting(PlaceholderMaterials mats)
+        {
+            var sunGo = new GameObject("Sun");
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.94f, 0.86f);
+            sun.intensity = 1.5f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.75f;
+            sunGo.transform.rotation = Quaternion.Euler(32f, 145f, 0f); // soleil de face/côté : neige contrastée
+
+            if (mats.Skybox != null) RenderSettings.skybox = mats.Skybox;
+            RenderSettings.sun = sun;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.92f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.9f);
+            RenderSettings.ambientGroundColor = new Color(0.55f, 0.58f, 0.68f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.76f, 0.84f, 0.96f);
+            RenderSettings.fogStartDistance = 140f;
+            RenderSettings.fogEndDistance = 1900f;
+            return sun;
+        }
+
+        // ------------------------------------------------------------------ Terrain et modules
+
+        private static SlopeTerrain BuildTerrain(PlaceholderMaterials mats)
+        {
+            var go = new GameObject("SlopeTerrain", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+            go.isStatic = true;
+            var terrain = go.AddComponent<SlopeTerrain>();
+            go.AddComponent<SnowSurface>();
+            go.GetComponent<MeshRenderer>().sharedMaterial = mats.Snow;
+            terrain.Generate();
+            return terrain;
+        }
+
+        /// <summary>Place des tremplins de tailles croissantes ; renvoie leurs zones (z) pour éviter d'y mettre des obstacles.</summary>
+        private static List<Vector2> BuildKickers(SlopeTerrain terrain, PlaceholderMaterials mats)
+        {
+            var parent = new GameObject("Kickers").transform;
+            var zones = new List<Vector2>();
+            // (x, z, largeur, longueur, hauteur)
+            var specs = new (float x, float z, float w, float l, float h)[]
+            {
+                (0f, 110f, 5f, 5f, 1.1f),
+                (0f, 210f, 6f, 7f, 2f),
+                (0f, 330f, 7f, 9f, 3f),
+                (-14f, 450f, 6f, 7f, 2f),
+                (14f, 450f, 6f, 7f, 2.4f),
+                (0f, 600f, 8f, 10f, 3.6f),
+                (-16f, 760f, 6f, 7f, 2.2f),
+                (16f, 810f, 6f, 8f, 2.8f),
+                (0f, 960f, 9f, 11f, 4.2f),
+                (0f, 1120f, 7f, 8f, 2.6f),
+            };
+            int i = 0;
+            foreach (var s in specs)
+            {
+                var go = new GameObject($"Kicker_{i++:00} ({s.h:0.0} m)", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                go.transform.SetParent(parent, false);
+                var k = go.AddComponent<KickerRamp>();
+                k.width = s.w; k.length = s.l; k.height = s.h;
+                go.AddComponent<SnowSurface>();
+                go.GetComponent<MeshRenderer>().sharedMaterial = mats.SnowPacked;
+                Vector3 p = terrain.SampleWorld(s.x, s.z);
+                Vector3 n = terrain.NormalWorld(s.x, s.z);
+                go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.forward, n), n));
+                k.Build();
+                zones.Add(new Vector2(s.z - 30f, s.z + s.l + 45f));
+            }
+            return zones;
+        }
+
+        private static bool InZone(List<Vector2> zones, float z)
+        {
+            foreach (var zone in zones) if (z >= zone.x && z <= zone.y) return true;
+            return false;
+        }
+
+        private static void BuildTrees(SlopeTerrain terrain, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
+        {
+            var parent = new GameObject("Trees").transform;
+            var treeMesh = SaveMesh(ProceduralMeshes.SnowyTree(), MeshFolder + "/SnowyTree.asset");
+            var materials = new[] { mats.TreeTrunk, mats.TreeFoliage, mats.MountainSnow };
+            float half = terrain.width * 0.5f;
+            float rideHalf = terrain.rideableWidth * 0.5f;
+
+            // Forêt dense sur les bords relevés (décor + limites naturelles).
+            for (int i = 0; i < 260; i++)
+            {
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float x = side * Mathf.Lerp(rideHalf + 4f, half - 2f, (float)rnd.NextDouble());
+                float z = (float)rnd.NextDouble() * (terrain.length - 20f) + 10f;
+                PlaceTree(parent, terrain, treeMesh, materials, x, z, Mathf.Lerp(7f, 13f, (float)rnd.NextDouble()), rnd);
+            }
+
+            // Quelques sapins isolés sur la piste : de vrais obstacles à éviter.
+            int placed = 0;
+            for (int attempt = 0; attempt < 400 && placed < 34; attempt++)
+            {
+                float z = Mathf.Lerp(140f, terrain.length - 60f, (float)rnd.NextDouble());
+                if (InZone(kickerZones, z)) continue;
+                float x = Mathf.Lerp(-rideHalf + 4f, rideHalf - 4f, (float)rnd.NextDouble());
+                PlaceTree(parent, terrain, treeMesh, materials, x, z, Mathf.Lerp(6f, 10f, (float)rnd.NextDouble()), rnd);
+                placed++;
+            }
+        }
+
+        private static void PlaceTree(Transform parent, SlopeTerrain terrain, Mesh mesh, Material[] materials, float x, float z, float height, System.Random rnd)
+        {
+            var go = new GameObject("Tree", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.position = terrain.SampleWorld(x, z) - Vector3.up * 0.3f;
+            go.transform.rotation = Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f);
+            float w = height * Mathf.Lerp(0.85f, 1.1f, (float)rnd.NextDouble());
+            go.transform.localScale = new Vector3(w, height, w);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterials = materials;
+            go.isStatic = true;
+
+            // Collider : tronc + base du feuillage (on peut frôler les branches hautes).
+            var col = go.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.25f, 0f);
+            col.height = 0.5f;
+            col.radius = 0.07f;
+            go.AddComponent<Obstacle>();
+        }
+
+        private static void BuildRocks(SlopeTerrain terrain, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
+        {
+            var parent = new GameObject("Rocks").transform;
+            float rideHalf = terrain.rideableWidth * 0.5f;
+            int placed = 0;
+            for (int attempt = 0; attempt < 300 && placed < 26; attempt++)
+            {
+                float z = Mathf.Lerp(160f, terrain.length - 60f, (float)rnd.NextDouble());
+                if (InZone(kickerZones, z)) continue;
+                float x = Mathf.Lerp(-rideHalf, rideHalf, (float)rnd.NextDouble());
+                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                go.name = "Rock";
+                go.transform.SetParent(parent, false);
+                float s = Mathf.Lerp(1.2f, 2.6f, (float)rnd.NextDouble());
+                go.transform.position = terrain.SampleWorld(x, z) - Vector3.up * s * 0.2f;
+                go.transform.rotation = Quaternion.Euler((float)rnd.NextDouble() * 30f, (float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 30f);
+                go.transform.localScale = new Vector3(s * 1.3f, s * 0.75f, s);
+                go.GetComponent<Renderer>().sharedMaterial = mats.Rock;
+                go.AddComponent<Obstacle>();
+                go.isStatic = true;
+                placed++;
+            }
+        }
+
+        /// <summary>Montagnes lointaines (sans collision) pour donner de la profondeur au paysage.</summary>
+        private static void BuildBackdrop(SlopeTerrain terrain, PlaceholderMaterials mats)
+        {
+            var parent = new GameObject("Backdrop").transform;
+            var meshes = new Mesh[4];
+            for (int i = 0; i < meshes.Length; i++) meshes[i] = SaveMesh(ProceduralMeshes.Mountain(100 + i), $"{MeshFolder}/Mountain_{i}.asset");
+
+            float midY = terrain.SampleWorld(0f, terrain.length * 0.5f).y;
+            var spots = new (float x, float z, float r, float h)[]
+            {
+                (-520f, 200f, 380f, 520f), (-700f, 750f, 450f, 640f), (-560f, 1350f, 420f, 560f),
+                (540f, 350f, 400f, 560f), (720f, 950f, 480f, 700f), (560f, 1500f, 380f, 520f),
+                (-250f, 2300f, 520f, 760f), (300f, 2400f, 560f, 820f), (0f, 2700f, 600f, 900f),
+                (-900f, 1900f, 500f, 620f), (950f, 2000f, 520f, 660f),
+            };
+            int idx = 0;
+            foreach (var s in spots)
+            {
+                var go = new GameObject("Mountain", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(parent, false);
+                go.transform.position = new Vector3(s.x, midY - 260f - s.z * 0.12f, s.z);
+                go.transform.rotation = Quaternion.Euler(0f, idx * 47f, 0f);
+                go.transform.localScale = new Vector3(s.r, s.h, s.r);
+                go.GetComponent<MeshFilter>().sharedMesh = meshes[idx % meshes.Length];
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = mats.MountainSnow;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                go.isStatic = true;
+                idx++;
+            }
+        }
+
+        // ------------------------------------------------------------------ Joueur et caméra
+
+        private static PlayerController BuildPlayer(SlopeTerrain terrain, PlaceholderMaterials mats,
+                                                    SnowboardPhysicsSettings physics, ControlSettings controls)
+        {
+            var go = new GameObject("Player");
+            go.transform.position = terrain.SampleWorld(0f, 8f) + Vector3.up * 0.3f;
+            go.transform.rotation = Quaternion.identity;
+
+            var router = go.AddComponent<RiderInputRouter>();
+            SetRef(router, "controlSettings", controls);
+
+            var controller = go.AddComponent<PlayerController>();
+            SetRef(controller, "physicsSettings", physics);
+            SetRef(controller, "input", router);
+
+            var rig = PlaceholderRiderBuilder.Build(go.transform, mats.Rider);
+            SetRef(rig.GetComponent<RiderPoseAnimator>(), "player", controller);
+
+            var fx = go.AddComponent<RiderEffects>();
+            SetRef(fx, "player", controller);
+            SetRef(fx, "rig", rig);
+            SetRef(fx, "snowParticleMaterial", mats.Particle);
+            SetRef(fx, "trackMaterial", mats.Track);
+            return controller;
+        }
+
+        private static Camera BuildCamera(PlayerController player, CameraSettings settings, PlaceholderMaterials mats)
+        {
+            var go = new GameObject("Main Camera");
+            go.tag = "MainCamera";
+            var cam = go.AddComponent<Camera>();
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 3500f;
+            cam.fieldOfView = settings.fov;
+            go.AddComponent<AudioListener>();
+            go.transform.position = player.transform.position + new Vector3(0f, 2.5f, -6f);
+
+            var additional = cam.GetUniversalAdditionalCameraData();
+            if (additional != null) additional.renderPostProcessing = true;
+
+            var follow = go.AddComponent<RiderCameraController>();
+            SetRef(follow, "target", player);
+            SetRef(follow, "settings", settings);
+
+            var snowGo = new GameObject("AmbientSnowfall");
+            var snow = snowGo.AddComponent<AmbientSnowfall>();
+            SetRef(snow, "follow", go.transform);
+            SetRef(snow, "flakeMaterial", mats.Particle);
+            return cam;
+        }
+
+        /// <summary>Post-traitement léger : tonemapping, bloom discret (reflets sur la neige), vignette.</summary>
+        private static void BuildPostProcessing()
+        {
+            string path = SnowRushProjectSetup.Root + "/Settings/Rendering/PostProcess_Day.asset";
+            EditorFolders.Ensure(SnowRushProjectSetup.RenderingFolder);
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+
+                var tonemap = profile.Add<Tonemapping>(true);
+                tonemap.mode.Override(TonemappingMode.ACES);
+                var bloom = profile.Add<Bloom>(true);
+                bloom.intensity.Override(0.35f);
+                bloom.threshold.Override(1.05f);
+                var color = profile.Add<ColorAdjustments>(true);
+                color.postExposure.Override(0.25f);
+                color.saturation.Override(12f);
+                color.contrast.Override(8f);
+                var vignette = profile.Add<Vignette>(true);
+                vignette.intensity.Override(0.18f);
+
+                foreach (var component in profile.components)
+                {
+                    component.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                    AssetDatabase.AddObjectToAsset(component, profile);
+                }
+                AssetDatabase.SaveAssets();
+            }
+
+            var go = new GameObject("PostProcessVolume");
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
+        }
+
+        // ------------------------------------------------------------------ Utilitaires
+
+        private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        private static Mesh SaveMesh(Mesh mesh, string path)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null)
+            {
+                Object.DestroyImmediate(mesh);
+                return existing;
+            }
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        /// <summary>Renseigne un champ [SerializeField] privé d'un composant.</summary>
+        private static void SetRef(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null)
+            {
+                Debug.LogError($"[SnowRush] Champ '{field}' introuvable sur {target.GetType().Name}.");
+                return;
+            }
+            prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddSceneToBuild(string path)
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (scenes.Exists(s => s.path == path)) return;
+            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}
