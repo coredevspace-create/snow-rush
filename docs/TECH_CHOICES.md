@@ -2,7 +2,7 @@
 
 ## Moteur et rendu
 
-- **Unity 6 LTS (6000.0.x)** : version à support long terme, stable pour une production mobile.
+- **Unity 6.6 (6000.6.x)** pour le développement ; passage à la version LTS suivante (6.7 LTS) avant la publication pour bénéficier du support long terme.
 - **URP** : pipeline conçu pour le mobile. Trois profils générés (`Assets/SnowRush/Settings/Rendering`) :
 
   | Profil | Render scale | Ombres | MSAA | HDR |

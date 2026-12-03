@@ -8,9 +8,9 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 
 ## Démarrer
 
-1. Installer **Unity 6 LTS (6000.0.x)** via Unity Hub, avec les modules *Android Build Support* et/ou *iOS Build Support*.
+1. Installer **Unity 6.6 (6000.6.12f1)** via Unity Hub (passage à la prochaine LTS avant publication), avec les modules *Android Build Support* et/ou *iOS Build Support*.
 2. Unity Hub → *Add project from disk* → sélectionner ce dossier.
-   Si votre version 6000.0.x diffère de celle indiquée dans `ProjectSettings/ProjectVersion.txt`, acceptez la mise à jour.
+   Si votre version de Unity 6 diffère de celle indiquée dans `ProjectSettings/ProjectVersion.txt`, acceptez la mise à jour.
 3. Une fois le projet ouvert : menu **Snow Rush → Setup → Tout configurer (projet + scène d'essai)**.
    - configure le projet pour le mobile (paysage, IL2CPP/ARM64, espace linéaire) ;
    - crée le pipeline URP avec trois profils de qualité (Low / Medium / High) ;
