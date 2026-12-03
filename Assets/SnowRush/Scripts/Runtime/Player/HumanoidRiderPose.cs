@@ -1,0 +1,208 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SnowRush.Player
+{
+    /// <summary>
+    /// Fait suivre à un personnage humanoïde skinné (ex. : personnage Mixamo importé en "Humanoid")
+    /// la pose procédurale calculée par <see cref="RiderPoseAnimator"/> : bassin, flexion du buste,
+    /// contre-rotation des épaules, tête, jambes (IK deux os, pieds à plat sur la planche) et bras.
+    ///
+    /// Chaque frame, les os repartent de la pose de référence (T-pose de l'import) puis sont orientés :
+    /// aucune dérive possible, et aucun Animator Controller n'est nécessaire. Quand le modèle final aura
+    /// ses animations, cette couche servira d'IK de pieds et de couche additive.
+    ///
+    /// Le modèle est mis à l'échelle pour que la longueur de ses jambes corresponde au gabarit du rig
+    /// (la physique et la caméra ne changent pas).
+    /// </summary>
+    [DefaultExecutionOrder(100)] // après RiderPoseAnimator (LateUpdate).
+    public sealed class HumanoidRiderPose : MonoBehaviour
+    {
+        [SerializeField] private RiderRig rig;
+        [SerializeField] private RiderPoseAnimator pose;
+        [SerializeField] private Animator animator;
+        [Tooltip("Masque le corps provisoire en primitives (la planche reste visible).")]
+        [SerializeField] private bool hidePlaceholderBody = true;
+        [Tooltip("Rotation des pieds sur la planche (degrés) : avant / arrière, comme les fixations.")]
+        [SerializeField] private float frontFootAngle = 15f, backFootAngle = -10f;
+        [Tooltip("Part de la contre-rotation portée par le haut du buste (le bassin garde le reste).")]
+        [Range(0f, 1f)] [SerializeField] private float shoulderTwistShare = 0.6f;
+
+        private sealed class Chain
+        {
+            public Transform upper, lower, end;
+            public Vector3 poleLocal; // direction de l'articulation (genou/coude) dans l'espace de 'upper', en pose de référence
+        }
+
+        private readonly Dictionary<Transform, Quaternion> _bindLocal = new Dictionary<Transform, Quaternion>();
+        private Transform _hips, _spine, _chest, _head;
+        private Chain _leftLeg, _rightLeg, _leftArm, _rightArm;
+        private Quaternion _hipsRel, _headRel, _leftFootRel, _rightFootRel;
+        private float _hipsAboveLegs;
+        private bool _ready;
+
+        public void Configure(RiderRig riderRig, RiderPoseAnimator poseAnimator, Animator humanoid)
+        {
+            rig = riderRig;
+            pose = poseAnimator;
+            animator = humanoid;
+        }
+
+        private void Awake()
+        {
+            if (rig == null) rig = GetComponentInParent<RiderRig>();
+            if (pose == null && rig != null) pose = rig.GetComponent<RiderPoseAnimator>();
+            if (animator == null) animator = GetComponentInChildren<Animator>();
+            _ready = Initialize();
+            if (_ready && hidePlaceholderBody) HidePlaceholder();
+        }
+
+        private bool Initialize()
+        {
+            if (rig == null || pose == null || animator == null || !animator.isHuman)
+            {
+                Debug.LogWarning("[SnowRush] HumanoidRiderPose : il faut un RiderRig, un RiderPoseAnimator et un Animator " +
+                                 "dont l'avatar est 'Humanoid' (réglage d'import du FBX : Rig > Animation Type = Humanoid).", this);
+                return false;
+            }
+
+            Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
+            _hips = B(HumanBodyBones.Hips);
+            _spine = B(HumanBodyBones.Spine);
+            _chest = B(HumanBodyBones.UpperChest) ?? B(HumanBodyBones.Chest) ?? _spine;
+            _head = B(HumanBodyBones.Head);
+            var lUp = B(HumanBodyBones.LeftUpperLeg); var lLow = B(HumanBodyBones.LeftLowerLeg); var lFoot = B(HumanBodyBones.LeftFoot);
+            var rUp = B(HumanBodyBones.RightUpperLeg); var rLow = B(HumanBodyBones.RightLowerLeg); var rFoot = B(HumanBodyBones.RightFoot);
+            if (_hips == null || _spine == null || _head == null || lUp == null || lLow == null || lFoot == null || rUp == null || rLow == null || rFoot == null)
+            {
+                Debug.LogWarning("[SnowRush] HumanoidRiderPose : os manquants dans l'avatar.", this);
+                return false;
+            }
+
+            // Plus d'animation Mecanim : la pose est entièrement procédurale.
+            animator.enabled = false;
+            Transform root = animator.transform;
+
+            // Mise à l'échelle : longueur de jambe du modèle = gabarit du rig.
+            float legLength = Vector3.Distance(lUp.position, lLow.position) + Vector3.Distance(lLow.position, lFoot.position);
+            float target = rig.thighLength + rig.shinLength;
+            float worldScale = rig.bodyRoot != null ? rig.bodyRoot.lossyScale.y : 1f;
+            if (legLength > 1e-3f) root.localScale *= target * worldScale / legLength;
+
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) _bindLocal[t] = t.localRotation;
+
+            Quaternion rootInv = Quaternion.Inverse(root.rotation);
+            _hipsRel = rootInv * _hips.rotation;
+            _headRel = rootInv * _head.rotation;
+            _leftFootRel = rootInv * lFoot.rotation;
+            _rightFootRel = rootInv * rFoot.rotation;
+            _hipsAboveLegs = (_hips.position.y - (lUp.position.y + rUp.position.y) * 0.5f) / Mathf.Max(1e-4f, worldScale);
+
+            _leftLeg = MakeChain(lUp, lLow, lFoot, root.forward);
+            _rightLeg = MakeChain(rUp, rLow, rFoot, root.forward);
+            _leftArm = MakeChain(B(HumanBodyBones.LeftUpperArm), B(HumanBodyBones.LeftLowerArm), B(HumanBodyBones.LeftHand), -root.forward);
+            _rightArm = MakeChain(B(HumanBodyBones.RightUpperArm), B(HumanBodyBones.RightLowerArm), B(HumanBodyBones.RightHand), -root.forward);
+            return true;
+        }
+
+        private static Chain MakeChain(Transform upper, Transform lower, Transform end, Vector3 poleWorld)
+        {
+            if (upper == null || lower == null || end == null) return null;
+            return new Chain { upper = upper, lower = lower, end = end, poleLocal = Quaternion.Inverse(upper.rotation) * poleWorld };
+        }
+
+        private void HidePlaceholder()
+        {
+            var parts = new[]
+            {
+                rig.hips, rig.torso, rig.head, rig.frontThigh, rig.frontShin, rig.backThigh, rig.backShin,
+                rig.frontUpperArm, rig.frontForearm, rig.backUpperArm, rig.backForearm, rig.frontHand, rig.backHand,
+            };
+            foreach (var p in parts)
+                if (p != null && !p.IsChildOf(animator.transform) && !animator.transform.IsChildOf(p)) p.gameObject.SetActive(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (!_ready || !pose.Targets.valid) return;
+            var T = pose.Targets;
+            Transform body = rig.bodyRoot;
+            Quaternion bodyRot = body.rotation;
+            float f = rig.FacingSign;
+
+            foreach (var kv in _bindLocal) kv.Key.localRotation = kv.Value;
+
+            // --- Bassin : orienté entre l'axe des pieds (perpendiculaire à la planche) et la direction du buste.
+            Vector3 sideways = new Vector3(f, 0f, 0f);
+            Vector3 hipsFacing = Vector3.Slerp(sideways, T.facing, 1f - shoulderTwistShare).normalized;
+            _hips.position = body.TransformPoint(T.hip + Vector3.up * _hipsAboveLegs);
+            _hips.rotation = bodyRot * Quaternion.LookRotation(hipsFacing, Vector3.up) * _hipsRel;
+
+            // --- Buste : flexion vers l'avant répartie sur deux vertèbres, puis contre-rotation des épaules.
+            Quaternion bend = Quaternion.FromToRotation(bodyRot * Vector3.up, bodyRot * T.spine);
+            Quaternion half = Quaternion.Slerp(Quaternion.identity, bend, 0.5f);
+            _spine.rotation = half * _spine.rotation;
+            if (_chest != _spine) _chest.rotation = half * _chest.rotation;
+            else _spine.rotation = half * _spine.rotation;
+            Quaternion twist = Quaternion.FromToRotation(bodyRot * hipsFacing, bodyRot * T.facing);
+            _chest.rotation = twist * _chest.rotation;
+
+            // --- Tête : regarde vers le nez de la planche (sens de la descente).
+            Vector3 look = T.look.sqrMagnitude > 1e-4f ? T.look : T.facing;
+            _head.rotation = bodyRot * Quaternion.LookRotation(look, Vector3.up) * _headRel;
+
+            // --- Jambes : pied avant = gauche en regular, droit en goofy.
+            bool leftFront = rig.stance == Stance.Regular;
+            Vector3 kneeHint = body.TransformDirection(T.kneeDir);
+            Solve(leftFront ? _leftLeg : _rightLeg, body.TransformPoint(T.frontFoot), kneeHint);
+            Solve(leftFront ? _rightLeg : _leftLeg, body.TransformPoint(T.backFoot), kneeHint);
+            OrientFoot(_leftLeg, leftFront ? frontFootAngle : backFootAngle, _leftFootRel, bodyRot, sideways);
+            OrientFoot(_rightLeg, leftFront ? backFootAngle : frontFootAngle, _rightFootRel, bodyRot, sideways);
+
+            // --- Bras : main avant du côté du nez.
+            Vector3 elbowHint = body.TransformDirection(T.elbowDir);
+            Solve(leftFront ? _leftArm : _rightArm, body.TransformPoint(T.frontHand), elbowHint);
+            Solve(leftFront ? _rightArm : _leftArm, body.TransformPoint(T.backHand), elbowHint);
+        }
+
+        private static void OrientFoot(Chain leg, float angle, Quaternion rel, Quaternion bodyRot, Vector3 sideways)
+        {
+            if (leg == null) return;
+            Vector3 toes = Quaternion.Euler(0f, angle, 0f) * sideways;
+            leg.end.rotation = bodyRot * Quaternion.LookRotation(toes, Vector3.up) * rel;
+        }
+
+        /// <summary>IK analytique à deux os, avec alignement de l'articulation (genou/coude) sur l'indice de pliage.</summary>
+        private static void Solve(Chain c, Vector3 target, Vector3 hint)
+        {
+            if (c == null) return;
+            Vector3 a = c.upper.position, b = c.lower.position, e = c.end.position;
+            float la = Vector3.Distance(a, b), lb = Vector3.Distance(b, e);
+            if (la < 1e-4f || lb < 1e-4f) return;
+
+            Vector3 d = target - a;
+            float dist = Mathf.Clamp(d.magnitude, Mathf.Abs(la - lb) + 1e-3f, (la + lb) * 0.999f);
+            Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down;
+            float along = (la * la - lb * lb + dist * dist) / (2f * dist);
+            float h = Mathf.Sqrt(Mathf.Max(0f, la * la - along * along));
+            Vector3 bendDir = Vector3.ProjectOnPlane(hint, dir);
+            if (bendDir.sqrMagnitude < 1e-6f) bendDir = Vector3.ProjectOnPlane(b - a, dir);
+            if (bendDir.sqrMagnitude < 1e-6f) bendDir = Vector3.ProjectOnPlane(Vector3.forward, dir);
+            bendDir.Normalize();
+            Vector3 joint = a + dir * along + bendDir * h;
+
+            // Segment supérieur vers l'articulation, puis torsion pour que le genou/coude pointe du bon côté.
+            c.upper.rotation = Quaternion.FromToRotation(b - a, joint - a) * c.upper.rotation;
+            Vector3 axis = (joint - a).normalized;
+            Vector3 pole = Vector3.ProjectOnPlane(c.upper.rotation * c.poleLocal, axis);
+            Vector3 wanted = Vector3.ProjectOnPlane(bendDir, axis);
+            if (pole.sqrMagnitude > 1e-6f && wanted.sqrMagnitude > 1e-6f)
+                c.upper.rotation = Quaternion.FromToRotation(pole, wanted) * c.upper.rotation;
+
+            // Segment inférieur vers la cible.
+            b = c.lower.position;
+            e = c.end.position;
+            c.lower.rotation = Quaternion.FromToRotation(e - b, a + dir * dist - b) * c.lower.rotation;
+        }
+    }
+}

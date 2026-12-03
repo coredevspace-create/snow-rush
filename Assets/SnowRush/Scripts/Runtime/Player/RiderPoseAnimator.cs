@@ -11,6 +11,26 @@ namespace SnowRush.Player
     /// Ce système donne du poids et de l'expressivité au personnage provisoire et restera utile
     /// avec le modèle définitif (couche additive par-dessus les animations, IK des pieds sur la planche).
     /// </summary>
+    /// <summary>
+    /// Pose cible calculée à chaque frame, exprimée dans l'espace local de <see cref="RiderRig.bodyRoot"/>.
+    /// Les segments provisoires l'utilisent directement ; un personnage humanoïde (Mixamo, modèle final)
+    /// la reproduit avec ses propres os via <see cref="HumanoidRiderPose"/>.
+    /// </summary>
+    public struct RiderPoseTargets
+    {
+        /// <summary>Direction vers laquelle regarde la poitrine (horizontale).</summary>
+        public Vector3 facing;
+        /// <summary>Axe pointant vers le nez de la planche.</summary>
+        public Vector3 frontAxis;
+        public Vector3 hip;
+        /// <summary>Direction bassin → épaules.</summary>
+        public Vector3 spine;
+        public Vector3 look;
+        public Vector3 frontFoot, backFoot, kneeDir;
+        public Vector3 frontHand, backHand, elbowDir;
+        public bool valid;
+    }
+
     [RequireComponent(typeof(RiderRig))]
     public sealed class RiderPoseAnimator : MonoBehaviour
     {
@@ -48,6 +68,10 @@ namespace SnowRush.Player
         private float _jumpPop;
         private float _grabBlend;
         private float _time;
+        private RiderPoseTargets _targets;
+
+        /// <summary>Dernière pose calculée (espace local de BodyRoot).</summary>
+        public RiderPoseTargets Targets => _targets;
 
         private void Awake()
         {
@@ -217,6 +241,12 @@ namespace SnowRush.Player
             Vector3 elbowDir = (-Vector3.up - facing * 0.4f).normalized;
             PlaceTwoBone(r.frontUpperArm, r.frontForearm, frontShoulder, frontHandTarget, r.upperArmLength, r.forearmLength, elbowDir, r.armRadius, rootIsProximal: true);
             PlaceTwoBone(r.backUpperArm, r.backForearm, backShoulder, backHandTarget, r.upperArmLength, r.forearmLength, elbowDir, r.armRadius, rootIsProximal: true);
+            _targets = new RiderPoseTargets
+            {
+                facing = facing, frontAxis = frontAxis, hip = hip, spine = spine, look = look,
+                frontFoot = frontFoot, backFoot = backFoot, kneeDir = kneeDir,
+                frontHand = frontHandTarget, backHand = backHandTarget, elbowDir = elbowDir, valid = true,
+            };
             if (r.frontHand != null) r.frontHand.localPosition = ClampReach(frontShoulder, frontHandTarget, r.upperArmLength + r.forearmLength);
             if (r.backHand != null) r.backHand.localPosition = ClampReach(backShoulder, backHandTarget, r.upperArmLength + r.forearmLength);
         }

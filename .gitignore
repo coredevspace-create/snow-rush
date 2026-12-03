@@ -32,3 +32,16 @@ crashlytics-build.properties
 Tools/**/bin/
 Tools/**/obj/
 TestResults/
+# Assets générés par "Snow Rush > Setup" (recréés à chaque génération)
+/Assets/SnowRush/Generated/
+/Assets/SnowRush/Generated.meta
+/Assets/SnowRush/Art/Materials/
+/Assets/SnowRush/Art/Materials.meta
+/Assets/SnowRush/Art/Placeholder/
+/Assets/SnowRush/Art/Placeholder.meta
+/Assets/SnowRush/Scenes/*.unity
+/Assets/SnowRush/Scenes/Phase1_Playground/
+# Personnages Mixamo : licence d'utilisation dans le jeu, mais pas de redistribution des fichiers bruts
+# (ce dépôt est public). Chacun télécharge le sien, voir Assets/SnowRush/Art/Characters/README.md.
+/Assets/SnowRush/Art/Characters/*
+!/Assets/SnowRush/Art/Characters/README.md

@@ -177,6 +177,105 @@ namespace SnowRush.Level
             return mesh;
         }
 
+        /// <summary>
+        /// Sapin "réaliste" léger pour mobile (≈ 300 triangles), hauteur unitaire (y de 0 à 1).
+        /// Sous-mesh 0 : tronc (écorce). Sous-mesh 1 : branches en "cartes" texturées (alpha-clip,
+        /// double face) disposées en verticilles tombants, chaque branche formée de deux cartes en V.
+        /// Les normales des branches sont "sphériques" (centre → extérieur, tirées vers le haut) :
+        /// l'éclairage du feuillage reste doux et cohérent, quel que soit le côté visible.
+        /// UV des cartes : v = 0 à la base de la branche, v = 1 à la pointe (cf. Tools/ArtGen).
+        /// </summary>
+        public static Mesh FirTree(int seed = 1, int whorls = 15)
+        {
+            var rnd = new System.Random(seed);
+            float Rand(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var trunkTris = new List<int>();
+            var leafTris = new List<int>();
+
+            // --- Tronc : cône à 7 côtés, légèrement enfoncé dans la neige.
+            const int sides = 7;
+            float baseR = 0.028f, topR = 0.004f, y0 = -0.05f, y1 = 0.97f;
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = i / (float)sides * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                verts.Add(dir * baseR + Vector3.up * y0); normals.Add(dir); uvs.Add(new Vector2(i / (float)sides * 2f, 0f));
+                verts.Add(dir * topR + Vector3.up * y1); normals.Add(dir); uvs.Add(new Vector2(i / (float)sides * 2f, 9f));
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+                trunkTris.AddRange(new[] { a, b, c, c, b, d });
+            }
+
+            // --- Branches.
+            float startY = 0.1f, endY = 0.93f;
+            for (int w = 0; w < whorls; w++)
+            {
+                float t = w / (float)(whorls - 1);              // 0 = bas, 1 = sommet
+                float y = Mathf.Lerp(startY, endY, t) + Rand(-0.012f, 0.012f);
+                float length = 0.03f + 0.27f * Mathf.Pow(1f - t, 0.85f) * Rand(0.9f, 1.1f);
+                int count = Mathf.RoundToInt(Mathf.Lerp(8f, 4f, t));
+                float droop = Mathf.Lerp(24f, 8f, t) * Mathf.Deg2Rad;
+                float phase = Rand(0f, Mathf.PI * 2f);
+                for (int b = 0; b < count; b++)
+                {
+                    float yaw = phase + b / (float)count * Mathf.PI * 2f + Rand(-0.25f, 0.25f);
+                    var dir = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                    float l = length * Rand(0.85f, 1.12f);
+                    float d = droop + Rand(-0.08f, 0.08f);
+                    var axis = (dir * Mathf.Cos(d) - Vector3.up * Mathf.Sin(d)).normalized;
+                    var side = Vector3.Cross(Vector3.up, dir).normalized;
+                    var basePos = new Vector3(0f, y, 0f) + dir * 0.01f;
+                    // Deux cartes en V (±32° autour de l'axe de la branche) : lisibles de profil comme de dessus.
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        var cardSide = Quaternion.AngleAxis(32f * k, axis) * side;
+                        AddCard(verts, normals, uvs, leafTris, basePos, axis, cardSide, l, l * 0.9f, y);
+                    }
+                }
+            }
+            // Cime : deux cartes verticales croisées.
+            for (int k = 0; k < 2; k++)
+            {
+                var side = k == 0 ? Vector3.right : Vector3.forward;
+                AddCard(verts, normals, uvs, leafTris, new Vector3(0f, 0.86f, 0f), Vector3.up, side, 0.15f, 0.07f, 0.95f);
+            }
+
+            var mesh = new Mesh { name = "FirTree" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(trunkTris, 0);
+            mesh.SetTriangles(leafTris, 1);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void AddCard(List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<int> tris,
+                                    Vector3 basePos, Vector3 axis, Vector3 side, float length, float width, float height)
+        {
+            int i = verts.Count;
+            Vector3 tip = basePos + axis * length;
+            Vector3 hw = side * (width * 0.5f);
+            Vector3[] p = { basePos - hw, basePos + hw, tip - hw, tip + hw };
+            Vector2[] uv = { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
+            for (int k = 0; k < 4; k++)
+            {
+                // Normale "sphérique" : depuis un point de l'axe du tronc un peu plus bas, tirée vers le haut.
+                Vector3 n = (p[k] - new Vector3(0f, height - 0.15f, 0f)).normalized + Vector3.up * 0.6f;
+                verts.Add(p[k]);
+                normals.Add(n.normalized);
+                uvs.Add(uv[k]);
+            }
+            tris.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
+        }
+
         private static void AddTri(List<Vector3> verts, List<int> tris, Vector3 a, Vector3 b, Vector3 c)
         {
             int i = verts.Count;

@@ -153,6 +153,14 @@ namespace SnowRush.CameraSystem
                 if (k <= 0f) _shakeAmplitude = 0f;
             }
 
+            // Vibration de vitesse : légère trépidation sur la neige, croissante avec la vitesse (nulle en l'air).
+            if (s.speedRumble > 0f && !air)
+            {
+                float a = s.speedRumble * _speed01 * _speed01 * (0.6f + 0.4f * sim.CarveIntensity);
+                float t = Time.time * s.speedRumbleFrequency;
+                shakeOffset += new Vector3(Mathf.PerlinNoise(t, 7.3f) - 0.5f, Mathf.PerlinNoise(2.1f, t) - 0.5f, 0f) * (2f * a);
+            }
+
             transform.SetPositionAndRotation(pos + rot * shakeOffset, rot);
 
             _fovKick = Mathf.MoveTowards(_fovKick, 0f, dt * 12f);

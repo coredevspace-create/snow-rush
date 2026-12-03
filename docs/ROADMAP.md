@@ -14,6 +14,9 @@
 - [x] Gerbes de neige, traces de planche, chute de neige ambiante
 - [x] Scène d'essai : pente de 1,4 km, 10 tremplins, sapins et rochers, montagnes
 - [x] 22 tests automatisés de comportement
+- [x] Passe « réalisme » : ciel HDRI et soleil alignés, montagnes (terrain), sapins en cartes de branches,
+      neige et rochers PBR (Poly Haven, CC0), caméra plus basse avec trépidation de vitesse,
+      prise en charge d'un personnage humanoïde (Mixamo) piloté par la pose procédurale
 
 **À faire par vous :** ouvrir le projet, jouer la scène d'essai sur téléphone (Unity Remote ou build),
 et donner un retour sur la sensation (vitesse, réactivité, inclinaison, caméra). Tous les réglages sont dans

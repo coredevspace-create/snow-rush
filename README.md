@@ -17,6 +17,8 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
    - active le nouvel Input System si nécessaire (Unity demande alors un **redémarrage** : acceptez) ;
    - génère la scène `Assets/SnowRush/Scenes/Phase1_Playground.unity`.
 4. Appuyer sur **Play**.
+5. *(Optionnel)* Personnage réaliste : déposer un personnage Mixamo (gratuit) dans `Assets/SnowRush/Art/Characters`
+   puis régénérer la scène — voir [Art/Characters/README.md](Assets/SnowRush/Art/Characters/README.md).
 
 ### Contrôles
 
@@ -48,3 +50,4 @@ Vérification rapide de compilation des scripts runtime sans Unity : `dotnet bui
 - [Architecture](docs/ARCHITECTURE.md) — organisation du code, flux de données, correspondance avec les managers prévus.
 - [Choix techniques](docs/TECH_CHOICES.md) — moteur, rendu, réseau, paiements, publicités, et ce qui devra être fourni.
 - [Feuille de route](docs/ROADMAP.md) — phases, avancement, prochaines étapes.
+- [Pipeline graphique](docs/ART_PIPELINE.md) — ciel HDRI, terrain, sapins, rochers, personnage ; ressources CC0 et budget mobile.

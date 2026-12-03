@@ -36,21 +36,31 @@ namespace SnowRush.EditorTools
             EditorFolders.Ensure(MeshFolder);
 
             var mats = PlaceholderMaterials.CreateAll();
+            var art = RealisticArt.Load();
             var physicsSettings = LoadOrCreate<SnowboardPhysicsSettings>(SettingsFolder + "/SnowboardPhysics_Default.asset");
             var cameraSettings = LoadOrCreate<CameraSettings>(SettingsFolder + "/Camera_Default.asset");
+            UpgradeCameraPreset(cameraSettings);
             var controlSettings = LoadOrCreate<ControlSettings>(SettingsFolder + "/Controls_Default.asset");
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var rnd = new System.Random(1234);
 
-            var sun = BuildLighting(mats);
-            var terrain = BuildTerrain(mats);
-            var kickerZones = BuildKickers(terrain, mats);
-            BuildTrees(terrain, mats, rnd, kickerZones);
-            BuildRocks(terrain, mats, rnd, kickerZones);
-            BuildBackdrop(terrain, mats);
+            var sun = RealisticEnvironment.BuildLighting(art, mats.Skybox);
+            var terrain = BuildTerrain(art.Snow != null ? art.Snow : mats.Snow);
+            var kickerZones = BuildKickers(terrain, art.SnowPacked != null ? art.SnowPacked : mats.SnowPacked);
+            var firs = RealisticEnvironment.FirTrees(art, mats);
+            BuildTrees(terrain, firs.meshes, firs.materials, rnd, kickerZones);
+            BuildRocks(terrain, art, mats, rnd, kickerZones);
+            if (art.SnowLayer != null) RealisticEnvironment.BuildBackdropTerrain(terrain, art, firs.prefabs, 7);
+            else BuildBackdrop(terrain, mats);
 
             var player = BuildPlayer(terrain, mats, physicsSettings, controlSettings);
+            var character = RiderCharacterTools.FindCharacterModel();
+            if (character != null)
+            {
+                RiderCharacterTools.Attach(player.GetComponentInChildren<RiderRig>(), character);
+                Debug.Log("[SnowRush] Personnage humanoïde utilisé : " + AssetDatabase.GetAssetPath(character));
+            }
             var cam = BuildCamera(player, cameraSettings, mats);
             BuildPostProcessing();
 
@@ -61,53 +71,28 @@ namespace SnowRush.EditorTools
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild(ScenePath);
+            ValidateReferences(player, physicsSettings, controlSettings, cameraSettings);
+            BakeEnvironmentLighting();
             Selection.activeGameObject = player.gameObject;
             Debug.Log("[SnowRush] Scène d'essai générée : " + ScenePath + ". Appuyez sur Play. " +
                       "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter. Clavier : flèches/QD, Espace.");
         }
 
-        // ------------------------------------------------------------------ Éclairage
-
-        private static Light BuildLighting(PlaceholderMaterials mats)
-        {
-            var sunGo = new GameObject("Sun");
-            var sun = sunGo.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.94f, 0.86f);
-            sun.intensity = 1.5f;
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.75f;
-            sunGo.transform.rotation = Quaternion.Euler(32f, 145f, 0f); // soleil de face/côté : neige contrastée
-
-            if (mats.Skybox != null) RenderSettings.skybox = mats.Skybox;
-            RenderSettings.sun = sun;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.92f);
-            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.9f);
-            RenderSettings.ambientGroundColor = new Color(0.55f, 0.58f, 0.68f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.76f, 0.84f, 0.96f);
-            RenderSettings.fogStartDistance = 140f;
-            RenderSettings.fogEndDistance = 1900f;
-            return sun;
-        }
-
         // ------------------------------------------------------------------ Terrain et modules
 
-        private static SlopeTerrain BuildTerrain(PlaceholderMaterials mats)
+        private static SlopeTerrain BuildTerrain(Material snow)
         {
             var go = new GameObject("SlopeTerrain", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
             go.isStatic = true;
             var terrain = go.AddComponent<SlopeTerrain>();
             go.AddComponent<SnowSurface>();
-            go.GetComponent<MeshRenderer>().sharedMaterial = mats.Snow;
+            go.GetComponent<MeshRenderer>().sharedMaterial = snow;
             terrain.Generate();
             return terrain;
         }
 
         /// <summary>Place des tremplins de tailles croissantes ; renvoie leurs zones (z) pour éviter d'y mettre des obstacles.</summary>
-        private static List<Vector2> BuildKickers(SlopeTerrain terrain, PlaceholderMaterials mats)
+        private static List<Vector2> BuildKickers(SlopeTerrain terrain, Material packedSnow)
         {
             var parent = new GameObject("Kickers").transform;
             var zones = new List<Vector2>();
@@ -133,7 +118,7 @@ namespace SnowRush.EditorTools
                 var k = go.AddComponent<KickerRamp>();
                 k.width = s.w; k.length = s.l; k.height = s.h;
                 go.AddComponent<SnowSurface>();
-                go.GetComponent<MeshRenderer>().sharedMaterial = mats.SnowPacked;
+                go.GetComponent<MeshRenderer>().sharedMaterial = packedSnow;
                 Vector3 p = terrain.SampleWorld(s.x, s.z);
                 Vector3 n = terrain.NormalWorld(s.x, s.z);
                 go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.forward, n), n));
@@ -149,11 +134,9 @@ namespace SnowRush.EditorTools
             return false;
         }
 
-        private static void BuildTrees(SlopeTerrain terrain, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
+        private static void BuildTrees(SlopeTerrain terrain, Mesh[] treeMeshes, Material[] materials, System.Random rnd, List<Vector2> kickerZones)
         {
             var parent = new GameObject("Trees").transform;
-            var treeMesh = SaveMesh(ProceduralMeshes.SnowyTree(), MeshFolder + "/SnowyTree.asset");
-            var materials = new[] { mats.TreeTrunk, mats.TreeFoliage, mats.MountainSnow };
             float half = terrain.width * 0.5f;
             float rideHalf = terrain.rideableWidth * 0.5f;
 
@@ -163,7 +146,7 @@ namespace SnowRush.EditorTools
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 4f, half - 2f, (float)rnd.NextDouble());
                 float z = (float)rnd.NextDouble() * (terrain.length - 20f) + 10f;
-                PlaceTree(parent, terrain, treeMesh, materials, x, z, Mathf.Lerp(7f, 13f, (float)rnd.NextDouble()), rnd);
+                PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(7f, 15f, (float)rnd.NextDouble()), rnd);
             }
 
             // Quelques sapins isolés sur la piste : de vrais obstacles à éviter.
@@ -173,7 +156,7 @@ namespace SnowRush.EditorTools
                 float z = Mathf.Lerp(140f, terrain.length - 60f, (float)rnd.NextDouble());
                 if (InZone(kickerZones, z)) continue;
                 float x = Mathf.Lerp(-rideHalf + 4f, rideHalf - 4f, (float)rnd.NextDouble());
-                PlaceTree(parent, terrain, treeMesh, materials, x, z, Mathf.Lerp(6f, 10f, (float)rnd.NextDouble()), rnd);
+                PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(6f, 11f, (float)rnd.NextDouble()), rnd);
                 placed++;
             }
         }
@@ -198,28 +181,45 @@ namespace SnowRush.EditorTools
             go.AddComponent<Obstacle>();
         }
 
-        private static void BuildRocks(SlopeTerrain terrain, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
+        private static void BuildRocks(SlopeTerrain terrain, RealisticArt art, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
         {
             var parent = new GameObject("Rocks").transform;
             float rideHalf = terrain.rideableWidth * 0.5f;
+            float half = terrain.width * 0.5f;
             int placed = 0;
+            // Rochers sur la piste : obstacles à éviter.
             for (int attempt = 0; attempt < 300 && placed < 26; attempt++)
             {
                 float z = Mathf.Lerp(160f, terrain.length - 60f, (float)rnd.NextDouble());
                 if (InZone(kickerZones, z)) continue;
                 float x = Mathf.Lerp(-rideHalf, rideHalf, (float)rnd.NextDouble());
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                go.name = "Rock";
-                go.transform.SetParent(parent, false);
                 float s = Mathf.Lerp(1.2f, 2.6f, (float)rnd.NextDouble());
-                go.transform.position = terrain.SampleWorld(x, z) - Vector3.up * s * 0.2f;
-                go.transform.rotation = Quaternion.Euler((float)rnd.NextDouble() * 30f, (float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 30f);
-                go.transform.localScale = new Vector3(s * 1.3f, s * 0.75f, s);
-                go.GetComponent<Renderer>().sharedMaterial = mats.Rock;
-                go.AddComponent<Obstacle>();
-                go.isStatic = true;
+                if (RealisticEnvironment.Rock(art, rnd, parent, terrain.SampleWorld(x, z), s * 1.6f, obstacle: true) == null)
+                    PlaceholderRock(parent, mats, rnd, terrain.SampleWorld(x, z), s);
                 placed++;
             }
+            // Gros blocs à demi enfouis sur les berges : décor (et limites naturelles).
+            if (art.Rock07Mesh == null && art.Rock09Mesh == null) return;
+            for (int i = 0; i < 45; i++)
+            {
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float x = side * Mathf.Lerp(rideHalf + 6f, half - 3f, (float)rnd.NextDouble());
+                float z = Mathf.Lerp(30f, terrain.length - 20f, (float)rnd.NextDouble());
+                RealisticEnvironment.Rock(art, rnd, parent, terrain.SampleWorld(x, z), Mathf.Lerp(3f, 7f, (float)rnd.NextDouble()), obstacle: true);
+            }
+        }
+
+        private static void PlaceholderRock(Transform parent, PlaceholderMaterials mats, System.Random rnd, Vector3 ground, float s)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Rock (provisoire)";
+            go.transform.SetParent(parent, false);
+            go.transform.position = ground - Vector3.up * s * 0.2f;
+            go.transform.rotation = Quaternion.Euler((float)rnd.NextDouble() * 30f, (float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 30f);
+            go.transform.localScale = new Vector3(s * 1.3f, s * 0.75f, s);
+            go.GetComponent<Renderer>().sharedMaterial = mats.Rock;
+            go.AddComponent<Obstacle>();
+            go.isStatic = true;
         }
 
         /// <summary>Montagnes lointaines (sans collision) pour donner de la profondeur au paysage.</summary>
@@ -350,8 +350,71 @@ namespace SnowRush.EditorTools
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset != null) return asset;
             asset = ScriptableObject.CreateInstance<T>();
+            asset.name = System.IO.Path.GetFileNameWithoutExtension(path);
             AssetDatabase.CreateAsset(asset, path);
-            return asset;
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            // Recharge l'asset depuis le disque : la scène référencera bien le fichier, pas l'objet en mémoire.
+            return AssetDatabase.LoadAssetAtPath<T>(path);
+        }
+
+        /// <summary>Met à jour un réglage de caméra créé avec d'anciennes valeurs par défaut.</summary>
+        private static void UpgradeCameraPreset(CameraSettings settings)
+        {
+            if (settings == null || settings.presetVersion >= CameraSettings.CurrentPresetVersion) return;
+            string name = settings.name;
+            var fresh = ScriptableObject.CreateInstance<CameraSettings>();
+            EditorUtility.CopySerialized(fresh, settings);
+            Object.DestroyImmediate(fresh);
+            settings.name = name;
+            settings.presetVersion = CameraSettings.CurrentPresetVersion;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[SnowRush] Réglages caméra mis à jour (cadrage plus proche et plus bas).");
+        }
+
+        /// <summary>Vérifie, après sauvegarde, que la scène référence bien les assets de réglages.</summary>
+        private static void ValidateReferences(PlayerController player, Object physics, Object controls, Object camera)
+        {
+            void Check(Object target, string field, Object expected)
+            {
+                if (target == null) return;
+                var prop = new SerializedObject(target).FindProperty(field);
+                if (prop == null || prop.objectReferenceValue == null || prop.objectReferenceValue != expected)
+                    Debug.LogError($"[SnowRush] Référence '{field}' manquante sur {target.GetType().Name} : " +
+                                   $"glissez {AssetDatabase.GetAssetPath(expected)} dans le champ correspondant.", target);
+            }
+            Check(player, "physicsSettings", physics);
+            Check(player.GetComponent<RiderInputRouter>(), "controlSettings", controls);
+            var cam = Object.FindFirstObjectByType<RiderCameraController>();
+            Check(cam, "settings", camera);
+        }
+
+        /// <summary>
+        /// Calcule les reflets du ciel (cubemap d'environnement) sans lightmaps : rapide, en arrière-plan.
+        /// La neige brillante en dépend ; sans ce calcul, elle reflète un ciel gris par défaut.
+        /// </summary>
+        private static void BakeEnvironmentLighting()
+        {
+            string path = SnowRushProjectSetup.RenderingFolder + "/Lighting_EnvironmentOnly.lighting";
+            var settings = AssetDatabase.LoadAssetAtPath<LightingSettings>(path);
+            if (settings == null)
+            {
+                settings = new LightingSettings { name = "Lighting_EnvironmentOnly", bakedGI = false, realtimeGI = false };
+                AssetDatabase.CreateAsset(settings, path);
+            }
+            Lightmapping.lightingSettings = settings;
+            Lightmapping.bakeCompleted -= OnBakeCompleted;
+            Lightmapping.bakeCompleted += OnBakeCompleted;
+            if (!Lightmapping.BakeAsync())
+                Debug.LogWarning("[SnowRush] Calcul de l'éclairage non lancé : Window > Rendering > Lighting > Generate Lighting.");
+        }
+
+        private static void OnBakeCompleted()
+        {
+            Lightmapping.bakeCompleted -= OnBakeCompleted;
+            var active = SceneManager.GetActiveScene();
+            if (active.path == ScenePath) EditorSceneManager.SaveScene(active);
         }
 
         private static Mesh SaveMesh(Mesh mesh, string path)
