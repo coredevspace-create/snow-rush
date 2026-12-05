@@ -1,4 +1,7 @@
-# Personnage humanoïde (Mixamo, gratuit)
+# Personnage humanoïde d'essai (Mixamo, gratuit)
+
+> Le jeu utilise par défaut **notre propre rider** (`Assets/SnowRush/Art/Rider`). Ce dossier sert seulement à
+> essayer un autre personnage : un modèle déposé ici est prioritaire tant qu'il y reste.
 
 Ce dossier accueille le personnage 3D du rider. Les fichiers ne sont **pas** versionnés : la licence
 Mixamo permet de les utiliser dans le jeu, mais pas de redistribuer les fichiers bruts dans un dépôt public.

@@ -39,6 +39,7 @@ namespace SnowRush.Player
         private Chain _leftLeg, _rightLeg, _leftArm, _rightArm;
         private Quaternion _hipsRel, _headRel, _leftFootRel, _rightFootRel;
         private float _hipsAboveLegs;
+        private float _ankleLift;
         private bool _ready;
 
         public void Configure(RiderRig riderRig, RiderPoseAnimator poseAnimator, Animator humanoid)
@@ -91,17 +92,26 @@ namespace SnowRush.Player
 
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) _bindLocal[t] = t.localRotation;
 
-            Quaternion rootInv = Quaternion.Inverse(root.rotation);
+            // Repère du personnage déduit de son squelette (indépendant des réglages d'axes à l'export) :
+            // droite = hanche gauche → hanche droite, haut = bassin → tête.
+            Vector3 up = (_head.position - _hips.position).normalized;
+            Vector3 right = Vector3.ProjectOnPlane(rUp.position - lUp.position, up).normalized;
+            Vector3 forward = Vector3.Cross(right, up).normalized;
+            Quaternion modelFrame = Quaternion.LookRotation(forward, up);
+            Quaternion rootInv = Quaternion.Inverse(modelFrame);
             _hipsRel = rootInv * _hips.rotation;
             _headRel = rootInv * _head.rotation;
             _leftFootRel = rootInv * lFoot.rotation;
             _rightFootRel = rootInv * rFoot.rotation;
-            _hipsAboveLegs = (_hips.position.y - (lUp.position.y + rUp.position.y) * 0.5f) / Mathf.Max(1e-4f, worldScale);
+            _hipsAboveLegs = Vector3.Dot(_hips.position - (lUp.position + rUp.position) * 0.5f, up) / Mathf.Max(1e-4f, worldScale);
+            // Hauteur de la cheville au-dessus de la semelle (pose de référence, pieds au sol) : la semelle se pose sur la planche.
+            float ankle = Vector3.Dot(lFoot.position - root.position, up) / Mathf.Max(1e-4f, worldScale);
+            _ankleLift = Mathf.Clamp(ankle - 0.05f, 0f, 0.15f);
 
-            _leftLeg = MakeChain(lUp, lLow, lFoot, root.forward);
-            _rightLeg = MakeChain(rUp, rLow, rFoot, root.forward);
-            _leftArm = MakeChain(B(HumanBodyBones.LeftUpperArm), B(HumanBodyBones.LeftLowerArm), B(HumanBodyBones.LeftHand), -root.forward);
-            _rightArm = MakeChain(B(HumanBodyBones.RightUpperArm), B(HumanBodyBones.RightLowerArm), B(HumanBodyBones.RightHand), -root.forward);
+            _leftLeg = MakeChain(lUp, lLow, lFoot, forward);
+            _rightLeg = MakeChain(rUp, rLow, rFoot, forward);
+            _leftArm = MakeChain(B(HumanBodyBones.LeftUpperArm), B(HumanBodyBones.LeftLowerArm), B(HumanBodyBones.LeftHand), -forward);
+            _rightArm = MakeChain(B(HumanBodyBones.RightUpperArm), B(HumanBodyBones.RightLowerArm), B(HumanBodyBones.RightHand), -forward);
             return true;
         }
 
@@ -154,8 +164,9 @@ namespace SnowRush.Player
             // --- Jambes : pied avant = gauche en regular, droit en goofy.
             bool leftFront = rig.stance == Stance.Regular;
             Vector3 kneeHint = body.TransformDirection(T.kneeDir);
-            Solve(leftFront ? _leftLeg : _rightLeg, body.TransformPoint(T.frontFoot), kneeHint);
-            Solve(leftFront ? _rightLeg : _leftLeg, body.TransformPoint(T.backFoot), kneeHint);
+            Vector3 lift = Vector3.up * _ankleLift;
+            Solve(leftFront ? _leftLeg : _rightLeg, body.TransformPoint(T.frontFoot + lift), kneeHint);
+            Solve(leftFront ? _rightLeg : _leftLeg, body.TransformPoint(T.backFoot + lift), kneeHint);
             OrientFoot(_leftLeg, leftFront ? frontFootAngle : backFootAngle, _leftFootRel, bodyRot, sideways);
             OrientFoot(_rightLeg, leftFront ? backFootAngle : frontFootAngle, _rightFootRel, bodyRot, sideways);
 

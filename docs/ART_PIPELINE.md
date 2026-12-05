@@ -11,7 +11,7 @@
 | Montagnes | Terrain Unity 4.4 × 4.6 km, bruit *ridged*, neige/roche selon la pente, forêt | réel, procédural |
 | Sapins | Mesh léger (~350 triangles) en cartes de branches, texture générée par `Tools/ArtGen/generate_fir_branch.py` | réel, procédural |
 | Rochers | Modèles Poly Haven `rock_07` / `rock_09` | réel |
-| Rider | Corps provisoire en primitives, **ou** personnage Mixamo piloté par `HumanoidRiderPose` | provisoire |
+| Rider | **SnowRushRider** : notre personnage, généré par `Tools/ArtGen/generate_rider.py` (Blender), squelette humanoïde, ~13 000 sommets, 10 matériaux nommés ; animé par `HumanoidRiderPose` | réel, première version |
 
 ## Alignement ciel / soleil
 Le soleil de l'HDRI a été mesuré dans l'image (pixel le plus lumineux) : u = 0.595, élévation 47.9°.
@@ -30,3 +30,13 @@ lumière directionnelle prend la même direction. Changer `RealisticEnvironment.
 ```
 python3 Tools/ArtGen/generate_fir_branch.py
 ```
+
+## Régénérer le rider
+Avec Blender 4.x installé :
+```
+blender --background --python Tools/ArtGen/generate_rider.py -- Assets/SnowRush/Art/Rider
+```
+Sorties : `SnowRushRider.fbx` (utilisé par Unity) et `SnowRushRider.blend` (à ouvrir et retoucher dans Blender).
+Les proportions, rayons des volumes (veste, pantalon) et accessoires sont des paramètres en tête de script.
+Les couleurs de la tenue sont définies côté Unity (`RiderCharacterTools.RiderLook`), par nom de matériau :
+c'est la base de la personnalisation des tenues (Phase 3). Budget à surveiller : viser < 10 000 sommets sur mobile.
