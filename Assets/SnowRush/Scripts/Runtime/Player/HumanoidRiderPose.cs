@@ -83,6 +83,9 @@ namespace SnowRush.Player
             // Plus d'animation Mecanim : la pose est entièrement procédurale.
             animator.enabled = false;
             Transform root = animator.transform;
+            // Certains exports (ex. modèles riggés avec une animation incluse) enregistrent une image de
+            // l'animation comme pose par défaut : on repart de la vraie pose de liaison du squelette.
+            RestoreBindPose(root);
 
             // Mise à l'échelle : longueur de jambe du modèle = gabarit du rig.
             float legLength = Vector3.Distance(lUp.position, lLow.position) + Vector3.Distance(lLow.position, lFoot.position);
@@ -113,6 +116,29 @@ namespace SnowRush.Player
             _leftArm = MakeChain(B(HumanBodyBones.LeftUpperArm), B(HumanBodyBones.LeftLowerArm), B(HumanBodyBones.LeftHand), -forward);
             _rightArm = MakeChain(B(HumanBodyBones.RightUpperArm), B(HumanBodyBones.RightLowerArm), B(HumanBodyBones.RightHand), -forward);
             return true;
+        }
+
+        /// <summary>Replace les os dans la pose de liaison (bind pose) enregistrée dans le mesh skinné.</summary>
+        private static void RestoreBindPose(Transform root)
+        {
+            var rest = new Dictionary<Transform, Matrix4x4>();
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null) continue;
+                var bones = smr.bones;
+                var bindposes = smr.sharedMesh.bindposes;
+                for (int i = 0; i < bones.Length && i < bindposes.Length; i++)
+                {
+                    if (bones[i] == null || rest.ContainsKey(bones[i])) continue;
+                    rest[bones[i]] = smr.transform.localToWorldMatrix * bindposes[i].inverse;
+                }
+            }
+            // GetComponentsInChildren parcourt les parents avant leurs enfants.
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!rest.TryGetValue(t, out var m)) continue;
+                t.SetPositionAndRotation(m.GetColumn(3), m.rotation);
+            }
         }
 
         private static Chain MakeChain(Transform upper, Transform lower, Transform end, Vector3 poleWorld)
