@@ -37,12 +37,13 @@ namespace SnowRush.EditorTools
 
             var mats = PlaceholderMaterials.CreateAll();
             var art = RealisticArt.Load();
+            // Nouvelle scène AVANT de charger les réglages : l'ouverture d'une scène décharge les assets
+            // non référencés, ce qui laissait des références vides dans la scène générée.
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var physicsSettings = LoadOrCreate<SnowboardPhysicsSettings>(SettingsFolder + "/SnowboardPhysics_Default.asset");
             var cameraSettings = LoadOrCreate<CameraSettings>(SettingsFolder + "/Camera_Default.asset");
             UpgradeCameraPreset(cameraSettings);
             var controlSettings = LoadOrCreate<ControlSettings>(SettingsFolder + "/Controls_Default.asset");
-
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var rnd = new System.Random(1234);
 
             var sun = RealisticEnvironment.BuildLighting(art, mats.Skybox);
@@ -336,6 +337,21 @@ namespace SnowRush.EditorTools
                 }
                 AssetDatabase.SaveAssets();
             }
+            // Exposition réglée pour le ciel HDRI : la neige garde son relief au lieu de "brûler" en blanc.
+            if (profile.TryGet<ColorAdjustments>(out var adjust))
+            {
+                adjust.postExposure.Override(-0.15f);
+                adjust.contrast.Override(14f);
+                adjust.saturation.Override(8f);
+                EditorUtility.SetDirty(adjust);
+            }
+            if (profile.TryGet<Bloom>(out var glow))
+            {
+                glow.threshold.Override(1.2f);
+                EditorUtility.SetDirty(glow);
+            }
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
 
             var go = new GameObject("PostProcessVolume");
             var volume = go.AddComponent<Volume>();

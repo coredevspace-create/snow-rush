@@ -33,6 +33,11 @@ namespace SnowRush.Controls
 
         private void Awake()
         {
+#if UNITY_EDITOR
+            if (controlSettings == null)
+                controlSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<ControlSettings>(
+                    "Assets/SnowRush/Settings/Gameplay/Controls_Default.asset");
+#endif
             if (controlSettings == null) controlSettings = ScriptableObject.CreateInstance<ControlSettings>();
             _gestures = new RiderGestureInput(controlSettings);
         }

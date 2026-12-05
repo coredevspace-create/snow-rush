@@ -36,7 +36,7 @@ namespace SnowRush.EditorTools
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
             sun.color = new Color(1f, 0.965f, 0.92f);
-            sun.intensity = 1.7f;
+            sun.intensity = 1.35f;
             // La lumière se propage du soleil vers le sol : cap + 180°.
             sunGo.transform.rotation = Quaternion.Euler(RealisticArt.HdriSunElevation, SunYaw + 180f, 0f);
             RenderSettings.sun = sun;

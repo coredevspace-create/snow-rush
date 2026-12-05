@@ -47,7 +47,7 @@ namespace SnowRush.EditorTools
             if (hdr != null) a.Sky = SkyMaterial(hdr);
             if (snowAlbedo != null)
             {
-                a.Snow = Lit("Snow_Real", snowAlbedo, snowNormal, 0.55f, new Color(1f, 1f, 1f), 0.55f, new Vector2(2f, 2f), snowSmooth);
+                a.Snow = Lit("Snow_Real", snowAlbedo, snowNormal, 0.9f, new Color(0.93f, 0.95f, 0.99f), 0.55f, new Vector2(2f, 2f), snowSmooth);
                 a.SnowPacked = Lit("SnowPacked_Real", snowAlbedo, snowNormal, 0.4f, new Color(0.9f, 0.94f, 1f), 0.7f, new Vector2(0.7f, 0.7f), snowSmooth);
             }
             if (barkAlbedo != null) a.Bark = Lit("PineBark", barkAlbedo, barkNormal, 1f, new Color(0.8f, 0.78f, 0.76f), 0.1f, new Vector2(1f, 1f));

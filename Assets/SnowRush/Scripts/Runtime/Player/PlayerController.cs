@@ -74,6 +74,12 @@ namespace SnowRush.Player
         private void Awake()
         {
             if (input == null) input = GetComponent<RiderInputRouter>();
+#if UNITY_EDITOR
+            // Filet de sécurité en éditeur : référence vide dans la scène → asset par défaut du projet.
+            if (physicsSettings == null)
+                physicsSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<SnowboardPhysicsSettings>(
+                    "Assets/SnowRush/Settings/Gameplay/SnowboardPhysics_Default.asset");
+#endif
             if (physicsSettings == null)
             {
                 Debug.LogWarning("[SnowRush] PlayerController sans SnowboardPhysicsSettings : réglages par défaut utilisés.", this);
