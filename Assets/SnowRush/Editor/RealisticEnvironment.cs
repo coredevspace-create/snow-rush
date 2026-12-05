@@ -83,6 +83,7 @@ namespace SnowRush.EditorTools
             {
                 string meshPath = $"{MeshFolder}/FirTree_{i}.asset";
                 var mesh = ProceduralMeshes.FirTree(11 + i * 7, 14 + i);
+                mesh.name = $"FirTree_{i}";
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
                 if (existing != null)
                 {
@@ -101,6 +102,9 @@ namespace SnowRush.EditorTools
                 var r = go.GetComponent<MeshRenderer>();
                 r.sharedMaterials = materials;
                 r.shadowCastingMode = ShadowCastingMode.On;
+                // Un LODGroup indique au terrain qu'il s'agit d'un arbre "maillage" (pas un arbre Nature/SpeedTree).
+                var lod = go.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(0.004f, new Renderer[] { r }) });
                 prefabs[i] = PrefabUtility.SaveAsPrefabAsset(go, $"{PrefabFolder}/FirTree_{i}.prefab");
                 Object.DestroyImmediate(go);
             }
@@ -267,16 +271,18 @@ namespace SnowRush.EditorTools
             if (d <= half + 2f && z >= 0f && z <= L)
                 h -= Mathf.Lerp(3f, 0.3f, Smooth(L - 80f, L, z));
 
-            float amp = 1000f * Smooth(140f, 1300f, d) * (0.65f + 0.35f * Mathf.PerlinNoise(x * 0.0007f + seed, z * 0.0007f))
-                      + 750f * Smooth(L + 500f, L + 1800f, z)
-                      + 600f * Smooth(-150f, -900f, z);
-            return h + amp * Ridged(x, z, seed);
+            // Collines douces près de la piste, puis vrais sommets plus loin (pentes 25–40°, pas d'aiguilles).
+            float hills = 70f * Smooth(90f, 450f, d) * Mathf.PerlinNoise(x * 0.004f + seed * 3.1f, z * 0.004f);
+            float amp = 560f * Smooth(260f, 1600f, d) * (0.6f + 0.4f * Mathf.PerlinNoise(x * 0.0006f + seed, z * 0.0006f))
+                      + 420f * Smooth(L + 700f, L + 2000f, z)
+                      + 320f * Smooth(-200f, -900f, z);
+            return h + hills + amp * Ridged(x, z, seed);
         }
 
         private static float Ridged(float x, float z, int seed)
         {
-            float sum = 0f, norm = 0f, amp = 1f, freq = 1f / 650f, weight = 1f;
-            for (int o = 0; o < 6; o++)
+            float sum = 0f, norm = 0f, amp = 1f, freq = 1f / 950f, weight = 1f;
+            for (int o = 0; o < 5; o++)
             {
                 float n = Mathf.PerlinNoise(x * freq + seed * 13.7f + o * 31.1f, z * freq + seed * 7.3f + o * 17.9f);
                 float r = 1f - Mathf.Abs(n * 2f - 1f);
@@ -284,10 +290,10 @@ namespace SnowRush.EditorTools
                 sum += r * amp * weight;
                 norm += amp;
                 weight = Mathf.Clamp01(r * 1.6f);
-                amp *= 0.5f;
+                amp *= 0.45f;
                 freq *= 2.05f;
             }
-            return sum / norm * 1.6f;
+            return sum / norm * 1.4f;
         }
 
         private static List<TreeInstance> ScatterTrees(SlopeTerrain slope, TerrainData data, float minX, float minZ, float baseY, int seed, int prototypes)

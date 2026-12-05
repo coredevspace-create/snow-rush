@@ -65,7 +65,7 @@ namespace SnowRush.EditorTools
             if (snowAlbedo != null)
                 a.SnowLayer = Layer("Terrain_Snow", snowAlbedo, snowNormal, new Vector2(5f, 5f), Color.white, 0.4f);
             if (rockAlbedo != null)
-                a.RockLayer = Layer("Terrain_Rock", rockAlbedo, rockNormal, new Vector2(14f, 14f), new Color(0.58f, 0.62f, 0.7f), 0.1f);
+                a.RockLayer = Layer("Terrain_Rock", rockAlbedo, rockNormal, new Vector2(18f, 18f), new Color(0.5f, 0.55f, 0.66f), 0.1f);
 
             AssetDatabase.SaveAssets();
             return a;
