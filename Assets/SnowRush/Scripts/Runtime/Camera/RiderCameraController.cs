@@ -8,11 +8,14 @@ namespace SnowRush.CameraSystem
     /// <summary>
     /// Caméra de poursuite placée derrière le rider :
     /// - suit la direction de déplacement avec inertie (lissage critique, jamais rigide) ;
-    /// - s'éloigne et élargit le champ de vision avec la vitesse (sensation de vitesse) ;
-    /// - s'incline légèrement dans les virages ;
+    /// - garde le rider vu de dos dans le bas de l'écran (<see cref="CameraSettings.riderScreenY"/>), sans retard
+    ///   qui grandirait avec la vitesse : le lissage porte sur la position autour du rider, pas dans le monde ;
+    /// - s'éloigne un peu et élargit le champ de vision avec la vitesse (sensation de vitesse) ;
+    /// - s'incline légèrement dans les virages, regarde un peu dans la pente ;
     /// - en l'air, monte et suit plus mollement la hauteur pour laisser voir la réception ;
-    /// - secousse à la réception proportionnelle à l'impact, plus forte en cas de chute ;
-    /// - évite de traverser le relief.
+    /// - à la chute, garde son cap, recule et regarde le rider glisser (caméra de chute) ;
+    /// - ne traverse ni le relief, ni les rochers, ni les tremplins (sphère de collision, rapprochement immédiat,
+    ///   retour progressif) et reste au-dessus du sol. Les sapins ne la rapprochent qu'à l'arrêt après une chute.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class RiderCameraController : MonoBehaviour
@@ -23,9 +26,12 @@ namespace SnowRush.CameraSystem
         private Camera _camera;
         private float _yaw, _yawVelocity;
         private float _focusY, _focusYVelocity;
-        private Vector3 _positionVelocity;
+        private Vector3 _offset, _offsetVelocity;
+        private float _boom = -1f, _boomVelocity;
+        private float _pitch;
         private float _roll;
         private float _airBlend;
+        private float _crashBlend;
         private float _speed01;
         private float _shakeTime, _shakeAmplitude, _shakeDuration;
         private float _fovKick;
@@ -33,6 +39,7 @@ namespace SnowRush.CameraSystem
         private float _showcaseBlend;
         private Vector3 _showcaseOffset = new Vector3(2.6f, 1.25f, 0.9f);
         private float _showcaseLookShift;
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         /// <summary>Multiplie la distance et la hauteur de la caméra (réglage « proche / normale / large »).</summary>
         public float DistanceScale { get; set; } = 1f;
@@ -119,53 +126,87 @@ namespace SnowRush.CameraSystem
             Vector3 velocity = target.Velocity;
             Vector3 flatVel = new Vector3(velocity.x, 0f, velocity.z);
             bool air = sim.Phase == RiderPhase.Airborne;
+            bool crashed = sim.Phase == RiderPhase.Crashed;
 
             float desiredYaw = flatVel.sqrMagnitude > 1f
                 ? Mathf.Atan2(flatVel.x, flatVel.z) * Mathf.Rad2Deg
                 : sim.Heading * Mathf.Rad2Deg;
 
-            if (!_initialized)
+            bool first = !_initialized;
+            if (first)
             {
                 _yaw = desiredYaw;
                 _focusY = riderPos.y + s.targetHeight;
-                _yawVelocity = _focusYVelocity = 0f;
-                _positionVelocity = Vector3.zero;
+                _yawVelocity = _focusYVelocity = _boomVelocity = 0f;
+                _offsetVelocity = Vector3.zero;
+                _boom = -1f;
+                _crashBlend = crashed ? 1f : 0f;
             }
 
-            _speed01 = Mathf.Lerp(_speed01, Mathf.Clamp01(target.Speed / Mathf.Max(1f, s.referenceMaxSpeed)), 1f - Mathf.Exp(-3f * dt));
+            _speed01 = Mathf.Lerp(_speed01, crashed ? 0f : Mathf.Clamp01(target.Speed / Mathf.Max(1f, s.referenceMaxSpeed)),
+                                  1f - Mathf.Exp(-3f * dt));
             _airBlend = Mathf.MoveTowards(_airBlend, air && sim.AirTime > 0.15f ? 1f : 0f, dt * (air ? 2f : 3f));
+            _crashBlend = Mathf.MoveTowards(_crashBlend, crashed ? 1f : 0f, dt / Mathf.Max(0.05f, s.crashBlendTime));
+            float crash = _crashBlend * _crashBlend * (3f - 2f * _crashBlend);
 
-            // Orientation horizontale avec inertie.
-            _yaw = Mathf.SmoothDampAngle(_yaw, desiredYaw, ref _yawVelocity, s.yawSmoothTime, Mathf.Infinity, dt);
+            // Orientation horizontale avec inertie. Pendant une chute, le cap est gelé : le rider qui tourne sur
+            // lui-même ou rebondit ne fait pas pivoter la caméra.
+            if (crashed) _yawVelocity = 0f;
+            else _yaw = Mathf.SmoothDampAngle(_yaw, desiredYaw, ref _yawVelocity, s.yawSmoothTime, Mathf.Infinity, dt);
 
-            // Hauteur suivie : réactive au sol, souple en l'air.
-            float verticalSmooth = Mathf.Lerp(s.verticalSmoothGround, s.verticalSmoothAir, _airBlend);
-            _focusY = Mathf.SmoothDamp(_focusY, riderPos.y + s.targetHeight, ref _focusYVelocity, verticalSmooth, Mathf.Infinity, dt);
+            // Hauteur suivie : réactive au sol, souple en l'air, posée pendant la chute.
+            float verticalSmooth = Mathf.Lerp(Mathf.Lerp(s.verticalSmoothGround, s.verticalSmoothAir, _airBlend), s.crashVerticalSmooth, crash);
+            float focusHeight = Mathf.Lerp(s.targetHeight, s.crashTargetHeight, crash);
+            _focusY = Mathf.SmoothDamp(_focusY, riderPos.y + focusHeight, ref _focusYVelocity, verticalSmooth, Mathf.Infinity, dt);
             Vector3 focus = new Vector3(riderPos.x, _focusY, riderPos.z);
 
             Quaternion yawRot = Quaternion.Euler(0f, _yaw, 0f);
-            Vector3 back = yawRot * Vector3.back;
             float scale = Mathf.Clamp(DistanceScale, 0.5f, 2f);
-            float distance = (Mathf.Lerp(s.distance, s.distanceAtMaxSpeed, _speed01) + s.airExtraDistance * _airBlend) * scale;
-            float height = (Mathf.Lerp(s.height, s.heightAtMaxSpeed, _speed01) + s.airExtraHeight * _airBlend) * Mathf.Lerp(1f, scale, 0.8f);
+            float heightScale = Mathf.Lerp(1f, scale, 0.8f);
+            float distance = Mathf.Lerp(Mathf.Lerp(s.distance, s.distanceAtMaxSpeed, _speed01) + s.airExtraDistance * _airBlend,
+                                        s.crashDistance, crash) * scale;
+            float height = Mathf.Lerp(Mathf.Lerp(s.height, s.heightAtMaxSpeed, _speed01) + s.airExtraHeight * _airBlend,
+                                      s.crashHeight, crash) * heightScale;
 
-            // Sur une pente descendante, la caméra (en amont) est naturellement plus haute : on compense avec la pente du sol.
-            Vector3 desired = focus + back * distance + Vector3.up * height;
-            desired = ResolveCollisions(focus, desired);
+            // Position autour du rider, lissée en relatif : aucun retard proportionnel à la vitesse.
+            Vector3 wantOffset = yawRot * Vector3.back * distance + Vector3.up * height;
+            _offset = first
+                ? wantOffset
+                : Vector3.SmoothDamp(_offset, wantOffset, ref _offsetVelocity, s.positionSmoothTime, Mathf.Infinity, dt);
 
-            Vector3 pos = _initialized
-                ? Vector3.SmoothDamp(transform.position, desired, ref _positionVelocity, s.positionSmoothTime, Mathf.Infinity, dt)
-                : desired;
+            // Collisions : la caméra se rapproche aussitôt d'un relief ou d'un rocher qui s'interpose, puis reprend
+            // sa distance en douceur.
+            float length = _offset.magnitude;
+            Vector3 dir = length > 1e-3f ? _offset / length : Vector3.up;
+            float allowed = AllowedDistance(focus, dir, length, crashed);
+            if (_boom < 0f || allowed < _boom) { _boom = allowed; _boomVelocity = 0f; }
+            else _boom = Mathf.SmoothDamp(_boom, allowed, ref _boomVelocity, s.releaseSmoothTime, Mathf.Infinity, dt);
+            Vector3 pos = focus + dir * _boom;
+            if (GroundHeight(pos, out float groundY)) pos.y = Mathf.Max(pos.y, groundY + s.minHeightAboveGround);
             _initialized = true;
 
-            // Point visé : devant le rider, dans la direction de la caméra.
-            Vector3 lookPoint = focus + (yawRot * Vector3.forward) * s.lookAhead - Vector3.up * (0.35f * s.targetHeight);
+            // Regard : le point suivi est placé à la hauteur voulue de l'écran, plus une part de la pente.
+            Vector3 toFocus = focus - pos;
+            float horizontal = new Vector2(toFocus.x, toFocus.z).magnitude;
+            float focusPitch = Mathf.Atan2(-toFocus.y, Mathf.Max(0.1f, horizontal)) * Mathf.Rad2Deg; // + = vers le bas
+            float anchor = Mathf.Lerp(s.riderScreenY, s.crashScreenY, crash);
+            float halfTan = Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float anchorPitch = Mathf.Atan((anchor - 0.5f) * 2f * halfTan) * Mathf.Rad2Deg;
+            float slopePitch = 0f;
+            if (!air && !crashed)
+            {
+                Vector3 along = Vector3.ProjectOnPlane(yawRot * Vector3.forward, target.transform.up);
+                if (along.sqrMagnitude > 1e-4f) slopePitch = Mathf.Asin(Mathf.Clamp(-along.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+            }
+            float wantPitch = focusPitch - anchorPitch + s.slopeLookDown * Mathf.Clamp(slopePitch, -10f, 35f);
+            _pitch = first ? wantPitch : Mathf.LerpAngle(_pitch, wantPitch, 1f - Mathf.Exp(-s.pitchSmoothing * dt));
+            float lookYaw = horizontal > 0.3f ? Mathf.Atan2(toFocus.x, toFocus.z) * Mathf.Rad2Deg : _yaw;
 
             // Roulis dans les virages.
-            float targetRoll = air ? 0f : -sim.LeanAngle * Mathf.Rad2Deg / 50f * s.maxRoll;
+            float targetRoll = air || crashed ? 0f : -sim.LeanAngle * Mathf.Rad2Deg / 50f * s.maxRoll;
             _roll = Mathf.Lerp(_roll, targetRoll, 1f - Mathf.Exp(-s.rollSmoothing * dt));
 
-            Quaternion rot = Quaternion.LookRotation(lookPoint - pos, Vector3.up) * Quaternion.Euler(0f, 0f, _roll);
+            Quaternion rot = Quaternion.Euler(_pitch, lookYaw, 0f) * Quaternion.Euler(0f, 0f, _roll);
 
             // Secousse.
             Vector3 shakeOffset = Vector3.zero;
@@ -180,7 +221,7 @@ namespace SnowRush.CameraSystem
             }
 
             // Vibration de vitesse : légère trépidation sur la neige, croissante avec la vitesse (nulle en l'air).
-            if (s.speedRumble > 0f && !air)
+            if (s.speedRumble > 0f && !air && !crashed)
             {
                 float a = s.speedRumble * _speed01 * _speed01 * (0.6f + 0.4f * sim.CarveIntensity);
                 float t = Time.time * s.speedRumbleFrequency;
@@ -200,7 +241,6 @@ namespace SnowRush.CameraSystem
                 pos = Vector3.Lerp(pos, showPos, showcase);
                 rot = Quaternion.Slerp(rot, showRot, showcase);
                 shakeOffset *= 1f - showcase;
-                if (Showcase) _positionVelocity = Vector3.zero;
             }
 
             transform.SetPositionAndRotation(pos + rot * shakeOffset, rot);
@@ -210,24 +250,46 @@ namespace SnowRush.CameraSystem
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, fov, 1f - Mathf.Exp(-6f * dt));
         }
 
-        /// <summary>Rapproche la caméra si un relief s'interpose et la maintient au-dessus du sol.</summary>
-        private Vector3 ResolveCollisions(Vector3 focus, Vector3 desired)
+        /// <summary>
+        /// Distance possible le long de <paramref name="dir"/> avant de toucher le relief, un rocher ou un tremplin.
+        /// Les sapins (obstacles qui ne bloquent pas la caméra) ne comptent qu'une fois le rider tombé.
+        /// </summary>
+        private float AllowedDistance(Vector3 origin, Vector3 dir, float length, bool includeSoftDecor)
         {
             var s = settings;
-            Vector3 toCam = desired - focus;
-            float dist = toCam.magnitude;
-            if (dist > 0.01f && Physics.SphereCast(focus, 0.25f, toCam / dist, out var hit, dist, s.collisionMask, QueryTriggerInteraction.Ignore))
+            float best = length;
+            int n = Physics.SphereCastNonAlloc(origin, s.collisionRadius, dir, _hits, length, s.collisionMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
             {
-                if (hit.collider.GetComponentInParent<Obstacle>() == null) // on ne se rapproche pas pour un simple sapin
-                    desired = focus + toCam / dist * Mathf.Max(1.5f, hit.distance);
+                var hit = _hits[i];
+                if (hit.distance <= 0f) continue; // la sphère part déjà dans ce volume (rider contre un rocher)
+                if (IsRider(hit.collider) || (!includeSoftDecor && IsSoftDecor(hit.collider))) continue;
+                if (hit.distance < best) best = hit.distance;
             }
+            return Mathf.Clamp(best, Mathf.Min(s.minDistance, length), length);
+        }
 
-            if (Physics.Raycast(desired + Vector3.up * 20f, Vector3.down, out var ground, 40f, s.collisionMask, QueryTriggerInteraction.Ignore))
+        /// <summary>Hauteur du sol (relief, rocher, tremplin) sous la caméra ; les sapins ne comptent pas.</summary>
+        private bool GroundHeight(Vector3 p, out float y)
+        {
+            y = float.MinValue;
+            bool found = false;
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * 2f, Vector3.down, _hits, 60f, settings.collisionMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
             {
-                float minY = ground.point.y + s.minHeightAboveGround;
-                if (desired.y < minY) desired.y = minY;
+                var hit = _hits[i];
+                if (IsRider(hit.collider) || IsSoftDecor(hit.collider)) continue;
+                if (hit.point.y > y) { y = hit.point.y; found = true; }
             }
-            return desired;
+            return found;
+        }
+
+        private bool IsRider(Collider c) => c.transform.IsChildOf(target.transform);
+
+        private static bool IsSoftDecor(Collider c)
+        {
+            var obstacle = c.GetComponentInParent<Obstacle>();
+            return obstacle != null && !obstacle.blocksCamera;
         }
     }
 }

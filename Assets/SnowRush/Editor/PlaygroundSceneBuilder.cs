@@ -46,7 +46,8 @@ namespace SnowRush.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var physicsSettings = LoadOrCreate<SnowboardPhysicsSettings>(SettingsFolder + "/SnowboardPhysics_Default.asset");
             var cameraSettings = LoadOrCreate<CameraSettings>(SettingsFolder + "/Camera_Default.asset");
-            UpgradeCameraPreset(cameraSettings);
+            SettingsPresetUpgrader.UpgradeCamera(cameraSettings);
+            SettingsPresetUpgrader.UpgradePhysics(physicsSettings);
             var controlSettings = LoadOrCreate<ControlSettings>(SettingsFolder + "/Controls_Default.asset");
             var rnd = new System.Random(1234);
 
@@ -186,7 +187,7 @@ namespace SnowRush.EditorTools
             col.center = new Vector3(0f, 0.25f, 0f);
             col.height = 0.5f;
             col.radius = 0.07f;
-            go.AddComponent<Obstacle>();
+            go.AddComponent<Obstacle>().blocksCamera = false;
         }
 
         private static void BuildRocks(SlopeTerrain terrain, RealisticArt art, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
@@ -306,6 +307,10 @@ namespace SnowRush.EditorTools
             var follow = go.AddComponent<RiderCameraController>();
             SetRef(follow, "target", player);
             SetRef(follow, "settings", settings);
+
+            var streaks = go.AddComponent<SpeedStreaks>();
+            SetRef(streaks, "player", player);
+            SetRef(streaks, "material", mats.Particle);
 
             var snowGo = new GameObject("AmbientSnowfall");
             var snow = snowGo.AddComponent<AmbientSnowfall>();
@@ -441,21 +446,6 @@ namespace SnowRush.EditorTools
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             // Recharge l'asset depuis le disque : la scène référencera bien le fichier, pas l'objet en mémoire.
             return AssetDatabase.LoadAssetAtPath<T>(path);
-        }
-
-        /// <summary>Met à jour un réglage de caméra créé avec d'anciennes valeurs par défaut.</summary>
-        private static void UpgradeCameraPreset(CameraSettings settings)
-        {
-            if (settings == null || settings.presetVersion >= CameraSettings.CurrentPresetVersion) return;
-            string name = settings.name;
-            var fresh = ScriptableObject.CreateInstance<CameraSettings>();
-            EditorUtility.CopySerialized(fresh, settings);
-            Object.DestroyImmediate(fresh);
-            settings.name = name;
-            settings.presetVersion = CameraSettings.CurrentPresetVersion;
-            EditorUtility.SetDirty(settings);
-            AssetDatabase.SaveAssets();
-            Debug.Log("[SnowRush] Réglages caméra mis à jour (cadrage plus proche et plus bas).");
         }
 
         /// <summary>Vérifie, après sauvegarde, que la scène référence bien les assets de réglages.</summary>

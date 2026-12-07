@@ -20,14 +20,22 @@ namespace SnowRush.Simulation
         // ---------------------------------------------------------------- Vitesse
         /// <summary>Coefficient de frottement de la neige (proportionnel à la charge normale).</summary>
         public float SnowFriction = 0.035f;
-        /// <summary>Traînée aérodynamique au sol : décélération = k * v².</summary>
-        public float AirDrag = 0.0045f;
+        /// <summary>
+        /// Traînée aérodynamique au sol : décélération = k * v². Réglée pour que la vitesse d'équilibre sur la pente
+        /// moyenne de la piste (14°) soit proche du plafond : on s'en approche en douceur au lieu de le heurter.
+        /// </summary>
+        public float AirDrag = 0.0052f;
         /// <summary>Traînée aérodynamique en vol.</summary>
         public float FlightDrag = 0.002f;
-        /// <summary>Vitesse plafond par défaut (m/s). Les modes de jeu peuvent la faire évoluer.</summary>
-        public float MaxSpeed = 30f;
+        /// <summary>Vitesse plafond par défaut (m/s) : 23,5 m/s ≈ 85 km/h. Les modes de jeu peuvent la faire évoluer.</summary>
+        public float MaxSpeed = 23.5f;
         /// <summary>Rapidité avec laquelle une vitesse supérieure au plafond est ramenée au plafond.</summary>
-        public float OverSpeedDamping = 1.5f;
+        public float OverSpeedDamping = 3f;
+        /// <summary>
+        /// À la réception, la vitesse ne dépasse pas le plafond multiplié par ce facteur (petite relance d'une belle
+        /// réception, puis retour au plafond) : une grosse chute ne se transforme plus en 130 km/h.
+        /// </summary>
+        public float LandingMaxOverspeed = 1.1f;
         /// <summary>En dessous de cette vitesse, le rider "pousse" pour ne jamais rester bloqué (descente automatique).</summary>
         public float CruiseSpeed = 7f;
         /// <summary>Accélération de la poussée automatique.</summary>

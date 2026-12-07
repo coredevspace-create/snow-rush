@@ -52,7 +52,21 @@ namespace SnowRush.Game
         public float PhaseTime { get; private set; }
         public int TimeBonus { get; private set; }
         public int CoinsTotal => coins != null ? coins.Total : 0;
-        public float SpeedKmh => player != null && player.Simulation != null ? player.Simulation.Speed * 3.6f : 0f;
+        /// <summary>
+        /// Vitesse affichée (km/h). En l'air, seule l'avancée compte : la vitesse de chute d'un grand saut ne fait pas
+        /// grimper le compteur.
+        /// </summary>
+        public float SpeedKmh
+        {
+            get
+            {
+                var sim = player != null ? player.Simulation : null;
+                if (sim == null) return 0f;
+                if (sim.Phase != SnowRush.Simulation.RiderPhase.Airborne) return sim.Speed * 3.6f;
+                var v = sim.Velocity;
+                return Mathf.Sqrt(v.X * v.X + v.Z * v.Z) * 3.6f;
+            }
+        }
         /// <summary>Plus grande vitesse de la descente en cours (km/h).</summary>
         public float MaxSpeedKmh { get; private set; }
         /// <summary>Distance parcourue depuis le départ (m).</summary>

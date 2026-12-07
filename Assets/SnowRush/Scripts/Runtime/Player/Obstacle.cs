@@ -10,5 +10,9 @@ namespace SnowRush.Player
     public sealed class Obstacle : MonoBehaviour
     {
         public bool landable;
+
+        [Tooltip("La caméra se rapproche du rider plutôt que de traverser cet objet (rochers, murets). " +
+                 "Décoché pour les sapins : la caméra passe dans les branches sans à-coup.")]
+        public bool blocksCamera = true;
     }
 }

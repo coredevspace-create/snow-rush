@@ -47,7 +47,12 @@ namespace SnowRush.Level
             noise.strength = 0.4f;
             noise.frequency = 0.3f;
 
+            // Les flocons s'étirent avec la vitesse de la caméra : à 80 km/h ils filent en traits.
             var r = GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.lengthScale = 1f;
+            r.velocityScale = 0f;
+            r.cameraVelocityScale = 0.025f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (flakeMaterial != null) r.sharedMaterial = flakeMaterial;
             _ps.Play();

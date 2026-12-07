@@ -359,11 +359,11 @@ namespace SnowRush.Simulation.Tests
         public void Brake_SlowsTheRiderDown_ButNeverStopsDead()
         {
             var ground = HeightfieldProbe.Slope(15f);
-            var free = Create(ground, out _, speed: 25f);
-            var braking = Create(ground, out var cfg, speed: 25f);
+            var free = Create(ground, out _, speed: 22f);
+            var braking = Create(ground, out var cfg, speed: 22f);
             Run(free, 2f);
             Run(braking, 2f, _ => new RiderInput { Brake = 1f });
-            Assert.Greater(free.Speed, 24f);
+            Assert.Greater(free.Speed, 21f);
             Assert.Less(braking.Speed, 10f, "Un freinage complet doit faire nettement ralentir.");
             Assert.Greater(braking.SkidIntensity, 0.2f, "La carre racle la neige : gerbe et posture de dérapage.");
 
@@ -374,6 +374,23 @@ namespace SnowRush.Simulation.Tests
 
             Run(braking, 3f);
             Assert.GreaterOrEqual(braking.Speed, cfg.CruiseSpeed * 0.95f, "Frein relâché : le rider repart.");
+        }
+
+        [Test]
+        public void Speed_StaysAroundTheCap_EvenOnASteepSlope()
+        {
+            // Sur une pente raide, la vitesse plafonne vers 85 km/h au lieu de grimper à 130.
+            var sim = Create(HeightfieldProbe.Slope(28f), out var cfg, speed: 10f);
+            float max = 0f;
+            for (int i = 0; i < 25 * 120; i++)
+            {
+                sim.Step(RiderInput.None, 1f / 120f);
+                max = MathF.Max(max, sim.Speed);
+            }
+            Assert.AreEqual(RiderPhase.Grounded, sim.Phase);
+            Assert.Less(max, cfg.MaxSpeed * 1.08f, "Le plafond doux ne doit être dépassé que de peu.");
+            Assert.Greater(sim.Speed, cfg.MaxSpeed * 0.95f, "Sur une pente raide, on atteint bien le plafond.");
+            Assert.Less(cfg.MaxSpeed * 3.6f, 90f, "Plafond de la descente : 70-90 km/h.");
         }
 
         [Test]

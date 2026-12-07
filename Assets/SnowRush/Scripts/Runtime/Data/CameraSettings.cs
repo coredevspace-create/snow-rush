@@ -2,57 +2,84 @@ using UnityEngine;
 
 namespace SnowRush.Data
 {
-    /// <summary>Réglages de la caméra de poursuite. Plusieurs profils pourront être proposés dans les paramètres.</summary>
+    /// <summary>
+    /// Réglages de la caméra de poursuite (modifiables en Play Mode dans l'asset Camera_Default).
+    /// Cadrage visé : rider vu de dos, assez grand, dans la partie basse de l'écran ; la piste devant reste visible.
+    /// </summary>
     [CreateAssetMenu(menuName = "Snow Rush/Camera Settings", fileName = "CameraSettings")]
     public sealed class CameraSettings : ScriptableObject
     {
         [Header("Cadrage")]
-        [Tooltip("Hauteur du point suivi au-dessus de la planche.")]
-        public float targetHeight = 1.0f;
-        public float distance = 4.3f;
-        public float distanceAtMaxSpeed = 5.3f;
-        public float height = 1.6f;
-        public float heightAtMaxSpeed = 1.35f;
-        [Tooltip("Distance devant le rider vers laquelle la caméra regarde.")]
-        public float lookAhead = 7f;
+        [Tooltip("Hauteur du point suivi au-dessus de la planche (bassin du rider).")]
+        public float targetHeight = 0.85f;
+        [Tooltip("Distance horizontale derrière le point suivi, à l'arrêt et à pleine vitesse.")]
+        public float distance = 3.6f;
+        public float distanceAtMaxSpeed = 4.1f;
+        [Tooltip("Hauteur de la caméra au-dessus du point suivi, à l'arrêt et à pleine vitesse.")]
+        public float height = 1.2f;
+        public float heightAtMaxSpeed = 1.1f;
+        [Tooltip("Position verticale du point suivi à l'écran (0 = haut, 1 = bas). Plus haut = rider plus bas à l'écran.")]
+        [Range(0.5f, 0.9f)] public float riderScreenY = 0.72f;
+        [Tooltip("Part de la pente que suit le regard (0 = regard fixe par rapport au rider, 1 = parallèle à la pente). " +
+                 "Plus haut = on voit plus de piste devant, le rider remonte à l'écran.")]
+        [Range(0f, 1f)] public float slopeLookDown = 0.3f;
+        [Tooltip("Rapidité du lissage de l'inclinaison verticale du regard (1/s).")]
+        public float pitchSmoothing = 5f;
 
         [Header("Inertie")]
         [Tooltip("Temps de lissage de l'orientation horizontale (s). Plus haut = caméra plus souple.")]
         public float yawSmoothTime = 0.28f;
-        [Tooltip("Temps de lissage de la position (s).")]
-        public float positionSmoothTime = 0.07f;
+        [Tooltip("Temps de lissage de la position autour du rider (s). Ne dépend pas de la vitesse : pas de retard à 80 km/h.")]
+        public float positionSmoothTime = 0.12f;
         [Tooltip("Lissage vertical au sol / en l'air (s). En l'air la caméra suit plus mollement.")]
         public float verticalSmoothGround = 0.06f;
         public float verticalSmoothAir = 0.3f;
 
         [Header("Vitesse")]
-        public float fov = 62f;
-        public float fovAtMaxSpeed = 78f;
-        [Tooltip("Vitesse (m/s) correspondant aux valeurs 'AtMaxSpeed'.")]
-        public float referenceMaxSpeed = 28f;
+        public float fov = 56f;
+        public float fovAtMaxSpeed = 64f;
+        [Tooltip("Vitesse (m/s) correspondant aux valeurs 'AtMaxSpeed' (plafond de vitesse de la descente).")]
+        public float referenceMaxSpeed = 23.5f;
 
         [Header("Virages et sauts")]
         [Tooltip("Roulis maximal de la caméra dans les virages (degrés).")]
-        public float maxRoll = 7f;
+        public float maxRoll = 6f;
         public float rollSmoothing = 5f;
-        [Tooltip("Hauteur supplémentaire en l'air pour mieux voir la réception.")]
-        public float airExtraHeight = 1.2f;
-        public float airExtraDistance = 1.2f;
+        [Tooltip("Hauteur et distance supplémentaires en l'air pour mieux voir la réception.")]
+        public float airExtraHeight = 0.8f;
+        public float airExtraDistance = 0.8f;
 
-        [Header("Secousses à la réception")]
-        public float landingShakeAmplitude = 0.18f;
+        [Header("Chute")]
+        [Tooltip("Pendant une chute, la caméra garde son cap, recule et monte pour regarder le rider glisser.")]
+        public float crashDistance = 4.6f;
+        public float crashHeight = 2.2f;
+        [Tooltip("Hauteur du point suivi pendant la chute (le rider est au sol).")]
+        public float crashTargetHeight = 0.5f;
+        [Range(0.4f, 0.8f)] public float crashScreenY = 0.6f;
+        [Tooltip("Durée de la transition vers le cadrage de chute (s).")]
+        public float crashBlendTime = 0.45f;
+        public float crashVerticalSmooth = 0.25f;
+
+        [Header("Secousses")]
+        public float landingShakeAmplitude = 0.14f;
         public float landingShakeDuration = 0.35f;
-        public float crashShakeAmplitude = 0.4f;
+        public float crashShakeAmplitude = 0.2f;
         [Tooltip("Trépidation de la caméra à pleine vitesse (m). 0 = désactivée (option de confort).")]
-        public float speedRumble = 0.025f;
+        public float speedRumble = 0.02f;
         public float speedRumbleFrequency = 18f;
 
         [Header("Collisions")]
-        public float minHeightAboveGround = 0.8f;
+        [Tooltip("Rayon de la sphère qui empêche la caméra d'entrer dans le relief, les rochers et les tremplins.")]
+        public float collisionRadius = 0.3f;
+        [Tooltip("Distance minimale entre la caméra et le point suivi quand un obstacle la rapproche.")]
+        public float minDistance = 1.2f;
+        [Tooltip("Temps pour reprendre la distance normale une fois l'obstacle passé (s). Le rapprochement est immédiat.")]
+        public float releaseSmoothTime = 0.35f;
+        public float minHeightAboveGround = 0.9f;
         public LayerMask collisionMask = ~0;
 
         /// <summary>Version des valeurs par défaut : permet à l'outil de génération de mettre à jour un asset ancien.</summary>
         [HideInInspector] public int presetVersion; // 0 = asset créé avant le versionnage.
-        public const int CurrentPresetVersion = 2;
+        public const int CurrentPresetVersion = 3;
     }
 }

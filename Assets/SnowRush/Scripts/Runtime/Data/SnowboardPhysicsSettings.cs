@@ -17,5 +17,9 @@ namespace SnowRush.Data
         public SnowboardPhysicsConfig CreateRuntimeConfig() => config.Clone();
 
         public SnowboardPhysicsConfig Config => config;
+
+        /// <summary>Version des valeurs de référence : l'éditeur met à jour un asset plus ancien (voir SettingsPresetUpgrader).</summary>
+        [HideInInspector] public int presetVersion; // 0 = asset créé avant le versionnage.
+        public const int CurrentPresetVersion = 2;
     }
 }

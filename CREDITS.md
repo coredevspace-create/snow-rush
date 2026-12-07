@@ -1,0 +1,30 @@
+# Crédits et licences des ressources
+
+Toutes les ressources tierces du projet sont listées ici avec leur source et leur licence. Les ressources sans
+source extérieure sont **créées pour le projet** (générées par nos scripts ou modélisées par code) : elles nous
+appartiennent et ne demandent aucune attribution.
+
+## Ressources tierces
+
+| Ressource | Où dans le projet | Source | Licence | Attribution |
+|---|---|---|---|---|
+| Modèle 3D du rider | `Assets/SnowRush/Art/Rider/SnowRushRider_v2.fbx` | Généré avec [Meshy](https://www.meshy.ai) depuis notre image de référence, retexturé et riggé par `Tools/ArtGen/build_rider_from_meshy.py` | CC BY 4.0 | **Obligatoire** : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (écran Crédits du jeu) |
+| Ciel HDRI `kloofendal_48d_partly_cloudy_puresky` | `Art/ThirdParty/PolyHaven/HDRI` | [Poly Haven](https://polyhaven.com) | CC0 | facultative (créditée) |
+| Textures `snow_02`, `rock_face_03`, `pine_bark` | `Art/ThirdParty/PolyHaven/Textures` | Poly Haven | CC0 | facultative (créditée) |
+| Modèles `rock_07`, `rock_09` | `Art/ThirdParty/PolyHaven/Models` | Poly Haven | CC0 | facultative (créditée) |
+| Police Barlow Condensed (Jeremy Tribby) | `Resources/UI/Fonts` (licence : `OFL-Barlow.txt`) | Google Fonts | SIL OFL 1.1 | licence jointe aux fichiers |
+| Icônes Material Icons (Google) | rendues en PNG dans `Resources/UI/Icons` | `Tools/UiArt/third_party` (licence jointe) | Apache 2.0 | licence jointe |
+
+Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdParty/PolyHaven/CREDITS.md`.
+
+## Créé pour le projet (aucune licence tierce)
+
+- Interface : logo, pinceaux, cartes des modes et des pistes, avatar, designs des planches (`Tools/UiArt`).
+- Pièces, planche 3D, sapins (texture de branches générée), montagnes, tremplins, décor de piste : modélisés par code.
+- Personnages : le rider de base vient de Meshy (ci-dessus) ; tenues, couleurs et accessoires ajoutés par code.
+
+## Règles
+
+- Uniquement des ressources libres de droits pour un usage commercial (CC0 de préférence : Poly Haven, Kenney,
+  Quaternius, ambientCG). Chaque ajout est noté dans ce fichier avec sa source et sa licence.
+- Les fichiers Mixamo ne sont jamais versionnés (licence d'usage, pas de redistribution).

@@ -410,6 +410,7 @@ namespace SnowRush.Simulation
                     speed *= _cfg.SloppyLandingPenalty;
                     break;
             }
+            speed = MathF.Min(speed, MathF.Max(SpeedCap, 8f) * _cfg.LandingMaxOverspeed);
 
             Position = hit.Point;
             GroundNormal = hit.Normal;
