@@ -66,6 +66,16 @@ namespace SnowRush.Simulation
         /// <summary>Perte de vitesse liée au dérapage : décélération = k * vitesse (à intensité maximale).</summary>
         public float HardTurnScrub = 0.9f;
 
+        // ---------------------------------------------------------------- Freinage (planche en travers, carre plantée)
+        /// <summary>Décélération (m/s²) d'un freinage complet, en plus des frottements.</summary>
+        public float BrakeDeceleration = 12f;
+        /// <summary>Vitesse en dessous de laquelle le freinage ne fait plus ralentir (on ne s'arrête jamais net).</summary>
+        public float BrakeMinSpeed = 2.5f;
+        /// <summary>Rapidité de mise en travers de la planche (1/s).</summary>
+        public float BrakeResponse = 9f;
+        /// <summary>Part de la direction conservée pendant un freinage complet.</summary>
+        public float BrakeSteerFactor = 0.55f;
+
         // ---------------------------------------------------------------- Contact avec le sol
         /// <summary>Hauteur au-dessus du rider d'où part le rayon de détection du sol.</summary>
         public float ProbeHeight = 0.6f;
@@ -93,8 +103,12 @@ namespace SnowRush.Simulation
         public float FlipSpeed = 430f;
         /// <summary>Réactivité des rotations aériennes (1/s).</summary>
         public float AirRotationResponse = 9f;
-        /// <summary>Fenêtre (°) dans laquelle une rotation relâchée est terminée automatiquement jusqu'à la position de réception.</summary>
+        /// <summary>Fenêtre (°) dans laquelle un spin relâché est terminé automatiquement jusqu'à la position de réception.</summary>
         public float RotationAssistWindow = 70f;
+        /// <summary>Nombre maximal de flips enchaînés pendant un même saut (un geste = un tour complet).</summary>
+        public int MaxFlipsPerJump = 3;
+        /// <summary>Freinage en fin de flip (1/s) : la vitesse de rotation suit l'angle restant × ce facteur.</summary>
+        public float FlipEaseOut = 9f;
 
         // ---------------------------------------------------------------- Réception
         /// <summary>Temps de vol minimal pour qu'un saut compte comme une figure.</summary>

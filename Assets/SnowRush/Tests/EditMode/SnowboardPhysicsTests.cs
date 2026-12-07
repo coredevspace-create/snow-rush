@@ -268,9 +268,112 @@ namespace SnowRush.Simulation.Tests
             var sim = Create(ground, out _, speed: 18f);
             CrashReason? crash = null;
             sim.Crashed += c => crash = c;
-            // Flip maintenu en permanence : la réception sera ratée.
-            Run(sim, 4f, _ => new RiderInput { Flip = sim.Phase == RiderPhase.Airborne && sim.Air.FlipAngle < 150f ? 1f : 0f });
+            // Gestes de flip répétés : un double flip est lancé, bien trop long pour ce petit tremplin.
+            Run(sim, 4f, _ => new RiderInput
+            {
+                Flip = sim.Phase == RiderPhase.Airborne && (int)(sim.TimeInPhase / 0.05f) % 2 == 0 ? 1f : 0f,
+            });
             Assert.AreEqual(CrashReason.BadLanding, crash);
+        }
+
+        // ------------------------------------------------------------------ Flips engagés
+
+        private static void StepAir(AirRotationTracker air, SnowboardPhysicsConfig cfg, float seconds, float flip = 0f, float spin = 0f)
+        {
+            int steps = (int)MathF.Round(seconds / Dt);
+            var input = new RiderInput { Flip = flip, Spin = spin };
+            for (int i = 0; i < steps; i++) air.Step(input, cfg, Dt);
+        }
+
+        private static AirRotationTracker NewFlight()
+        {
+            var air = new AirRotationTracker();
+            air.Reset();
+            return air;
+        }
+
+        [Test]
+        public void Flip_OnceLaunched_GoesAllTheWayAround()
+        {
+            var cfg = new SnowboardPhysicsConfig();
+            var air = NewFlight();
+            StepAir(air, cfg, 0.05f);
+            StepAir(air, cfg, 0.08f, flip: 1f);   // geste court
+            Assert.IsTrue(air.IsFlipping);
+
+            StepAir(air, cfg, 0.3f);               // geste relâché : le flip continue
+            Assert.IsTrue(air.IsFlipping);
+            Assert.Greater(air.FlipAngle, 100f);
+
+            StepAir(air, cfg, 2f);
+            Assert.IsFalse(air.IsFlipping);
+            Assert.AreEqual(360f, air.FlipAngle, 0.001f, "Le flip s'arrête pile sur le tour complet.");
+            Assert.AreEqual(0f, air.FlipRate);
+        }
+
+        [Test]
+        public void Flip_CannotBePausedOrReversed()
+        {
+            var cfg = new SnowboardPhysicsConfig();
+            var air = NewFlight();
+            StepAir(air, cfg, 0.05f);
+            StepAir(air, cfg, 0.1f, flip: 1f);
+            float before = air.FlipAngle;
+            StepAir(air, cfg, 0.2f, flip: -1f);    // geste inverse pendant le backflip
+            Assert.Greater(air.FlipAngle, before, "Le flip ne repart pas en arrière.");
+            StepAir(air, cfg, 2f, flip: -1f);
+            Assert.AreEqual(360f, air.FlipAngle, 0.001f, "Le geste inverse ne lance pas de frontflip pendant le backflip.");
+        }
+
+        [Test]
+        public void Flip_SecondSwipe_ChainsAnotherTurn_HoldingDoesNot()
+        {
+            var cfg = new SnowboardPhysicsConfig();
+            var held = NewFlight();
+            StepAir(held, cfg, 0.05f);
+            StepAir(held, cfg, 3f, flip: 1f);       // geste maintenu : un seul tour
+            Assert.AreEqual(360f, held.FlipAngle, 0.001f);
+
+            var chained = NewFlight();
+            StepAir(chained, cfg, 0.05f);
+            StepAir(chained, cfg, 0.08f, flip: -1f);
+            StepAir(chained, cfg, 0.08f);
+            StepAir(chained, cfg, 0.08f, flip: -1f); // deuxième geste pendant le frontflip
+            StepAir(chained, cfg, 4f);
+            Assert.AreEqual(-720f, chained.FlipAngle, 0.001f, "Double frontflip.");
+        }
+
+        [Test]
+        public void Flip_GestureHeldBeforeTakeoff_DoesNotTrigger()
+        {
+            var cfg = new SnowboardPhysicsConfig();
+            var air = NewFlight();
+            StepAir(air, cfg, 1f, flip: -1f);      // touche « bas » gardée depuis le sol (freinage)
+            Assert.AreEqual(0f, air.FlipAngle);
+            Assert.IsFalse(air.IsFlipping);
+        }
+
+        // ------------------------------------------------------------------ Freinage
+
+        [Test]
+        public void Brake_SlowsTheRiderDown_ButNeverStopsDead()
+        {
+            var ground = HeightfieldProbe.Slope(15f);
+            var free = Create(ground, out _, speed: 25f);
+            var braking = Create(ground, out var cfg, speed: 25f);
+            Run(free, 2f);
+            Run(braking, 2f, _ => new RiderInput { Brake = 1f });
+            Assert.Greater(free.Speed, 24f);
+            Assert.Less(braking.Speed, 10f, "Un freinage complet doit faire nettement ralentir.");
+            Assert.Greater(braking.SkidIntensity, 0.2f, "La carre racle la neige : gerbe et posture de dérapage.");
+
+            Run(braking, 6f, _ => new RiderInput { Brake = 1f });
+            Assert.AreEqual(RiderPhase.Grounded, braking.Phase);
+            Assert.Greater(braking.Speed, cfg.BrakeMinSpeed * 0.9f, "On ne s'arrête jamais net.");
+            Assert.Less(braking.Speed, cfg.CruiseSpeed, "Le freinage permet de descendre sous la vitesse de croisière.");
+
+            Run(braking, 3f);
+            Assert.GreaterOrEqual(braking.Speed, cfg.CruiseSpeed * 0.95f, "Frein relâché : le rider repart.");
         }
 
         [Test]

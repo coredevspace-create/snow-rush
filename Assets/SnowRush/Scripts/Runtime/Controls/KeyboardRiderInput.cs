@@ -7,8 +7,8 @@ namespace SnowRush.Controls
 {
     /// <summary>
     /// Contrôles clavier pour tester dans l'éditeur (et futur support PC/manette) :
-    /// Q/D ou A/D ou flèches = diriger (Maj = virage serré), Espace = saut,
-    /// en l'air : gauche/droite = spin, haut/bas (Z/W, S) = backflip/frontflip, J ou E = grab.
+    /// Q/D ou A/D ou flèches = diriger (Maj = virage serré), Espace = saut, bas (S) = freiner,
+    /// en l'air : gauche/droite = spin, haut/bas (Z/W, S) = backflip/frontflip (un appui = un tour), J ou E = grab.
     /// </summary>
     public sealed class KeyboardRiderInput
     {
@@ -16,6 +16,7 @@ namespace SnowRush.Controls
 
         public float Steer => _steer;
         public bool JumpPressed { get; private set; }
+        public float Brake { get; private set; }
         public float Spin { get; private set; }
         public float Flip { get; private set; }
         public bool Grab { get; private set; }
@@ -32,6 +33,7 @@ namespace SnowRush.Controls
             _steer = Mathf.MoveTowards(_steer, target, SteerRampRate * dt);
 
             JumpPressed = jump && !airborne;
+            Brake = !airborne && down ? 1f : 0f;
             Spin = airborne ? (right ? 1f : 0f) - (left ? 1f : 0f) : 0f;
             Flip = airborne ? (up ? 1f : 0f) - (down ? 1f : 0f) : 0f;
             Grab = airborne && grab;

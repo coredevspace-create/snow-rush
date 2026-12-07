@@ -74,6 +74,13 @@ namespace SnowRush.Player
         [Tooltip("Anticipation du regard dans les virages (secondes de rotation).")]
         [SerializeField] private float lookAhead = 0.3f;
 
+        [Header("Freinage (planche en travers)")]
+        [Tooltip("Rotation de la planche par rapport à la trajectoire pendant un freinage complet (°).")]
+        [SerializeField] private float brakeYawAngle = 75f;
+        [Tooltip("Bascule du corps vers l'amont, sur la carre côté talons (°).")]
+        [SerializeField] private float brakeLeanBack = 16f;
+        [SerializeField] private float brakeCrouch = 0.25f;
+
         [Header("Bras et vie")]
         [Tooltip("Main intérieure qui frôle la neige quand le carving est très appuyé.")]
         [SerializeField] private bool handDrag = true;
@@ -90,7 +97,7 @@ namespace SnowRush.Player
         private float _jumpPop;
         private float _grabBlend;
         private float _airBlend;
-        private float _tuck, _skid, _drag, _idle;
+        private float _tuck, _skid, _drag, _idle, _brake, _brakeYaw;
         private float _takeoffArms, _landArms;
         private float _prevVy, _vertAccel;
         private bool _wasGrounded;
@@ -142,6 +149,7 @@ namespace SnowRush.Player
             _crashBlend = 0f;
             _landingOffset = _landingVelocity = 0f;
             _takeoffArms = _landArms = 0f;
+            _brake = _brakeYaw = 0f;
         }
 
         /// <summary>Bruit doux dans [-1, 1] (micro-mouvements), propre à chaque canal.</summary>
@@ -205,6 +213,7 @@ namespace SnowRush.Player
             float tuck = grounded ? Smooth01(tuckSpeedRange.x, tuckSpeedRange.y, kmh) * (1f - 0.6f * sim.CarveIntensity) : 0f;
             _tuck = Mathf.Lerp(_tuck, tuck, 1f - Mathf.Exp(-3f * dt));
             _skid = Mathf.Lerp(_skid, grounded ? sim.SkidIntensity : 0f, 1f - Mathf.Exp(-8f * dt));
+            _brake = Mathf.Lerp(_brake, grounded ? sim.BrakeIntensity : 0f, 1f - Mathf.Exp(-10f * dt));
             float drag = handDrag && grounded
                 ? Smooth01(0.5f, 0.9f, sim.CarveIntensity) * Smooth01(0.45f, 0.8f, Mathf.Abs(leanNorm)) * (1f - 0.7f * _tuck) * (1f - _skid)
                 : 0f;
@@ -215,7 +224,8 @@ namespace SnowRush.Player
             float live = liveliness;
             float targetCrouch = baseCrouch + carveCrouch * sim.CarveIntensity + speedTuckCrouch * _tuck + skidCrouch * _skid
                                  + 0.08f * Mathf.Max(0f, -toeside)            // côté talons : on s'assoit davantage
-                                 + 0.18f * _drag;                             // main au sol : on descend vers la neige
+                                 + 0.18f * _drag                              // main au sol : on descend vers la neige
+                                 + brakeCrouch * _brake;                      // freinage : on s'assoit sur la carre
             targetCrouch = Mathf.Lerp(targetCrouch, baseCrouch * 0.7f, _idle);  // à l'arrêt : posture relâchée
             targetCrouch += live * (0.03f * Mathf.Sin(_time * 1.7f) * (1f - _tuck) + 0.035f * Noise(0.5f, 1f));
             if (air)
@@ -243,7 +253,9 @@ namespace SnowRush.Player
 
             // Chute : le rider bascule sur le côté.
             float crashRoll = _crashBlend * 80f * _rig.FacingSign;
-            _rig.leanRoot.localRotation = Quaternion.Euler(_airPitch, 0f, -_lean + crashRoll);
+            // Freinage : la planche se met en travers sur sa carre côté talons, le rider bascule vers l'amont.
+            _rig.leanRoot.localRotation = Quaternion.Euler(_airPitch - brakeLeanBack * _brake, 0f,
+                                                           -_lean * (1f - 0.7f * _brake) + crashRoll);
 
             // --- Spins et flips.
             Quaternion trick = Quaternion.identity;
@@ -256,7 +268,9 @@ namespace SnowRush.Player
             // --- Switch.
             float targetSwitch = sim.IsSwitch ? 180f : 0f;
             _switchYaw = Mathf.MoveTowardsAngle(_switchYaw, targetSwitch, 1440f * dt);
-            _rig.bodyRoot.localRotation = Quaternion.Euler(0f, _switchYaw, 0f);
+            // Freinage : poitrine tournée vers l'aval (quel que soit le sens de glisse).
+            _brakeYaw = -brakeYawAngle * _brake * _rig.FacingSign * Mathf.Cos(_switchYaw * Mathf.Deg2Rad);
+            _rig.bodyRoot.localRotation = Quaternion.Euler(0f, _switchYaw + _brakeYaw, 0f);
 
             PoseBody(sim, input, air, toeside, leanNorm);
         }
@@ -271,7 +285,9 @@ namespace SnowRush.Player
             // Sens de glisse dans l'espace de BodyRoot : +1 nez devant, -1 en switch (continu pendant le demi-tour).
             float switchRad = _switchYaw * Mathf.Deg2Rad;
             float travel = Mathf.Cos(switchRad);
-            Vector3 travelDir = new Vector3(-Mathf.Sin(switchRad), 0f, travel);
+            // Trajectoire réelle (planche éventuellement en travers au freinage), pour le regard.
+            float pathRad = (_switchYaw + _brakeYaw) * Mathf.Deg2Rad;
+            Vector3 travelDir = new Vector3(-Mathf.Sin(pathRad), 0f, Mathf.Cos(pathRad));
 
             // Le buste s'ouvre vers l'avant (sens de glisse) et contre-tourne légèrement dans les virages.
             float open = (shoulderOpenAngle + steer * counterRotation * f * travel + 4f * live * Noise(0.35f, 2f)) * Mathf.Deg2Rad;

@@ -12,10 +12,16 @@ namespace SnowRush.Simulation
         /// <summary>Demande de saut (front montant). Mise en mémoire tampon par la simulation.</summary>
         public bool JumpPressed;
 
+        /// <summary>Freinage au sol (0..1) : planche mise en travers, carre plantée dans la neige.</summary>
+        public float Brake;
+
         /// <summary>Rotation horizontale en l'air (spin), de -1 à +1.</summary>
         public float Spin;
 
-        /// <summary>Rotation avant/arrière en l'air (flip), +1 = backflip, -1 = frontflip.</summary>
+        /// <summary>
+        /// Geste de flip en l'air, +1 = backflip, -1 = frontflip. Passer le seuil lance un tour complet engagé ;
+        /// revenir au neutre puis repasser le seuil pendant le tour en enchaîne un autre.
+        /// </summary>
         public float Flip;
 
         /// <summary>Grab maintenu (en l'air uniquement).</summary>

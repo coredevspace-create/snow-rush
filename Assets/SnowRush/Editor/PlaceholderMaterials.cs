@@ -18,7 +18,7 @@ namespace SnowRush.EditorTools
 
         public Material Snow, SnowPacked, Rock, TreeTrunk, TreeFoliage, MountainSnow, Particle, Track, Skybox;
         /// <summary>Mode Descente : pièces, mâts et banderole à damier de l'arrivée.</summary>
-        public Material Coin, FinishPole, FinishBanner;
+        public Material Coin, CoinFace, FinishPole, FinishBanner;
         public RiderAppearance Rider;
 
         public static PlaceholderMaterials CreateAll()
@@ -51,8 +51,11 @@ namespace SnowRush.EditorTools
                 backpack = Lit("Rider_Backpack", new Color(0.1f, 0.1f, 0.12f), 0.3f, null, null, 1f),
             };
 
-            m.Coin = Lit("Coin", new Color(1f, 0.78f, 0.18f), 0.8f, null, null, 1f);
-            MetallicEmissive(m.Coin, 0.85f, new Color(0.9f, 0.55f, 0.05f) * 0.6f);
+            // Pièce : bord et emblème en or poli, fond des faces plus sombre pour que la montagne se lise de loin.
+            m.Coin = Lit("Coin", new Color(1f, 0.8f, 0.32f), 0.82f, null, null, 1f);
+            MetallicEmissive(m.Coin, 1f, new Color(1f, 0.62f, 0.12f) * 0.22f);
+            m.CoinFace = Lit("Coin_Face", new Color(0.86f, 0.43f, 0.06f), 0.55f, null, null, 1f);
+            MetallicEmissive(m.CoinFace, 1f, new Color(0.9f, 0.4f, 0.04f) * 0.16f);
             m.FinishPole = Lit("FinishPole", new Color(0.85f, 0.08f, 0.1f), 0.5f, null, null, 1f);
             m.FinishBanner = Lit("FinishBanner", Color.white, 0.2f, CheckerTexture("Finish_Checker", 64), null, 1f);
             m.FinishBanner.mainTextureScale = new Vector2(40f, 1f); // carreaux d'environ 1,1 m sur 86 m de banderole

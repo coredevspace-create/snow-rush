@@ -86,6 +86,8 @@ namespace SnowRush.Simulation
         public float CarveIntensity { get; private set; }
         /// <summary>Intensité du dérapage (0..1), sous-ensemble de CarveIntensity.</summary>
         public float SkidIntensity { get; private set; }
+        /// <summary>Freinage en cours (0..1, lissé) : planche en travers, carre plantée. Pilote l'animation.</summary>
+        public float BrakeIntensity { get; private set; }
 
         public bool IsSwitch { get; private set; }
         public float TimeInPhase { get; private set; }
@@ -122,7 +124,7 @@ namespace SnowRush.Simulation
             _jumpBufferTimer = 0f;
             _ignoreGroundTimer = 0f;
             _timeSinceGrounded = 0f;
-            LeanAngle = CarveIntensity = SkidIntensity = 0f;
+            LeanAngle = CarveIntensity = SkidIntensity = BrakeIntensity = 0f;
             Velocity = HeadingDirection * initialSpeed;
 
             if (_probe.Cast(position + SimMath.Up * _cfg.ProbeHeight, -SimMath.Up, _cfg.ProbeHeight + 50f, out var hit))
@@ -200,9 +202,14 @@ namespace SnowRush.Simulation
                 ? SimMath.InverseLerp(_cfg.HardTurnThreshold, 1f, absSteer)
                 : 0f;
 
+            // --- Freinage : la planche se met en travers progressivement, la carre racle la neige.
+            BrakeIntensity = SimMath.Damp(BrakeIntensity, SimMath.Clamp01(input.Brake), _cfg.BrakeResponse, dt);
+            float brake = BrakeIntensity;
+
             float speed01 = SimMath.Clamp01(speed / MathF.Max(1f, _cfg.MaxSpeed));
             float maxYaw = SimMath.Lerp(_cfg.YawRateLowSpeed, _cfg.YawRateHighSpeed, speed01) * SimMath.Deg2Rad;
-            float targetYawRate = steer * maxYaw * (1f + hard * (_cfg.HardTurnYawMultiplier - 1f));
+            float targetYawRate = steer * maxYaw * (1f + hard * (_cfg.HardTurnYawMultiplier - 1f))
+                                  * (1f - brake * (1f - _cfg.BrakeSteerFactor));
 
             float trackHeading = TrackHeading;
             float rel = SimMath.DeltaAngleRad(trackHeading, Heading);
@@ -241,13 +248,22 @@ namespace SnowRush.Simulation
             float normalLoad = _cfg.GroundGravity * MathF.Max(n.Y, 0f);
             float decel = _cfg.SnowFriction * _cfg.FrictionMultiplier(Surface) * normalLoad
                           + _cfg.AirDrag * newSpeed * newSpeed
-                          + hard * _cfg.HardTurnScrub * newSpeed;
+                          + hard * _cfg.HardTurnScrub * newSpeed
+                          + brake * _cfg.BrakeDeceleration;
             Vector3 dir = SimMath.SafeNormalize(v, fwd);
+            float beforeLosses = newSpeed;
             newSpeed = MathF.Max(0f, newSpeed - decel * dt);
 
-            // --- Descente automatique : on ne reste jamais bloqué.
-            if (newSpeed < _cfg.CruiseSpeed)
+            if (brake > 0.2f)
+            {
+                // En freinant, on peut descendre sous la vitesse de croisière, mais jamais s'arrêter net.
+                newSpeed = MathF.Max(newSpeed, MathF.Min(beforeLosses, _cfg.BrakeMinSpeed));
+            }
+            else if (newSpeed < _cfg.CruiseSpeed)
+            {
+                // --- Descente automatique : on ne reste jamais bloqué.
                 newSpeed = MathF.Min(_cfg.CruiseSpeed, newSpeed + _cfg.PushAcceleration * dt);
+            }
 
             // --- Plafond de vitesse doux.
             if (newSpeed > SpeedCap)
@@ -259,7 +275,7 @@ namespace SnowRush.Simulation
             float lateralAccel = YawRate * newSpeed;
             float maxLean = _cfg.MaxLeanAngle * SimMath.Deg2Rad;
             LeanAngle = SimMath.Clamp(MathF.Atan(lateralAccel / _cfg.LeanReferenceAcceleration), -maxLean, maxLean);
-            SkidIntensity = hard * SimMath.Clamp01(newSpeed / 8f);
+            SkidIntensity = MathF.Max(hard * SimMath.Clamp01(newSpeed / 8f), brake * SimMath.Clamp01(newSpeed / 6f));
             float carve = SimMath.Clamp01(MathF.Abs(lateralAccel) / _cfg.LeanReferenceAcceleration);
             CarveIntensity = MathF.Max(carve, SkidIntensity);
 
@@ -324,7 +340,7 @@ namespace SnowRush.Simulation
             Air.Reset();
             _ignoreGroundTimer = 0.08f;
             YawRate = 0f;
-            CarveIntensity = SkidIntensity = 0f;
+            CarveIntensity = SkidIntensity = BrakeIntensity = 0f;
             SetPhase(RiderPhase.Airborne);
             Jumped?.Invoke(info);
         }
@@ -448,7 +464,7 @@ namespace SnowRush.Simulation
             }
             Velocity = v;
             LeanAngle = SimMath.Damp(LeanAngle, 0f, 4f, dt);
-            CarveIntensity = SkidIntensity = 0f;
+            CarveIntensity = SkidIntensity = BrakeIntensity = 0f;
         }
 
         private void SetPhase(RiderPhase phase)

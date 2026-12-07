@@ -13,11 +13,16 @@ namespace SnowRush.Controls
     ///   ce qui permet d'inverser instantanément la direction sans revenir au point de départ.
     /// - Maintenir le doigt décalé : virage maintenu. Décalage maximal : virage serré (dérapage).
     /// - Swipe rapide vers le haut : saut.
+    /// - Glisser vers le bas et maintenir : freinage (planche en travers). Plus le doigt descend, plus on freine ;
+    ///   remonter ou lever le doigt arrête le freinage.
     ///
-    /// En l'air (référence remise à zéro au décollage)
-    /// - Glisser à gauche / droite : spin.
-    /// - Glisser vers le haut / bas : backflip / frontflip.
+    /// En l'air (référence remise à zéro au décollage ; la fin du geste de saut est ignorée)
+    /// - Glisser à gauche / droite : spin (tant que le geste est maintenu).
+    /// - Glisser vers le haut / bas : backflip / frontflip. Un geste = un tour complet, qui va jusqu'au bout ;
+    ///   un nouveau geste dans le même sens pendant le tour en enchaîne un autre.
     /// - Poser un nouveau doigt et le maintenir immobile : grab (à relâcher avant la réception).
+    ///
+    /// Un doigt posé sur un bouton de l'interface (pause...) est ignoré pendant toute sa durée.
     /// </summary>
     public sealed class RiderGestureInput
     {
@@ -29,20 +34,33 @@ namespace SnowRush.Controls
             public Vector2 AirAnchor;
             public float BeganTime;
             public bool BeganInAir;
+            public bool Ignored;
             public bool SwipeConsumed;
             public bool MovedSinceAirAnchor;
+            public bool Braking;
+            public float BrakeAnchorY;
+            public float FlipLatchTime = -1f;
+            public float FlipLatchDir;
             public readonly List<(float time, Vector2 pos)> History = new List<(float, Vector2)>(16);
         }
+
+        /// <summary>Durée minimale (s) pendant laquelle un geste de flip est transmis avant de réarmer le doigt.</summary>
+        private const float FlipLatchDuration = 0.06f;
 
         private readonly Dictionary<int, Finger> _fingers = new Dictionary<int, Finger>();
         private readonly List<int> _toRemove = new List<int>();
         private int _steerFingerId = int.MinValue;
         private float _steer;
+        private bool _takeoffPending, _landingPending;
+        private float _airGraceUntil = -1f;
+        private float _brakeGraceUntil = -1f;
 
         public ControlSettings Settings { get; set; }
 
         public float Steer => _steer;
         public bool JumpPressed { get; private set; }
+        /// <summary>Freinage demandé (0..1), au sol uniquement.</summary>
+        public float Brake { get; private set; }
         public float Spin { get; private set; }
         public float Flip { get; private set; }
         public bool Grab { get; private set; }
@@ -50,20 +68,45 @@ namespace SnowRush.Controls
 
         public RiderGestureInput(ControlSettings settings) => Settings = settings;
 
+        /// <summary>
+        /// Doigt de direction (joystick flottant) pour l'affichage : point de référence et position actuelle,
+        /// en pixels d'écran (origine en bas à gauche).
+        /// </summary>
+        public bool TryGetSteerFinger(out Vector2 anchor, out Vector2 position)
+        {
+            if (_fingers.TryGetValue(_steerFingerId, out var f))
+            {
+                anchor = new Vector2(f.SteerAnchor.x, f.Braking ? f.BrakeAnchorY : f.SteerAnchor.y);
+                position = f.Position;
+                return true;
+            }
+            anchor = position = Vector2.zero;
+            return false;
+        }
+
         /// <summary>À appeler au décollage : les gestes en l'air sont mesurés à partir de cet instant.</summary>
         public void NotifyTakeoff()
         {
+            _takeoffPending = true;
             foreach (var f in _fingers.Values)
             {
                 f.AirAnchor = f.Position;
                 f.MovedSinceAirAnchor = false;
+                f.FlipLatchTime = -1f;
+                f.Braking = false;
             }
         }
 
         /// <summary>À appeler à la réception : la direction repart du neutre pour éviter un écart brutal.</summary>
         public void NotifyLanding()
         {
-            foreach (var f in _fingers.Values) f.SteerAnchor = f.Position;
+            _landingPending = true;
+            foreach (var f in _fingers.Values)
+            {
+                f.SteerAnchor = f.Position;
+                f.Braking = false;
+                f.History.Clear();
+            }
         }
 
         public void Update(List<TouchSample> touches, float time, float dt, bool airborne, Vector2 screenSize)
@@ -72,6 +115,9 @@ namespace SnowRush.Controls
             if (Settings == null) return;
             float w = Mathf.Max(1f, screenSize.x);
             float h = Mathf.Max(1f, screenSize.y);
+
+            if (_takeoffPending) { _takeoffPending = false; _airGraceUntil = time + Settings.airGestureGrace; }
+            if (_landingPending) { _landingPending = false; _brakeGraceUntil = time + Settings.brakeLandingGrace; }
 
             // --- Suivi des doigts (apparition / disparition).
             foreach (var id in _fingers.Keys) _toRemove.Add(id);
@@ -88,6 +134,7 @@ namespace SnowRush.Controls
                         AirAnchor = t.Position,
                         BeganTime = time,
                         BeganInAir = airborne,
+                        Ignored = UiTouchBlocker.Contains(t.Position),
                     };
                     _fingers.Add(t.Id, f);
                 }
@@ -109,14 +156,22 @@ namespace SnowRush.Controls
                 float oldest = float.MaxValue;
                 foreach (var f in _fingers.Values)
                 {
-                    if (f.BeganInAir && airborne) continue;
+                    if (f.Ignored || (f.BeganInAir && airborne)) continue;
                     if (f.BeganTime < oldest) { oldest = f.BeganTime; _steerFingerId = f.Id; }
                 }
                 if (_fingers.TryGetValue(_steerFingerId, out var sf)) sf.SteerAnchor = sf.Position;
             }
 
             UpdateSteer(w, dt);
-            if (!airborne) DetectJumpSwipe(h);
+            if (!airborne)
+            {
+                DetectJumpSwipe(h);
+                UpdateBrake(h, time);
+            }
+            else
+            {
+                Brake = 0f;
+            }
             UpdateAir(airborne, time, h);
         }
 
@@ -147,7 +202,7 @@ namespace SnowRush.Controls
         {
             foreach (var f in _fingers.Values)
             {
-                if (f.History.Count < 2) continue;
+                if (f.Ignored || f.History.Count < 2) continue;
                 var first = f.History[0];
                 var last = f.History[f.History.Count - 1];
                 float span = Mathf.Max(1e-3f, last.time - first.time);
@@ -168,8 +223,48 @@ namespace SnowRush.Controls
                 {
                     JumpPressed = true;
                     f.SwipeConsumed = true;
+                    f.Braking = false;
                     f.History.Clear();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Freinage : un geste franc vers le bas l'enclenche (une lente dérive du pouce ne freine pas) ;
+        /// il dure tant que le doigt reste plus bas que le début du geste.
+        /// </summary>
+        private void UpdateBrake(float screenHeight, float time)
+        {
+            Brake = 0f;
+            foreach (var f in _fingers.Values)
+            {
+                if (f.Ignored) continue;
+                if (!f.Braking && time >= _brakeGraceUntil && f.History.Count >= 2)
+                {
+                    var first = f.History[0];
+                    var last = f.History[f.History.Count - 1];
+                    float span = Mathf.Max(1e-3f, last.time - first.time);
+                    Vector2 d = last.pos - first.pos;
+                    float down = -d.y / screenHeight;
+                    bool fastEnough = down / span >= Settings.brakeSwipeMinSpeed;
+                    bool longEnough = down >= Settings.brakeSwipeMinDistance;
+                    bool vertical = -d.y > Mathf.Abs(d.x) * Settings.swipeVerticality;
+                    if (fastEnough && longEnough && vertical)
+                    {
+                        f.Braking = true;
+                        f.BrakeAnchorY = first.pos.y;
+                    }
+                }
+                if (!f.Braking) continue;
+
+                float below = (f.BrakeAnchorY - f.Position.y) / screenHeight;
+                if (below < Settings.brakeSwipeMinDistance * 0.5f)
+                {
+                    f.Braking = false; // doigt remonté : on relâche le frein
+                    continue;
+                }
+                float amount = Mathf.Clamp01(below / Mathf.Max(0.01f, Settings.brakeFullDistance));
+                Brake = Mathf.Max(Brake, Mathf.Lerp(0.5f, 1f, amount));
             }
         }
 
@@ -179,10 +274,21 @@ namespace SnowRush.Controls
             Grab = false;
             if (!airborne) return;
 
+            // Juste après le décollage, le doigt termine souvent son geste de saut : on le suit sans en tenir compte.
+            bool grace = time < _airGraceUntil;
+
             float range = Settings.airRange * screenHeight;
             float best = 0f;
+            Finger dominant = null;
             foreach (var f in _fingers.Values)
             {
+                if (f.Ignored) continue;
+                if (grace && !f.BeganInAir)
+                {
+                    f.AirAnchor = f.Position;
+                    continue;
+                }
+
                 Vector2 d = f.Position - f.AirAnchor;
                 if (d.magnitude > Settings.grabMaxMovement * screenHeight) f.MovedSinceAirAnchor = true;
 
@@ -195,11 +301,38 @@ namespace SnowRush.Controls
                 if (d.sqrMagnitude > best)
                 {
                     best = d.sqrMagnitude;
-                    Spin = Mathf.Clamp(d.x / range, -1f, 1f);
-                    float flip = Mathf.Clamp(d.y / range, -1f, 1f);
-                    Flip = Settings.invertFlip ? -flip : flip;
+                    dominant = f;
                 }
             }
+            if (dominant == null) return;
+
+            Vector2 delta = dominant.Position - dominant.AirAnchor;
+            Spin = Mathf.Clamp(delta.x / range, -1f, 1f);
+            float flip = Mathf.Clamp(delta.y / range, -1f, 1f);
+            if (Settings.invertFlip) flip = -flip;
+
+            // Flip engagé : le geste est transmis franchement pendant un court instant (la simulation lance le tour),
+            // puis la référence verticale est replacée sous le doigt pour qu'un nouveau geste puisse enchaîner un tour.
+            if (dominant.FlipLatchTime >= 0f)
+            {
+                if (time - dominant.FlipLatchTime < FlipLatchDuration)
+                {
+                    flip = dominant.FlipLatchDir;
+                }
+                else
+                {
+                    dominant.FlipLatchTime = -1f;
+                    dominant.AirAnchor.y = dominant.Position.y;
+                    flip = 0f;
+                }
+            }
+            else if (Mathf.Abs(flip) >= AirRotationTracker.FlipTriggerThreshold)
+            {
+                dominant.FlipLatchTime = time;
+                dominant.FlipLatchDir = Mathf.Sign(flip);
+                flip = dominant.FlipLatchDir;
+            }
+            Flip = flip;
         }
 
         public void Clear()
@@ -208,6 +341,7 @@ namespace SnowRush.Controls
             _steerFingerId = int.MinValue;
             _steer = 0f;
             JumpPressed = false;
+            Brake = 0f;
             Spin = Flip = 0f;
             Grab = false;
         }

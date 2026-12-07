@@ -33,9 +33,21 @@ namespace SnowRush.Data
         [Tooltip("Fenêtre d'analyse du geste (s).")]
         public float swipeWindow = 0.15f;
 
+        [Header("Freinage (glisser vers le bas, au sol)")]
+        [Tooltip("Vitesse verticale minimale du doigt vers le bas pour enclencher le freinage (hauteurs d'écran par seconde).")]
+        public float brakeSwipeMinSpeed = 0.9f;
+        [Tooltip("Déplacement minimal vers le bas pour enclencher le freinage (fraction de hauteur d'écran).")]
+        public float brakeSwipeMinDistance = 0.04f;
+        [Tooltip("Distance sous le point de départ du geste pour un freinage maximal (fraction de hauteur d'écran).")]
+        public float brakeFullDistance = 0.12f;
+        [Tooltip("Après une réception, délai pendant lequel un retour du doigt vers le bas n'enclenche pas le freinage (s).")]
+        public float brakeLandingGrace = 0.25f;
+
         [Header("Figures en l'air")]
         [Tooltip("Déplacement (fraction de hauteur d'écran) pour une rotation maximale.")]
         [Range(0.05f, 0.4f)] public float airRange = 0.12f;
+        [Tooltip("Juste après le décollage, la fin du geste de saut est ignorée pendant ce délai (s) : pas de flip involontaire.")]
+        public float airGestureGrace = 0.15f;
         public bool invertFlip = false;
         [Tooltip("Temps d'appui immobile (nouveau doigt posé en l'air) avant de déclencher un grab.")]
         public float grabHoldDelay = 0.12f;

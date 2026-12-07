@@ -60,6 +60,7 @@ namespace SnowRush.Controls
             {
                 Steer = Pick(_gestures.Steer, enableKeyboard ? _keyboard.Steer : 0f),
                 JumpPressed = _gestures.JumpPressed || (enableKeyboard && _keyboard.JumpPressed),
+                Brake = Mathf.Max(_gestures.Brake, enableKeyboard ? _keyboard.Brake : 0f),
                 Spin = Pick(_gestures.Spin, enableKeyboard ? _keyboard.Spin : 0f),
                 Flip = Pick(_gestures.Flip, enableKeyboard ? _keyboard.Flip : 0f),
                 Grab = _gestures.Grab || (enableKeyboard && _keyboard.Grab),

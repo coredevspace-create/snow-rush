@@ -45,3 +45,5 @@ TestResults/
 # (ce dépôt est public). Chacun télécharge le sien, voir Assets/SnowRush/Art/Characters/README.md.
 /Assets/SnowRush/Art/Characters/*
 !/Assets/SnowRush/Art/Characters/README.md
+# Rendu HTML intermédiaire des éléments d interface (Tools/UiArt/make_ui_art.py)
+Tools/UiArt/build/

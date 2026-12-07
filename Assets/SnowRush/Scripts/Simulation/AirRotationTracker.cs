@@ -5,6 +5,12 @@ namespace SnowRush.Simulation
     /// <summary>
     /// Suit les rotations effectuées pendant un vol : spin (axe vertical), flip (axe latéral) et grab.
     /// Fournit au système de figures les angles cumulés et à l'animation l'orientation à afficher.
+    ///
+    /// Spins : pilotés en continu (on tourne tant que le geste est maintenu ; relâché près d'un demi-tour,
+    /// l'assistance termine la rotation).
+    /// Flips : engagés. Un geste lance un tour complet qui va jusqu'au bout tout seul : on ne peut ni
+    /// l'arrêter, ni le reprendre, ni l'inverser en cours de route. Un nouveau geste dans le même sens
+    /// pendant le flip enchaîne un tour de plus (double, triple), dans la limite du réglage.
     /// </summary>
     public sealed class AirRotationTracker
     {
@@ -24,20 +30,36 @@ namespace SnowRush.Simulation
         public float MaxAbsSpin { get; private set; }
         public float MaxAbsFlip { get; private set; }
 
+        /// <summary>Angle de flip visé (multiple de 360°) : les flips engagés tournent jusqu'à lui.</summary>
+        public float FlipTarget => _flipTarget;
+        /// <summary>Vrai tant qu'un flip lancé n'est pas terminé.</summary>
+        public bool IsFlipping => MathF.Abs(_flipTarget - FlipAngle) > 0.01f;
+
+        /// <summary>Intensité du geste de flip (0..1) qui lance un tour.</summary>
+        public const float FlipTriggerThreshold = 0.5f;
+        /// <summary>Le geste doit redescendre sous ce seuil avant de pouvoir lancer un nouveau tour.</summary>
+        public const float FlipReleaseThreshold = 0.25f;
+
+        private float _flipTarget;
+        private bool _flipArmed;
+
         public void Reset()
         {
             SpinAngle = FlipAngle = SpinRate = FlipRate = GrabTime = MaxAbsSpin = MaxAbsFlip = 0f;
             GrabCount = 0;
             IsGrabbing = false;
+            _flipTarget = 0f;
+            // Un geste déjà maintenu au décollage (touche gardée enfoncée pour freiner, par exemple) ne lance
+            // pas de flip : il faut un nouvel appui en l'air.
+            _flipArmed = false;
         }
 
         public void Step(in RiderInput input, SnowboardPhysicsConfig cfg, float dt)
         {
             SpinRate = StepAxis(SpinAngle, SpinRate, input.Spin, cfg.SpinSpeed, 180f, cfg, dt);
-            FlipRate = StepAxis(FlipAngle, FlipRate, input.Flip, cfg.FlipSpeed, 360f, cfg, dt);
-
             SpinAngle = AdvanceWithSnap(SpinAngle, SpinRate, 180f, input.Spin, dt);
-            FlipAngle = AdvanceWithSnap(FlipAngle, FlipRate, 360f, input.Flip, dt);
+
+            StepFlip(input.Flip, cfg, dt);
 
             MaxAbsSpin = MathF.Max(MaxAbsSpin, MathF.Abs(SpinAngle));
             MaxAbsFlip = MathF.Max(MaxAbsFlip, MathF.Abs(FlipAngle));
@@ -51,6 +73,54 @@ namespace SnowRush.Simulation
             else
             {
                 IsGrabbing = false;
+            }
+        }
+
+        /// <summary>
+        /// Flip engagé : un appui lance un tour complet (nouvel appui dans le même sens pendant le tour = un tour
+        /// de plus) ; la rotation accélère, puis ralentit juste avant de s'arrêter pile sur le tour complet.
+        /// </summary>
+        private void StepFlip(float axisInput, SnowboardPhysicsConfig cfg, float dt)
+        {
+            float magnitude = MathF.Abs(axisInput);
+            if (magnitude <= FlipReleaseThreshold)
+            {
+                _flipArmed = true;
+            }
+            else if (_flipArmed && magnitude >= FlipTriggerThreshold)
+            {
+                _flipArmed = false;
+                float dir = MathF.Sign(axisInput);
+                float ahead = _flipTarget - FlipAngle;
+                bool sameDirection = MathF.Abs(ahead) <= 0.01f || MathF.Sign(ahead) == dir;
+                // Au plus un tour d'avance sur la rotation en cours, et un nombre de tours limité par saut.
+                bool room = MathF.Abs(ahead) <= 360.5f
+                            && MathF.Abs(_flipTarget + dir * 360f) <= Math.Max(1, cfg.MaxFlipsPerJump) * 360f + 0.5f;
+                if (sameDirection && room) _flipTarget += dir * 360f;
+            }
+
+            float remaining = _flipTarget - FlipAngle;
+            if (MathF.Abs(remaining) <= 0.01f)
+            {
+                FlipAngle = _flipTarget;
+                FlipRate = 0f;
+                return;
+            }
+
+            float sign = MathF.Sign(remaining);
+            float speed = MathF.Max(cfg.FlipSpeed * 0.3f, MathF.Min(cfg.FlipSpeed, MathF.Abs(remaining) * cfg.FlipEaseOut));
+            FlipRate = SimMath.Damp(FlipRate, sign * speed, cfg.AirRotationResponse * 1.5f, dt);
+            if (FlipRate * sign < cfg.FlipSpeed * 0.15f) FlipRate = sign * cfg.FlipSpeed * 0.15f; // toujours vers la cible
+
+            float next = FlipAngle + FlipRate * dt;
+            if ((sign > 0f && next >= _flipTarget) || (sign < 0f && next <= _flipTarget))
+            {
+                FlipAngle = _flipTarget;
+                FlipRate = 0f;
+            }
+            else
+            {
+                FlipAngle = next;
             }
         }
 
@@ -98,6 +168,7 @@ namespace SnowRush.Simulation
         {
             SpinAngle = spinAngle;
             FlipAngle = flipAngle;
+            _flipTarget = flipAngle;
             IsGrabbing = grabbing;
         }
 
@@ -105,7 +176,7 @@ namespace SnowRush.Simulation
         internal void SettleIfAligned()
         {
             if (SimMath.DeviationFromMultiple(SpinAngle, 180f) < 0.01f && MathF.Abs(SpinRate) > 0f) SpinRate = 0f;
-            if (SimMath.DeviationFromMultiple(FlipAngle, 360f) < 0.01f && MathF.Abs(FlipRate) > 0f) FlipRate = 0f;
+            // Les flips engagés s'arrêtent d'eux-mêmes sur leur cible (voir StepFlip).
         }
     }
 }

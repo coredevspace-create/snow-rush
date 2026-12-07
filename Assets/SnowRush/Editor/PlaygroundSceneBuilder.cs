@@ -382,6 +382,7 @@ namespace SnowRush.EditorTools
             if (kickers != null) SetRef(coins, "kickers", kickers.transform);
             SetRef(coins, "player", player);
             SetRef(coins, "coinMaterial", mats.Coin);
+            SetRef(coins, "coinFaceMaterial", mats.CoinFace);
             SetValue(coins, "lastLineDistance", FinishDistance - 40f);
 
             var game = go.AddComponent<DescentGame>();
