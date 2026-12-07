@@ -99,7 +99,7 @@ namespace SnowRush.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static Texture2D Tex(string path, bool normal, bool alphaCoverage = false, bool linear = false)
+        internal static Texture2D Tex(string path, bool normal, bool alphaCoverage = false, bool linear = false)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
             bool dirty = false;
@@ -156,7 +156,7 @@ namespace SnowRush.EditorTools
             return mat;
         }
 
-        private static Material Lit(string name, Texture2D albedo, Texture2D normal, float normalScale, Color tint, float smoothness,
+        internal static Material Lit(string name, Texture2D albedo, Texture2D normal, float normalScale, Color tint, float smoothness,
                                     Vector2 tiling, Texture2D metallicSmoothness = null,
                                     bool alphaClip = false, float cutoff = 0.5f, bool doubleSided = false)
         {

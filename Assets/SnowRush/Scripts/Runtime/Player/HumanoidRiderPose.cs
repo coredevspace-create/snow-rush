@@ -4,16 +4,17 @@ using UnityEngine;
 namespace SnowRush.Player
 {
     /// <summary>
-    /// Fait suivre à un personnage humanoïde skinné (ex. : personnage Mixamo importé en "Humanoid")
+    /// Fait suivre à un personnage humanoïde skinné (notre rider, ou un personnage Mixamo importé en "Humanoid")
     /// la pose procédurale calculée par <see cref="RiderPoseAnimator"/> : bassin, flexion du buste,
     /// contre-rotation des épaules, tête, jambes (IK deux os, pieds à plat sur la planche) et bras.
     ///
-    /// Chaque frame, les os repartent de la pose de référence (T-pose de l'import) puis sont orientés :
-    /// aucune dérive possible, et aucun Animator Controller n'est nécessaire. Quand le modèle final aura
-    /// ses animations, cette couche servira d'IK de pieds et de couche additive.
+    /// Chaque frame, les os repartent de la pose de référence (pose de liaison du skin, en T ou en A) puis sont
+    /// orientés : aucune dérive possible, et aucun Animator Controller n'est nécessaire. Quand le modèle final
+    /// aura ses animations, cette couche servira d'IK de pieds et de couche additive.
     ///
-    /// Le modèle est mis à l'échelle pour que la longueur de ses jambes corresponde au gabarit du rig
-    /// (la physique et la caméra ne changent pas).
+    /// Le modèle garde sa taille réelle (notre rider : 1,78 m). Seul un modèle aux unités manifestement fausses
+    /// (jambe hors de 0,55–1,10 m, ex. export en centimètres) est ramené au gabarit du rig provisoire.
+    /// La physique et la caméra ne changent pas.
     /// </summary>
     [DefaultExecutionOrder(100)] // après RiderPoseAnimator (LateUpdate).
     public sealed class HumanoidRiderPose : MonoBehaviour
@@ -87,11 +88,12 @@ namespace SnowRush.Player
             // l'animation comme pose par défaut : on repart de la vraie pose de liaison du squelette.
             RestoreBindPose(root);
 
-            // Mise à l'échelle : longueur de jambe du modèle = gabarit du rig.
+            // Taille réelle conservée ; correction seulement si les unités du modèle sont manifestement fausses.
             float legLength = Vector3.Distance(lUp.position, lLow.position) + Vector3.Distance(lLow.position, lFoot.position);
-            float target = rig.thighLength + rig.shinLength;
             float worldScale = rig.bodyRoot != null ? rig.bodyRoot.lossyScale.y : 1f;
-            if (legLength > 1e-3f) root.localScale *= target * worldScale / legLength;
+            float naturalLeg = legLength / Mathf.Max(1e-4f, worldScale);
+            if (legLength > 1e-3f && (naturalLeg < 0.55f || naturalLeg > 1.1f))
+                root.localScale *= (rig.thighLength + rig.shinLength) * worldScale / legLength;
 
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) _bindLocal[t] = t.localRotation;
 

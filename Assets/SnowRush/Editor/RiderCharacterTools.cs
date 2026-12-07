@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using SnowRush.Player;
 using UnityEditor;
@@ -8,33 +7,25 @@ using UnityEngine;
 namespace SnowRush.EditorTools
 {
     /// <summary>
-    /// Remplace le corps provisoire (primitives) par un personnage humanoïde skinné, par exemple un
-    /// personnage Mixamo (gratuit, compte Adobe requis) : FBX déposé dans Assets/SnowRush/Art/Characters.
+    /// Remplace le corps provisoire (primitives) par un personnage humanoïde skinné : par défaut notre rider
+    /// (Assets/SnowRush/Art/Rider, construit par Tools/ArtGen/build_rider_from_meshy.py), ou un personnage
+    /// d'essai (ex. Mixamo) déposé dans Assets/SnowRush/Art/Characters.
     /// La planche, la physique, la caméra et les effets ne changent pas ; la pose procédurale existante
     /// est transférée aux os du modèle par <see cref="HumanoidRiderPose"/>.
     /// </summary>
     public static class RiderCharacterTools
     {
         public const string CharactersFolder = SnowRushProjectSetup.Root + "/Art/Characters";
-        /// <summary>Notre rider, généré par Tools/ArtGen/generate_rider.py (Blender).</summary>
-        public const string OwnRiderPath = SnowRushProjectSetup.Root + "/Art/Rider/SnowRushRider.fbx";
-        private const string RiderMaterialFolder = SnowRushProjectSetup.Root + "/Art/Materials/Rider";
+        public const string RiderFolder = SnowRushProjectSetup.Root + "/Art/Rider";
+        /// <summary>Notre rider : modèle Meshy (CC BY 4.0) texturé et riggé par Tools/ArtGen/build_rider_from_meshy.py.</summary>
+        public const string OwnRiderPath = RiderFolder + "/SnowRushRider_v2.fbx";
+        private const string RiderMaterialFolder = RealisticArt.MaterialFolder + "/Rider";
 
-        /// <summary>Tenue par défaut (style semi-réaliste stylisé) : couleur, lissage, métal. Clé = nom du matériau dans le FBX.</summary>
-        private static readonly Dictionary<string, (Color color, float smoothness, float metallic)> RiderLook =
-            new Dictionary<string, (Color, float, float)>
-            {
-                { "Rider_Jacket", (new Color(0.93f, 0.94f, 0.96f), 0.3f, 0f) },
-                { "Rider_JacketAccent", (new Color(0.0f, 0.62f, 0.7f), 0.35f, 0f) },
-                { "Rider_Pants", (new Color(0.13f, 0.14f, 0.17f), 0.22f, 0f) },
-                { "Rider_Gaiter", (new Color(0.07f, 0.07f, 0.08f), 0.1f, 0f) },
-                { "Rider_Helmet", (new Color(0.05f, 0.05f, 0.06f), 0.82f, 0f) },
-                { "Rider_Lens", (new Color(0.42f, 0.25f, 0.9f), 0.95f, 0.6f) },
-                { "Rider_Strap", (new Color(0.0f, 0.62f, 0.7f), 0.3f, 0f) },
-                { "Rider_Gloves", (new Color(0.07f, 0.07f, 0.08f), 0.3f, 0f) },
-                { "Rider_Boots", (new Color(0.16f, 0.16f, 0.18f), 0.35f, 0f) },
-                { "Rider_Backpack", (new Color(0.12f, 0.13f, 0.16f), 0.3f, 0f) },
-            };
+        /// <summary>Matériau unique du rider dans le FBX, remplacé par un matériau URP du projet (même nom).</summary>
+        private const string BodyMaterial = "Rider_Body";
+        private const string BodyAlbedo = RiderFolder + "/SnowRushRider_v2_Albedo.jpg";
+        /// <summary>R = métal, A = lissage (verres du masque brillants, casque satiné, tissu mat). Linéaire.</summary>
+        private const string BodyMetalSmooth = RiderFolder + "/SnowRushRider_v2_MetalSmooth.png";
         private const string ModelName = "HumanoidModel";
 
         /// <summary>
@@ -59,38 +50,30 @@ namespace SnowRush.EditorTools
             return null;
         }
 
-        /// <summary>Remplace les matériaux du FBX par des matériaux URP du projet (même nom) : base des tenues personnalisables.</summary>
+        /// <summary>
+        /// Remplace le matériau du FBX par un matériau URP Lit du projet (textures couleur et métal/lissage du rider) :
+        /// base des tenues personnalisables (Phase 3 : autre texture, même modèle).
+        /// </summary>
         public static void ApplyRiderMaterials(string modelPath)
         {
             if (!(AssetImporter.GetAtPath(modelPath) is ModelImporter imp)) return;
-            EditorFolders.Ensure(RiderMaterialFolder);
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            bool changed = false;
-            foreach (var kv in RiderLook)
+            var albedo = RealisticArt.Tex(BodyAlbedo, normal: false);
+            var metalSmooth = RealisticArt.Tex(BodyMetalSmooth, normal: false, linear: true);
+            if (albedo == null)
             {
-                string matPath = $"{RiderMaterialFolder}/{kv.Key}.mat";
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-                if (mat == null)
-                {
-                    mat = new Material(shader);
-                    AssetDatabase.CreateAsset(mat, matPath);
-                }
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", kv.Value.color);
-                if (mat.HasProperty("_Color")) mat.SetColor("_Color", kv.Value.color);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", kv.Value.smoothness);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", kv.Value.metallic);
-                mat.enableInstancing = true;
-                EditorUtility.SetDirty(mat);
-
-                var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), kv.Key);
-                if (!imp.GetExternalObjectMap().TryGetValue(id, out var current) || current != mat)
-                {
-                    imp.AddRemap(id, mat);
-                    changed = true;
-                }
+                Debug.LogWarning($"[SnowRush] Texture du rider introuvable : {BodyAlbedo}. Le modèle garde le matériau importé du FBX.");
+                return;
             }
+            EditorFolders.Ensure(RiderMaterialFolder);
+            var mat = RealisticArt.Lit("Rider/" + BodyMaterial, albedo, null, 1f, Color.white, 1f, Vector2.one, metalSmooth);
             AssetDatabase.SaveAssets();
-            if (changed) imp.SaveAndReimport();
+
+            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), BodyMaterial);
+            if (!imp.GetExternalObjectMap().TryGetValue(id, out var current) || current != mat)
+            {
+                imp.AddRemap(id, mat);
+                imp.SaveAndReimport();
+            }
         }
 
         /// <summary>Passe l'import du FBX en "Humanoid" si nécessaire ; renvoie vrai si l'avatar est valide.</summary>
@@ -107,7 +90,8 @@ namespace SnowRush.EditorTools
             if (avatar == null || !avatar.isValid || !avatar.isHuman)
             {
                 Debug.LogWarning($"[SnowRush] '{path}' n'a pas pu être configuré en Humanoid (squelette non reconnu). " +
-                                 "Sur Mixamo, téléchargez le personnage en 'FBX for Unity', pose 'T-pose'.");
+                                 "Voir Rig > Configure dans l'inspecteur du modèle ; pour un personnage Mixamo, " +
+                                 "téléchargez-le en 'FBX for Unity', pose 'T-pose'.");
                 return false;
             }
             return true;

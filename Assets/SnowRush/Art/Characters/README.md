@@ -20,5 +20,5 @@ L'outil règle l'import en *Humanoid*, place le modèle sur la planche, masque l
 la pose procédurale (flexion, inclinaison, bras, grabs, chutes) aux os du modèle.
 Pour revenir en arrière : **Snow Rush > Personnage > Revenir au personnage provisoire**.
 
-Statut : Mixamo sert à **prototyper** le rendu. Le personnage définitif (tenues personnalisables, Phase 3)
-reste à produire.
+Statut : ce dossier sert aux **essais** (comparer un autre personnage). Le rider du jeu est dans
+`Assets/SnowRush/Art/Rider` ; un modèle laissé ici le remplace tant qu'il y reste.

@@ -11,7 +11,7 @@
 | Montagnes | Terrain Unity 4.4 × 4.6 km, bruit *ridged*, neige/roche selon la pente, forêt | réel, procédural |
 | Sapins | Mesh léger (~350 triangles) en cartes de branches, texture générée par `Tools/ArtGen/generate_fir_branch.py` | réel, procédural |
 | Rochers | Modèles Poly Haven `rock_07` / `rock_09` | réel |
-| Rider | **SnowRushRider** : notre personnage, généré par `Tools/ArtGen/generate_rider.py` (Blender), squelette humanoïde, ~13 000 sommets, 10 matériaux nommés ; animé par `HumanoidRiderPose` | réel, première version |
+| Rider | **SnowRushRider v2** : modèle généré avec Meshy (CC BY 4.0, attribution obligatoire) depuis notre image de référence, texturé et riggé par `Tools/ArtGen/build_rider_from_meshy.py` ; ~9 800 sommets, 1 matériau (2048² + carte métal/lissage), 22 os ; animé par `HumanoidRiderPose`, taille réelle 1,78 m | réel, première version |
 
 ## Alignement ciel / soleil
 Le soleil de l'HDRI a été mesuré dans l'image (pixel le plus lumineux) : u = 0.595, élévation 47.9°.
@@ -32,11 +32,25 @@ python3 Tools/ArtGen/generate_fir_branch.py
 ```
 
 ## Régénérer le rider
-Avec Blender 4.x installé :
+Entrées : le modèle Meshy exporté en OBJ (non versionné : export du compte Meshy du projet) et l'image de
+référence `Tools/ArtGen/RiderSource/SnowRushRider_reference.webp`. Python 3.11 :
 ```
-blender --background --python Tools/ArtGen/generate_rider.py -- Assets/SnowRush/Art/Rider
+pip install bpy==4.2.0 scipy pillow xatlas
+python Tools/ArtGen/build_rider_from_meshy.py <modele.obj> Tools/ArtGen/RiderSource/SnowRushRider_reference.webp Assets/SnowRush/Art/Rider
 ```
-Sorties : `SnowRushRider.fbx` (utilisé par Unity) et `SnowRushRider.blend` (à ouvrir et retoucher dans Blender).
-Les proportions, rayons des volumes (veste, pantalon) et accessoires sont des paramètres en tête de script.
-Les couleurs de la tenue sont définies côté Unity (`RiderCharacterTools.RiderLook`), par nom de matériau :
-c'est la base de la personnalisation des tenues (Phase 3). Budget à surveiller : viser < 10 000 sommets sur mobile.
+Le script (≈ 1 min) : soude et met à l'échelle le mesh, crée les UV (xatlas), recale la silhouette du modèle sur
+celle de l'image (ajustement affine puis déformation « demons »), projette les couleurs (face nette, dos
+reconstitué, flancs moyennés), place le squelette (noms Mixamo → mapping *Humanoid* automatique de Unity),
+calcule les poids (*bone heat* de Blender + règles : gants rigides, bottes sur le pied, côtés séparés) et exporte
+`SnowRushRider_v2.fbx`, les deux textures et un rendu de contrôle ; la source Blender va dans
+`Tools/ArtGen/RiderSource/SnowRushRider_v2.blend` (hors de `Assets` : Unity n'essaie pas de l'importer).
+
+Côté Unity, `RiderCharacterTools` remplace le matériau `Rider_Body` du FBX par un matériau URP Lit
+(`Art/Materials/Rider/Rider_Body.mat`, régénéré) : une autre tenue = une autre texture sur le même modèle (Phase 3).
+
+Retouches à la main : ouvrir `Tools/ArtGen/RiderSource/SnowRushRider_v2.blend` dans Blender 4.2, peindre la
+texture (Texture Paint) ou corriger des poids (Weight Paint), puis réexporter en FBX avec les réglages de
+`export()` dans le script (axes -Z avant / Y haut, sans os terminaux, sans animation).
+Budget : < 10 000 sommets et une seule texture 2048 (réduire à 1024 sur les appareils d'entrée de gamme).
+
+Crédits obligatoires dans le jeu : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 ».

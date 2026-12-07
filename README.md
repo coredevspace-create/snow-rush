@@ -3,8 +3,9 @@
 Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 
 > **État actuel : Phase 1 — Fondations (glisse, virages, sauts, réceptions, caméra).**
-> Le personnage, les matériaux et le décor sont des **assets provisoires** générés par code
-> (primitives et formes simples), destinés à régler la sensation de jeu. Ce ne sont pas les modèles finaux.
+> Le rider (modèle 3D texturé et riggé, voir [Art/Rider](Assets/SnowRush/Art/Rider/README.md)), le ciel, la neige,
+> les rochers et les montagnes sont en première version réelle ; les tremplins, la planche et l'interface restent
+> **provisoires** (formes simples), destinés à régler la sensation de jeu.
 
 ## Démarrer
 
@@ -17,7 +18,8 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
    - active le nouvel Input System si nécessaire (Unity demande alors un **redémarrage** : acceptez) ;
    - génère la scène `Assets/SnowRush/Scenes/Phase1_Playground.unity`.
 4. Appuyer sur **Play**.
-5. *(Optionnel)* Personnage réaliste : déposer un personnage Mixamo (gratuit) dans `Assets/SnowRush/Art/Characters`
+5. Le rider (`Assets/SnowRush/Art/Rider`) est installé automatiquement par la génération de la scène.
+   *(Optionnel)* Pour essayer un autre personnage (ex. Mixamo) : le déposer dans `Assets/SnowRush/Art/Characters`
    puis régénérer la scène — voir [Art/Characters/README.md](Assets/SnowRush/Art/Characters/README.md).
 
 ### Contrôles

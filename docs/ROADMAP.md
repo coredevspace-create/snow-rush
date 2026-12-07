@@ -16,7 +16,9 @@
 - [x] 22 tests automatisés de comportement
 - [x] Passe « réalisme » : ciel HDRI et soleil alignés, montagnes (terrain), sapins en cartes de branches,
       neige et rochers PBR (Poly Haven, CC0), caméra plus basse avec trépidation de vitesse,
-      prise en charge d'un personnage humanoïde (Mixamo) piloté par la pose procédurale
+      prise en charge d'un personnage humanoïde piloté par la pose procédurale
+- [x] Rider v2 : modèle Meshy (CC BY 4.0) texturé depuis l'image de référence, squelette humanoïde et poids
+      (`Tools/ArtGen/build_rider_from_meshy.py`) — à valider en jeu (pose sur la planche, déformations)
 
 **À faire par vous :** ouvrir le projet, jouer la scène d'essai sur téléphone (Unity Remote ou build),
 et donner un retour sur la sensation (vitesse, réactivité, inclinaison, caméra). Tous les réglages sont dans
@@ -32,6 +34,8 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
 
 ## Phase 3 — Progression
 Pièces, expérience et niveaux, missions renouvelables, boutique, inventaire, personnalisation, sauvegarde, paramètres.
+Écran Crédits : attribution **obligatoire** « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » ;
+Poly Haven (CC0, facultatif mais prévu).
 
 ## Phase 4 — Contenu
 Snowpark (rails, halfpipe, modules), Freeride, maps Alpine Snowpark / Deep Forest / Frozen Peak / Night Resort,
