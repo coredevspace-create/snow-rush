@@ -39,6 +39,8 @@ namespace SnowRush.EditorTools
             EditorFolders.Ensure(SettingsFolder);
             EditorFolders.Ensure(MeshFolder);
 
+            // Profils URP (ombres, qualité) toujours alignés sur le code, même sans relancer l'étape 1.
+            SnowRushProjectSetup.ConfigureRendering();
             var mats = PlaceholderMaterials.CreateAll();
             var art = RealisticArt.Load();
             // Nouvelle scène AVANT de charger les réglages : l'ouverture d'une scène décharge les assets
@@ -53,6 +55,8 @@ namespace SnowRush.EditorTools
 
             var sun = RealisticEnvironment.BuildLighting(art, mats.Skybox);
             var terrain = BuildTerrain(art.Snow != null ? art.Snow : mats.Snow);
+            var sparkle = EffectMaterials.SnowSparkle();
+            if (sparkle != null) terrain.gameObject.AddComponent<SnowSparkle>().Overlay = sparkle;
             var kickerZones = BuildKickers(terrain, art.SnowPacked != null ? art.SnowPacked : mats.SnowPacked);
             var firs = RealisticEnvironment.FirTrees(art, mats);
             BuildTrees(terrain, firs.meshes, firs.materials, rnd, kickerZones);
@@ -69,7 +73,7 @@ namespace SnowRush.EditorTools
                 Debug.Log("[SnowRush] Personnage humanoïde utilisé : " + AssetDatabase.GetAssetPath(character));
             }
             var cam = BuildCamera(player, cameraSettings, mats);
-            BuildPostProcessing();
+            PostProcessLooks.Build(PostProcessLooks.Day);
             BuildDescentMode(terrain, player, mats);
 
             var systems = new GameObject("Systems");
@@ -304,7 +308,8 @@ namespace SnowRush.EditorTools
             SetRef(fx, "player", controller);
             SetRef(fx, "rig", rig);
             SetRef(fx, "snowParticleMaterial", mats.Particle);
-            SetRef(fx, "trackMaterial", mats.Track);
+            // Traces : shader « Board Trail » (assombrit la neige) ; ancien matériau si le shader ne compile pas.
+            SetRef(fx, "trackMaterial", EffectMaterials.BoardTrail() ?? mats.Track);
             return controller;
         }
 
@@ -338,57 +343,6 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>Post-traitement léger : tonemapping, bloom discret (reflets sur la neige), vignette.</summary>
-        private static void BuildPostProcessing()
-        {
-            string path = SnowRushProjectSetup.Root + "/Settings/Rendering/PostProcess_Day.asset";
-            EditorFolders.Ensure(SnowRushProjectSetup.RenderingFolder);
-            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
-            if (profile == null)
-            {
-                profile = ScriptableObject.CreateInstance<VolumeProfile>();
-                AssetDatabase.CreateAsset(profile, path);
-
-                var tonemap = profile.Add<Tonemapping>(true);
-                tonemap.mode.Override(TonemappingMode.ACES);
-                var bloom = profile.Add<Bloom>(true);
-                bloom.intensity.Override(0.35f);
-                bloom.threshold.Override(1.05f);
-                var color = profile.Add<ColorAdjustments>(true);
-                color.postExposure.Override(0.25f);
-                color.saturation.Override(12f);
-                color.contrast.Override(8f);
-                var vignette = profile.Add<Vignette>(true);
-                vignette.intensity.Override(0.18f);
-
-                foreach (var component in profile.components)
-                {
-                    component.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
-                    AssetDatabase.AddObjectToAsset(component, profile);
-                }
-                AssetDatabase.SaveAssets();
-            }
-            // Exposition réglée pour le ciel HDRI : la neige garde son relief au lieu de "brûler" en blanc.
-            if (profile.TryGet<ColorAdjustments>(out var adjust))
-            {
-                adjust.postExposure.Override(-0.15f);
-                adjust.contrast.Override(14f);
-                adjust.saturation.Override(8f);
-                EditorUtility.SetDirty(adjust);
-            }
-            if (profile.TryGet<Bloom>(out var glow))
-            {
-                glow.threshold.Override(1.2f);
-                EditorUtility.SetDirty(glow);
-            }
-            EditorUtility.SetDirty(profile);
-            AssetDatabase.SaveAssets();
-
-            var go = new GameObject("PostProcessVolume");
-            var volume = go.AddComponent<Volume>();
-            volume.isGlobal = true;
-            volume.sharedProfile = profile;
-        }
-
         // ------------------------------------------------------------------ Mode Descente
 
         /// <summary>

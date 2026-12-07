@@ -191,6 +191,7 @@ namespace SnowRush.Simulation
         public float TotalDistance;
 
         // Réglages.
+        /// <summary>Qualité graphique : -1 = automatique, 0 = basse, 1 = moyenne, 2 = haute.</summary>
         public int Quality = -1;
         public float Sensitivity = 1f;
         public bool InvertFlip;
@@ -213,6 +214,9 @@ namespace SnowRush.Simulation
             if (string.IsNullOrEmpty(EquippedBoard) || !OwnedBoards.Contains(EquippedBoard)) EquippedBoard = BoardCatalog.DefaultBoard;
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
+            // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
+            if (Quality < -1) Quality = -1;
+            if (Quality > 2) Quality = 2;
             Coins = Math.Max(0, Coins);
             Gems = Math.Max(0, Gems);
             Xp = Math.Max(0, Xp);

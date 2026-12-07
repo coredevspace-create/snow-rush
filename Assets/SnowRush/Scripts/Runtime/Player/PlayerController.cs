@@ -70,6 +70,8 @@ namespace SnowRush.Player
         public event Action<LandingResult> Landed;
         public event Action<CrashReason> Crashed;
         public event Action Respawned;
+        /// <summary>Nouveau départ de partie (<see cref="RestartAt"/>) : traces effacées, etc. Suivi de <see cref="Respawned"/>.</summary>
+        public event Action Restarted;
 
         private void Awake()
         {
@@ -124,6 +126,7 @@ namespace SnowRush.Player
         public void RestartAt(Vector3 position, float headingRad, float speed)
         {
             ResetAt(position, headingRad, speed);
+            Restarted?.Invoke();
             Respawned?.Invoke();
         }
 

@@ -37,6 +37,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 |---|---|---|---|
 | 1 | Caméra proche et basse, caméra de chute, vitesse plafonnée vers 85 km/h | Étape A1-A3 ci-dessous | « À tester » 1 à 4 |
 | 2 | Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
+| 3 | Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -68,6 +69,42 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
   filets, 30 rochers de lisière, 60 gros blocs sur les berges (au lieu de 45).
 - Textures créées pour le projet : `python3 Tools/ArtGen/generate_decor_textures.py` → `Art/Generated/Decor`.
 
+### Étape B : rendu
+
+- **Trois niveaux de qualité du jeu** (`Core/GraphicsQuality.cs`) : le menu Paramètres affiche maintenant
+  BASSE / MOYENNE / HAUTE (au lieu des noms anglais des niveaux Unity). Chaque niveau choisit un niveau Unity
+  (donc un profil URP), son volume de post-traitement et la quantité de particules. Par défaut : HAUTE sur
+  ordinateur, MOYENNE sur téléphone, BASSE si le téléphone a moins de 3,5 Go de mémoire. Un ancien choix
+  enregistré est ramené à 0..2.
+- **Profils URP** (`SnowRushProjectSetup`, relancé aussi par la génération de la scène) :
+  | | Résolution | Ombres | Anticrénelage | HDR |
+  |---|---|---|---|---|
+  | BASSE | 75 % | 35 m, 1 cascade 1024, nettes | non | non |
+  | MOYENNE | 90 % | 60 m, 2 cascades 2048, douces | MSAA 2x | oui |
+  | HAUTE | 100 % | 90 m, 4 cascades 2048, douces | MSAA 4x | oui |
+  Décision : HDR aussi en MOYENNE, sinon la neige au soleil sature en blanc et le bloom bave sur toute la piste.
+- **Post-traitement** (`Editor/PostProcessLooks.cs`) : un objet `PostProcessing` avec trois volumes ; le composant
+  `QualityVolumes` allume celui du niveau choisi. Commun : étalonnage (exposition −0,15, contraste 14,
+  saturation 8), balance des blancs un peu froide (−6), ombres légèrement bleutées et hautes lumières un peu
+  chaudes (split toning), vignette 0,2. MOYENNE/HAUTE : ACES + bloom (seuil 1,15). HAUTE : flou de mouvement
+  léger (0,16), seulement si URP propose le mode « caméra et objets » (sinon le rider serait flou ; la console le dit).
+  Les profils : `Settings/Rendering/PostProcess_Day_Low/Medium/High.asset` (l'ancien `PostProcess_Day.asset`
+  n'est plus utilisé).
+- **Neige scintillante** (`Shaders/SnowSparkleOverlay.shader` + composant `SnowSparkle` sur la piste) : la piste
+  est redessinée par-dessus en additif ; des micro-facettes aléatoires s'allument quand elles renvoient le soleil
+  vers la caméra, s'éteignent à l'ombre et disparaissent après ~36 m. MOYENNE et HAUTE seulement.
+  Si le shader ne compile pas chez vous, la console l'indique et la neige reste normale (pas d'écran rose).
+- **Traces persistantes** (`Player/BoardTrails.cs` + `Shaders/BoardTrail.shader`) : ruban posé sur la neige qui
+  assombrit la neige (creux bleuté, bords un peu plus clairs), fin en carving, large en dérapage/freinage, plus
+  marqué en poudreuse. Il reste toute la descente (250 / 700 / 1600 m gardés selon la qualité), s'interrompt en
+  l'air et s'efface à chaque nouveau départ.
+- **Poudreuse** (`RiderEffects`) : gerbe fine plus fournie vers l'extérieur des virages, gerbe vers l'aval quand on
+  freine sur la carre, et nouveau nuage de poudreuse (grosses bouffées qui restent en l'air 1 à 2 s) dans les
+  virages appuyés, les freinages et les réceptions.
+- Flocons, traits de vitesse et gerbes réduits en BASSE (45 %) et MOYENNE (70 %).
+- Brouillard et ciel : inchangés (brouillard linéaire 120 → 3400 m couleur de l'horizon, ciel HDRI aligné sur le
+  soleil) ; ils étaient déjà en place. Réglage : `RealisticEnvironment.BuildLighting`.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -92,6 +129,24 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    - le nombre d'images par seconde reste correct (Paramètres → Afficher les FPS). Si ça rame sur téléphone :
      réduire les boucles de sapins dans `PlaygroundSceneBuilder.BuildTrees` (380 et 110).
 
+6. **Qualité graphique** : régénérer la scène (Snow Rush → Setup → 2), Play, Paramètres → Qualité graphique.
+   BASSE / MOYENNE / HAUTE doivent changer la netteté des ombres et le bloom sans à-coup durable. La console
+   affiche au moment de la génération : « Niveaux Unity → niveaux du jeu : … ». Vérifier qu'aucun
+   avertissement « Réglage URP introuvable » ou « Effet URP introuvable » n'apparaît (sinon me les copier).
+7. **Couleurs** : si l'image est trop froide/bleue → `PostProcessLooks.Day` : `Temperature` (−6 → 0) ;
+   trop sombre → `Exposure` (−0,15 → 0) ; bloom trop fort → `BloomIntensity` (0,4 → 0,25). Régénérer ensuite.
+   Pour tester sans régénérer : modifier directement `Settings/Rendering/PostProcess_Day_High.asset`.
+8. **Scintillement** : par beau temps, en descendant, la neige proche doit pétiller (petits points brillants qui
+   changent quand on tourne), pas dans l'ombre des sapins. Réglages dans le matériau
+   `Art/Placeholder/Materials/SnowSparkle.mat` (modifiable en Play) : trop de points → `Finesse` (1400 → 2500) ;
+   pas assez visibles → `Intensité` (5 → 8) ; motif trop gros/petit → `Répétitions du motif par mètre`.
+   Si la console dit « Le shader … ne compile pas » : me copier l'erreur affichée dans l'inspecteur du shader.
+9. **Traces et poudreuse** : en zigzag puis en freinant (glisser vers le bas), la trace doit rester visible
+   derrière soi, fine dans les virages et large au freinage, sans scintiller (z-fighting). Si elle scintille :
+   composant `BoardTrails` du rider (ajouté en Play) → `lift` (0,015 → 0,03). Trop marquée →
+   `Art/Placeholder/Materials/BoardTrail.mat` → `Force du creux`. Gerbes trop/pas assez fournies →
+   `RiderEffects` : `sprayRatePerSpeed`, `cloudRatePerSpeed`, `brakeSprayRate`.
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -100,7 +155,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 
 - [x] A1-A3 Caméra, caméra de chute, vitesse
 - [x] A4 Décor de piste : sapins et rochers en bordure, filets, banderoles, balises, tremplins plus visibles
-- [ ] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
+- [x] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
 - [ ] C Rider : animations (chute, réception, grabs), 3-4 riders sélectionnables (tenues, accessoires)
 - [ ] D Interface uGUI (les écrans restent ; seul le canvas change)
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10

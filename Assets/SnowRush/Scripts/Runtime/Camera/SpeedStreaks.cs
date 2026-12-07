@@ -75,7 +75,7 @@ namespace SnowRush.CameraSystem
         {
             if (player == null || Time.deltaTime <= 0f) return;
             float k = player.IsCrashed ? 0f : Mathf.Clamp01(Mathf.InverseLerp(startSpeed, fullSpeed, player.Speed)) * Mathf.Clamp01(Intensity);
-            _pending += maxRate * k * k * Time.deltaTime;
+            _pending += maxRate * k * k * SnowRush.Core.GraphicsQuality.ParticleDensity * Time.deltaTime;
             while (_pending >= 1f)
             {
                 _pending -= 1f;

@@ -2,6 +2,7 @@ using SnowRush.CameraSystem;
 using SnowRush.Game;
 using SnowRush.Player;
 using SnowRush.Simulation;
+using SnowRush.Core;
 using UnityEngine;
 
 namespace SnowRush.UI
@@ -29,7 +30,6 @@ namespace SnowRush.UI
         private float _fps;
         private float _fpsTimer;
         private int _fpsFrames;
-        private string[] _qualityNames;
         private bool _subscribed;
 
         private void Awake()
@@ -198,13 +198,11 @@ namespace SnowRush.UI
                 router.InvertFlip = p.InvertFlip;
             }
             if (cameraController != null) cameraController.DistanceScale = CameraScales[Mathf.Clamp(p.CameraView, 0, CameraScales.Length - 1)];
-            var names = QualityNames;
-            if (p.Quality >= 0 && p.Quality < names.Length && QualitySettings.GetQualityLevel() != p.Quality)
-                QualitySettings.SetQualityLevel(p.Quality, true);
+            GraphicsQuality.Apply(p.Quality);
         }
 
-        public string[] QualityNames => _qualityNames ??= QualitySettings.names;
-        public int QualityLevel => QualitySettings.GetQualityLevel();
+        public string[] QualityNames => GraphicsQuality.Labels;
+        public int QualityLevel => GraphicsQuality.Current;
         public float Fps => _fps;
         public string Version => Application.version;
     }

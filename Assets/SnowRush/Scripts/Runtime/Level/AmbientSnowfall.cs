@@ -1,10 +1,12 @@
+using SnowRush.Core;
 using UnityEngine;
 
 namespace SnowRush.Level
 {
     /// <summary>
     /// Légère chute de neige autour de la caméra (particules en espace monde : les flocons
-    /// défilent quand on avance, ce qui renforce la sensation de vitesse). Budget réglable.
+    /// défilent quand on avance, ce qui renforce la sensation de vitesse). Budget réglable, réduit selon la
+    /// qualité graphique (<see cref="GraphicsQuality.ParticleDensity"/>).
     /// </summary>
     public sealed class AmbientSnowfall : MonoBehaviour
     {
@@ -55,7 +57,23 @@ namespace SnowRush.Level
             r.cameraVelocityScale = 0.025f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (flakeMaterial != null) r.sharedMaterial = flakeMaterial;
+            ApplyQuality(GraphicsQuality.Current);
             _ps.Play();
+        }
+
+        private void OnEnable() => GraphicsQuality.Changed += ApplyQuality;
+        private void OnDisable() => GraphicsQuality.Changed -= ApplyQuality;
+
+        private void ApplyQuality(int tier)
+        {
+            if (_ps == null) return;
+            float density = GraphicsQuality.ParticleDensity;
+            var main = _ps.main;
+            main.maxParticles = Mathf.Max(50, Mathf.RoundToInt(maxParticles * density));
+            var emission = _ps.emission;
+            emission.rateOverTime = rate * density;
+            var noise = _ps.noise;
+            noise.enabled = tier > GraphicsQuality.Low; // le bruit coûte du processeur sur un petit téléphone
         }
 
         private void LateUpdate()

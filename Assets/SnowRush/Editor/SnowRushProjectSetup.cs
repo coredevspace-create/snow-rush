@@ -57,7 +57,8 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>Crée les assets URP (un renderer partagé, trois profils de qualité) et les assigne.</summary>
-        private static void ConfigureRendering()
+        /// <remarks>Appelée aussi par la génération de la scène : les réglages de rendu suivent toujours le code.</remarks>
+        internal static void ConfigureRendering()
         {
             try
             {
@@ -73,22 +74,32 @@ namespace SnowRush.EditorTools
                 AssignDefaultPostProcessData(renderer);
 
                 var low = CreateOrLoadPipeline("SnowRush_URP_Low", renderer, renderScale: 0.75f, shadowDistance: 35f, msaa: 1, hdr: false);
-                var medium = CreateOrLoadPipeline("SnowRush_URP_Medium", renderer, renderScale: 0.9f, shadowDistance: 60f, msaa: 2, hdr: false);
+                // HDR aussi en MOYENNE : sans lui la neige au soleil sature en blanc (format 32 bits, coût faible sur mobile).
+                var medium = CreateOrLoadPipeline("SnowRush_URP_Medium", renderer, renderScale: 0.9f, shadowDistance: 60f, msaa: 2, hdr: true);
                 var high = CreateOrLoadPipeline("SnowRush_URP_High", renderer, renderScale: 1f, shadowDistance: 90f, msaa: 4, hdr: true);
+                // Ombres : BASSE = une cascade nette 1024 ; MOYENNE = deux cascades douces 2048 ; HAUTE = quatre cascades douces.
+                ConfigureShadows(low, resolution: 1024, cascades: 1, soft: false, softQuality: 1, hdrGrading: false);
+                ConfigureShadows(medium, resolution: 2048, cascades: 2, soft: true, softQuality: 1, hdrGrading: true);
+                ConfigureShadows(high, resolution: 2048, cascades: 4, soft: true, softQuality: 2, hdrGrading: true);
 
                 GraphicsSettings.defaultRenderPipeline = high;
 
-                // Associe chaque niveau de qualité Unity au profil URP correspondant.
+                // Associe chaque niveau de qualité Unity au profil URP du niveau du jeu correspondant
+                // (même règle qu'en jeu : SnowRush.Core.GraphicsQuality).
                 int current = QualitySettings.GetQualityLevel();
                 string[] names = QualitySettings.names;
+                var pipelines = new[] { low, medium, high };
+                var report = new System.Text.StringBuilder();
                 for (int i = 0; i < names.Length; i++)
                 {
                     QualitySettings.SetQualityLevel(i, false);
-                    string n = names[i].ToLowerInvariant();
-                    QualitySettings.renderPipeline = n.Contains("low") ? low : (n.Contains("medium") ? medium : high);
+                    int tier = SnowRush.Core.GraphicsQuality.TierOfUnityLevel(names, i);
+                    QualitySettings.renderPipeline = pipelines[tier];
+                    report.Append(names[i]).Append(" → ").Append(SnowRush.Core.GraphicsQuality.Labels[tier]).Append("  ");
                 }
                 QualitySettings.SetQualityLevel(current, false);
-                Debug.Log("[SnowRush] URP configuré : profils Low / Medium / High dans " + RenderingFolder);
+                Debug.Log("[SnowRush] URP configuré : profils Low / Medium / High dans " + RenderingFolder +
+                          ". Niveaux Unity → niveaux du jeu : " + report);
             }
             catch (Exception e)
             {
@@ -114,6 +125,55 @@ namespace SnowRush.EditorTools
             asset.supportsHDR = hdr;
             EditorUtility.SetDirty(asset);
             return asset;
+        }
+
+        /// <summary>
+        /// Ombres et étalonnage d'un profil URP. Réglés par leurs noms sérialisés (pas d'API publique pour tout) :
+        /// un nom inconnu dans une future version d'URP est signalé dans la console, sans bloquer le reste.
+        /// </summary>
+        private static void ConfigureShadows(UniversalRenderPipelineAsset asset, int resolution, int cascades, bool soft,
+                                             int softQuality, bool hdrGrading)
+        {
+            var so = new SerializedObject(asset);
+            SetInt(so, asset, "m_MainLightShadowmapResolution", resolution);
+            SetInt(so, asset, "m_ShadowCascadeCount", cascades);
+            SetFloat(so, asset, "m_Cascade2Split", 0.22f);
+            var c4 = so.FindProperty("m_Cascade4Split");
+            if (c4 != null) c4.vector3Value = new Vector3(0.07f, 0.2f, 0.45f);
+            SetFloat(so, asset, "m_CascadeBorder", 0.15f);
+            SetBool(so, asset, "m_MainLightShadowsSupported", true);
+            SetBool(so, asset, "m_SoftShadowsSupported", soft);
+            SetInt(so, asset, "m_SoftShadowQuality", softQuality); // 1 = faible, 2 = moyenne, 3 = haute
+            SetFloat(so, asset, "m_ShadowDepthBias", 1f);
+            SetFloat(so, asset, "m_ShadowNormalBias", 0.8f);
+            SetInt(so, asset, "m_ColorGradingMode", hdrGrading ? 1 : 0); // 1 = étalonnage HDR (profils avec HDR)
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+        }
+
+        private static SerializedProperty Find(SerializedObject so, UnityEngine.Object owner, string name)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) Debug.LogWarning($"[SnowRush] Réglage URP introuvable dans {owner.name} : {name} (version d'URP différente). Ignoré.");
+            return p;
+        }
+
+        private static void SetInt(SerializedObject so, UnityEngine.Object owner, string name, int value)
+        {
+            var p = Find(so, owner, name);
+            if (p != null) p.intValue = value;
+        }
+
+        private static void SetFloat(SerializedObject so, UnityEngine.Object owner, string name, float value)
+        {
+            var p = Find(so, owner, name);
+            if (p != null) p.floatValue = value;
+        }
+
+        private static void SetBool(SerializedObject so, UnityEngine.Object owner, string name, bool value)
+        {
+            var p = Find(so, owner, name);
+            if (p != null) p.boolValue = value;
         }
 
         /// <summary>Le renderer a besoin des données de post-traitement (bloom, tonemapping) fournies par URP.</summary>
