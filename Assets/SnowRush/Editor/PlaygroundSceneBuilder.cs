@@ -4,6 +4,7 @@ using SnowRush.Controls;
 using SnowRush.Core;
 using SnowRush.Data;
 using SnowRush.DebugTools;
+using SnowRush.Game;
 using SnowRush.Level;
 using SnowRush.Player;
 using UnityEditor;
@@ -26,6 +27,8 @@ namespace SnowRush.EditorTools
         public const string ScenePath = SnowRushProjectSetup.Root + "/Scenes/Phase1_Playground.unity";
         private const string SettingsFolder = SnowRushProjectSetup.Root + "/Settings/Gameplay";
         private const string MeshFolder = SnowRushProjectSetup.Root + "/Art/Placeholder/Meshes";
+        /// <summary>Ligne d'arrivée du mode Descente (m depuis le haut de la piste) : après le dernier tremplin.</summary>
+        private const float FinishDistance = 1240f;
 
         [MenuItem("Snow Rush/Setup/2. Générer la scène d'essai (Phase 1)", priority = 2)]
         public static void BuildPlayground()
@@ -64,19 +67,22 @@ namespace SnowRush.EditorTools
             }
             var cam = BuildCamera(player, cameraSettings, mats);
             BuildPostProcessing();
+            BuildDescentMode(terrain, player, mats);
 
             var systems = new GameObject("Systems");
             systems.AddComponent<GameBootstrap>();
             var hud = systems.AddComponent<RiderDebugHud>();
             SetRef(hud, "player", player);
+            SetValue(hud, "visible", false); // affichage de réglage : F1 (ou trois doigts) pour l'afficher
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild(ScenePath);
             ValidateReferences(player, physicsSettings, controlSettings, cameraSettings);
             BakeEnvironmentLighting();
             Selection.activeGameObject = player.gameObject;
-            Debug.Log("[SnowRush] Scène d'essai générée : " + ScenePath + ". Appuyez sur Play. " +
-                      "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter. Clavier : flèches/QD, Espace.");
+            Debug.Log("[SnowRush] Scène de jeu générée (mode Descente) : " + ScenePath + ". Appuyez sur Play, puis cliquez pour commencer. " +
+                      "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter. Clavier : flèches/QD, Espace. " +
+                      "F1 : affichage de réglage.");
         }
 
         // ------------------------------------------------------------------ Terrain et modules
@@ -359,6 +365,63 @@ namespace SnowRush.EditorTools
             volume.sharedProfile = profile;
         }
 
+        // ------------------------------------------------------------------ Mode Descente
+
+        /// <summary>
+        /// Première version jouable : arche d'arrivée, pièces, déroulement de la partie (titre, départ, arrivée,
+        /// record) et interface provisoire.
+        /// </summary>
+        private static void BuildDescentMode(SlopeTerrain terrain, PlayerController player, PlaceholderMaterials mats)
+        {
+            BuildFinishArch(terrain, mats, FinishDistance);
+
+            var go = new GameObject("Game");
+            var coins = go.AddComponent<CoinField>();
+            SetRef(coins, "slope", terrain);
+            var kickers = GameObject.Find("Kickers");
+            if (kickers != null) SetRef(coins, "kickers", kickers.transform);
+            SetRef(coins, "player", player);
+            SetRef(coins, "coinMaterial", mats.Coin);
+            SetValue(coins, "lastLineDistance", FinishDistance - 40f);
+
+            var game = go.AddComponent<DescentGame>();
+            SetRef(game, "player", player);
+            SetRef(game, "slope", terrain);
+            SetRef(game, "coins", coins);
+            SetValue(game, "finishDistance", FinishDistance);
+
+            var hud = go.AddComponent<GameHud>();
+            SetRef(hud, "game", game);
+        }
+
+        /// <summary>Arche d'arrivée : deux mâts rouges et une banderole à damier sur toute la largeur de la piste.</summary>
+        private static void BuildFinishArch(SlopeTerrain terrain, PlaceholderMaterials mats, float z)
+        {
+            var parent = new GameObject("FinishLine").transform;
+            float half = terrain.rideableWidth * 0.5f + 3f;
+            const float poleHeight = 9f;
+            Vector3 left = terrain.SampleWorld(-half, z);
+            Vector3 right = terrain.SampleWorld(half, z);
+            foreach (var ground in new[] { left, right })
+            {
+                var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pole.name = "Pole";
+                pole.transform.SetParent(parent, false);
+                pole.transform.position = ground + Vector3.up * (poleHeight * 0.5f - 0.5f);
+                pole.transform.localScale = new Vector3(0.45f, poleHeight * 0.5f, 0.45f);
+                pole.GetComponent<Renderer>().sharedMaterial = mats.FinishPole;
+                Object.DestroyImmediate(pole.GetComponent<Collider>());
+            }
+
+            var banner = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            banner.name = "Banner";
+            banner.transform.SetParent(parent, false);
+            banner.transform.position = new Vector3((left.x + right.x) * 0.5f, Mathf.Max(left.y, right.y) + poleHeight - 1.7f, (left.z + right.z) * 0.5f);
+            banner.transform.localScale = new Vector3(Vector3.Distance(left, right), 2.2f, 0.25f);
+            banner.GetComponent<Renderer>().sharedMaterial = mats.FinishBanner;
+            Object.DestroyImmediate(banner.GetComponent<Collider>());
+        }
+
         // ------------------------------------------------------------------ Utilitaires
 
         private static T LoadOrCreate<T>(string path) where T : ScriptableObject
@@ -443,6 +506,33 @@ namespace SnowRush.EditorTools
             }
             AssetDatabase.CreateAsset(mesh, path);
             return mesh;
+        }
+
+        /// <summary>Renseigne un champ [SerializeField] privé (nombre ou case à cocher) d'un composant.</summary>
+        private static void SetValue(Object target, string field, float value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null || prop.propertyType != SerializedPropertyType.Float)
+            {
+                Debug.LogError($"[SnowRush] Champ numérique '{field}' introuvable sur {target.GetType().Name}.");
+                return;
+            }
+            prop.floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetValue(Object target, string field, bool value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null || prop.propertyType != SerializedPropertyType.Boolean)
+            {
+                Debug.LogError($"[SnowRush] Case '{field}' introuvable sur {target.GetType().Name}.");
+                return;
+            }
+            prop.boolValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Renseigne un champ [SerializeField] privé d'un composant.</summary>

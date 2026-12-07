@@ -117,6 +117,16 @@ namespace SnowRush.Player
             ApplyRotation(1f);
         }
 
+        /// <summary>
+        /// Nouveau départ (début de partie) : replace le rider comme <see cref="ResetAt"/> et prévient la caméra,
+        /// l'animation et les effets (traces effacées), comme après une chute.
+        /// </summary>
+        public void RestartAt(Vector3 position, float headingRad, float speed)
+        {
+            ResetAt(position, headingRad, speed);
+            Respawned?.Invoke();
+        }
+
         /// <summary>Plafond de vitesse : utilisé par les modes de jeu pour la difficulté progressive.</summary>
         public void SetSpeedCap(float metersPerSecond) => _sim.SpeedCap = metersPerSecond;
 

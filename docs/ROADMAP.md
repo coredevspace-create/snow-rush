@@ -24,13 +24,24 @@
 et donner un retour sur la sensation (vitesse, réactivité, inclinaison, caméra). Tous les réglages sont dans
 `Assets/SnowRush/Settings/Gameplay/*.asset` et modifiables en Play Mode.
 
-## Phase 2 — Premier jeu jouable
+## Phase 2 — Premier jeu jouable (en cours)
 
+**Première version jouable : mode « Descente »** sur la piste d'essai (à valider en main) :
+
+- [x] Boucle de partie : écran titre, compte à rebours, départ, ligne d'arrivée, résultats, rejouer
+      (`Scripts/Runtime/Game/DescentGame.cs`)
+- [x] Figures nommées (« 540 Indy », « Switch Backflip »…), points, qualité de réception, combo x1 → x10
+      avec délai au sol (`Scripts/Simulation/TrickScoring.cs`, testé : `TrickScoringTests`)
+- [x] Pièces (lignes au sol, rampes et trajectoires des tremplins), jamais dans un obstacle (`CoinField.cs`)
+- [x] Bonus de temps, record de score et meilleur temps enregistrés sur l'appareil
+- [x] HUD de jeu et écran d'arrivée **provisoires** (IMGUI, `GameHud.cs`), arche d'arrivée provisoire
+- [x] Rider plus vivant : position basse à haute vitesse, angulation et main dans la neige en carving, absorption
+      des bosses, rebond entre deux virages, bras d'équilibre, regard dans le virage, gestes en l'air
 - [ ] Génération procédurale par segments raccordés (sans couture), pooling
-- [ ] Obstacles et collectibles (pièces), tremplins générés
 - [ ] Mode Endless Downhill : difficulté et vitesse progressives, distance, record
-- [ ] TrickSystem (nommage des figures, points), ComboSystem (x1 → x10), ScoreManager
-- [ ] HUD de jeu et écran de fin de partie
+- [ ] Obstacles et tremplins générés, pièces placées sur les segments
+- [ ] Sons (glisse, vent, réceptions, pièces) et retour haptique
+- [ ] Pause, menu principal, interface définitive (uGUI ou UI Toolkit)
 
 ## Phase 3 — Progression
 Pièces, expérience et niveaux, missions renouvelables, boutique, inventaire, personnalisation, sauvegarde, paramètres.

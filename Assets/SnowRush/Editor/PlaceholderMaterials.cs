@@ -17,6 +17,8 @@ namespace SnowRush.EditorTools
         public const string TextureFolder = SnowRushProjectSetup.Root + "/Art/Placeholder/Textures";
 
         public Material Snow, SnowPacked, Rock, TreeTrunk, TreeFoliage, MountainSnow, Particle, Track, Skybox;
+        /// <summary>Mode Descente : pièces, mâts et banderole à damier de l'arrivée.</summary>
+        public Material Coin, FinishPole, FinishBanner;
         public RiderAppearance Rider;
 
         public static PlaceholderMaterials CreateAll()
@@ -48,6 +50,12 @@ namespace SnowRush.EditorTools
                 gloves = Lit("Rider_Gloves", new Color(0.06f, 0.06f, 0.07f), 0.3f, null, null, 1f),
                 backpack = Lit("Rider_Backpack", new Color(0.1f, 0.1f, 0.12f), 0.3f, null, null, 1f),
             };
+
+            m.Coin = Lit("Coin", new Color(1f, 0.78f, 0.18f), 0.8f, null, null, 1f);
+            MetallicEmissive(m.Coin, 0.85f, new Color(0.9f, 0.55f, 0.05f) * 0.6f);
+            m.FinishPole = Lit("FinishPole", new Color(0.85f, 0.08f, 0.1f), 0.5f, null, null, 1f);
+            m.FinishBanner = Lit("FinishBanner", Color.white, 0.2f, CheckerTexture("Finish_Checker", 64), null, 1f);
+            m.FinishBanner.mainTextureScale = new Vector2(40f, 1f); // carreaux d'environ 1,1 m sur 86 m de banderole
 
             m.Particle = ParticleMat("SnowParticle", softDot);
             m.Track = ParticleMat("BoardTrack", null);
@@ -203,6 +211,43 @@ namespace SnowRush.EditorTools
             float d = Mathf.PerlinNoise(fx - period, fy - period);
             float tx = fx / period, ty = fy / period;
             return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty);
+        }
+
+        private static void MetallicEmissive(Material mat, float metallic, Color emission)
+        {
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", emission);
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>Damier noir et blanc (2 × 2 cases), répété sur la banderole d'arrivée.</summary>
+        private static Texture2D CheckerTexture(string name, int size)
+        {
+            string path = $"{TextureFolder}/{name}.png";
+            if (!File.Exists(path))
+            {
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                int half = size / 2;
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    bool white = (x < half) == (y < half);
+                    tex.SetPixel(x, y, white ? new Color(0.95f, 0.95f, 0.95f) : new Color(0.06f, 0.06f, 0.07f));
+                }
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(path);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         private static Texture2D SoftDotTexture(string name, int size)

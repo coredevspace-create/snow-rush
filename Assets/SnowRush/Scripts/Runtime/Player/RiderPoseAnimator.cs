@@ -5,11 +5,12 @@ namespace SnowRush.Player
 {
     /// <summary>
     /// Animation procédurale du rider, pilotée par l'état de la simulation :
-    /// flexion des jambes (vitesse, carving, impulsion, amorti de réception), inclinaison dans les virages,
-    /// contre-rotation du buste, bras d'équilibre, spins/flips, grab, chute.
+    /// flexion des jambes (vitesse et recherche de vitesse, carving, dérapage, impulsion, amorti des réceptions
+    /// et du relief), inclinaison et angulation dans les virages (côté pointes / côté talons), main qui frôle la
+    /// neige en carving appuyé, contre-rotation du buste, regard qui anticipe, bras d'équilibre, mouvements en
+    /// l'air (décollage, rotations groupées, grab), chute, et micro-mouvements pour que le rider ne soit jamais figé.
     ///
-    /// Ce système donne du poids et de l'expressivité au personnage provisoire et restera utile
-    /// avec le modèle définitif (couche additive par-dessus les animations, IK des pieds sur la planche).
+    /// Ce système restera utile avec des animations définitives (couche additive, IK des pieds sur la planche).
     /// </summary>
     /// <summary>
     /// Pose cible calculée à chaque frame, exprimée dans l'espace local de <see cref="RiderRig.bodyRoot"/>.
@@ -38,15 +39,26 @@ namespace SnowRush.Player
 
         [Header("Flexion")]
         [SerializeField] private float standingHipHeight = 0.93f;
-        [SerializeField] private float crouchDepth = 0.4f;
-        [SerializeField] private float baseCrouch = 0.22f;
-        [SerializeField] private float carveCrouch = 0.35f;
+        [SerializeField] private float crouchDepth = 0.45f;
+        [Tooltip("Flexion de base : genoux fléchis, posture athlétique.")]
+        [SerializeField] private float baseCrouch = 0.32f;
+        [SerializeField] private float carveCrouch = 0.3f;
         [SerializeField] private float grabCrouch = 0.85f;
+        [Tooltip("Flexion ajoutée à pleine vitesse (position de recherche de vitesse).")]
+        [SerializeField] private float speedTuckCrouch = 0.22f;
+        [Tooltip("Vitesses (km/h) entre lesquelles le rider se groupe progressivement.")]
+        [SerializeField] private Vector2 tuckSpeedRange = new Vector2(45f, 95f);
+        [Tooltip("Flexion ajoutée en dérapage (assis sur la carre).")]
+        [SerializeField] private float skidCrouch = 0.15f;
 
-        [Header("Amorti de réception (ressort)")]
+        [Header("Amorti (ressort)")]
         [SerializeField] private float landingSpringStiffness = 180f;
         [SerializeField] private float landingSpringDamping = 16f;
         [SerializeField] private float landingCompressionPerImpact = 0.06f;
+        [Tooltip("Absorption des bosses et des creux par les genoux (accélération verticale → compression).")]
+        [SerializeField] private float terrainAbsorption = 1.4f;
+        [Tooltip("Allègement (petite extension) au changement de carre.")]
+        [SerializeField] private float edgeChangePop = 1f;
 
         [Header("Inclinaison")]
         [Tooltip("Part de l'inclinaison physique appliquée visuellement.")]
@@ -54,9 +66,19 @@ namespace SnowRush.Player
         [SerializeField] private float leanSmoothing = 12f;
         [SerializeField] private float airPitchScale = 0.45f;
 
-        [Header("Buste")]
+        [Header("Buste et tête")]
         [SerializeField] private float shoulderOpenAngle = 28f;
         [SerializeField] private float counterRotation = 18f;
+        [Tooltip("Déplacement du bassin vers l'intérieur du virage (m) à inclinaison maximale.")]
+        [SerializeField] private float angulation = 0.09f;
+        [Tooltip("Anticipation du regard dans les virages (secondes de rotation).")]
+        [SerializeField] private float lookAhead = 0.3f;
+
+        [Header("Bras et vie")]
+        [Tooltip("Main intérieure qui frôle la neige quand le carving est très appuyé.")]
+        [SerializeField] private bool handDrag = true;
+        [Tooltip("Amplitude des micro-mouvements (le rider n'est jamais figé). 0 = aucun.")]
+        [Range(0f, 2f)] [SerializeField] private float liveliness = 1f;
 
         private RiderRig _rig;
         private float _crouch;
@@ -67,6 +89,12 @@ namespace SnowRush.Player
         private float _crashBlend;
         private float _jumpPop;
         private float _grabBlend;
+        private float _airBlend;
+        private float _tuck, _skid, _drag, _idle;
+        private float _takeoffArms, _landArms;
+        private float _prevVy, _vertAccel;
+        private bool _wasGrounded;
+        private int _edge;
         private float _time;
         private RiderPoseTargets _targets;
 
@@ -97,18 +125,30 @@ namespace SnowRush.Player
 
         private void OnLanded(LandingResult r)
         {
-            // L'impact comprime les jambes ; le ressort ramène ensuite la posture.
+            // L'impact comprime les jambes ; le ressort ramène ensuite la posture. Les bras s'écartent pour l'équilibre.
             _landingVelocity -= r.ImpactSpeed * landingCompressionPerImpact * 10f;
             if (r.Quality == LandingQuality.Sloppy) _landingVelocity -= 1.2f;
+            _landArms = Mathf.Clamp01(0.35f + r.ImpactSpeed / 6f);
         }
 
-        private void OnJumped(JumpInfo info) => _jumpPop = info.IsOllie ? 1f : 0.5f;
+        private void OnJumped(JumpInfo info)
+        {
+            _jumpPop = info.IsOllie ? 1f : 0.5f;
+            _takeoffArms = 1f;
+        }
 
         private void OnRespawned()
         {
             _crashBlend = 0f;
             _landingOffset = _landingVelocity = 0f;
+            _takeoffArms = _landArms = 0f;
         }
+
+        /// <summary>Bruit doux dans [-1, 1] (micro-mouvements), propre à chaque canal.</summary>
+        private float Noise(float frequency, float channel)
+            => (Mathf.PerlinNoise(_time * frequency, channel * 7.31f) - 0.5f) * 2f;
+
+        private static float Smooth01(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
 
         private void LateUpdate()
         {
@@ -121,34 +161,77 @@ namespace SnowRush.Player
             var input = player.LastInput;
             bool air = sim.Phase == RiderPhase.Airborne;
             bool crashed = sim.Phase == RiderPhase.Crashed;
+            bool grounded = sim.Phase == RiderPhase.Grounded;
+            float kmh = sim.Speed * 3.6f;
 
-            // --- Ressort d'amorti.
-            float springForce = -landingSpringStiffness * _landingOffset - landingSpringDamping * _landingVelocity;
+            // --- Relief : l'accélération verticale au sol (bosse, creux, rouleau) comprime ou détend les genoux.
+            float vy = sim.Velocity.Y;
+            float vertical = grounded && _wasGrounded ? Mathf.Clamp((vy - _prevVy) / dt, -30f, 30f) : 0f;
+            _vertAccel = Mathf.Lerp(_vertAccel, vertical, 1f - Mathf.Exp(-20f * dt));
+            _prevVy = vy;
+            _wasGrounded = grounded;
+
+            // --- Ressort d'amorti (réceptions, relief, changements de carre).
+            float springForce = -landingSpringStiffness * _landingOffset - landingSpringDamping * _landingVelocity
+                                - terrainAbsorption * _vertAccel;
             _landingVelocity += springForce * dt;
             _landingOffset += _landingVelocity * dt;
             _landingOffset = Mathf.Clamp(_landingOffset, -0.5f, 0.2f);
 
             _jumpPop = Mathf.MoveTowards(_jumpPop, 0f, dt * 4f);
+            _takeoffArms = Mathf.MoveTowards(_takeoffArms, 0f, dt * 1.6f);
+            _landArms = Mathf.MoveTowards(_landArms, 0f, dt * 2.2f);
             _grabBlend = Mathf.MoveTowards(_grabBlend, air && sim.Air.IsGrabbing ? 1f : 0f, dt * 9f);
             _crashBlend = Mathf.MoveTowards(_crashBlend, crashed ? 1f : 0f, dt * (crashed ? 3f : 6f));
+            _airBlend = Mathf.MoveTowards(_airBlend, air ? 1f : 0f, dt * 6f);
+
+            // --- Inclinaison (avant la flexion : le côté du virage change la posture).
+            float targetLean = crashed ? 0f : sim.LeanAngle * Mathf.Rad2Deg * leanScale;
+            _lean = Mathf.Lerp(_lean, targetLean, 1f - Mathf.Exp(-leanSmoothing * dt));
+            float maxLean = Mathf.Max(1f, sim.Config.MaxLeanAngle * leanScale);
+            float leanNorm = Mathf.Clamp(_lean / maxLean, -1f, 1f);
+            // > 0 : virage côté pointes (toeside), < 0 : côté talons (heelside), quel que soit le sens de glisse.
+            float toeside = leanNorm * Mathf.Cos(_switchYaw * Mathf.Deg2Rad) * _rig.FacingSign;
+
+            // Changement de carre : petit allègement au passage à plat, puis on s'enfonce dans le nouveau virage.
+            if (grounded)
+            {
+                if (_edge != 0 && leanNorm * _edge < 0f) { _landingVelocity += edgeChangePop; _edge = 0; }
+                if (Mathf.Abs(leanNorm) > 0.3f) _edge = leanNorm > 0f ? 1 : -1;
+            }
+            else _edge = 0;
+
+            // --- États continus : vitesse (recherche de vitesse), dérapage, main au sol, arrêt.
+            float tuck = grounded ? Smooth01(tuckSpeedRange.x, tuckSpeedRange.y, kmh) * (1f - 0.6f * sim.CarveIntensity) : 0f;
+            _tuck = Mathf.Lerp(_tuck, tuck, 1f - Mathf.Exp(-3f * dt));
+            _skid = Mathf.Lerp(_skid, grounded ? sim.SkidIntensity : 0f, 1f - Mathf.Exp(-8f * dt));
+            float drag = handDrag && grounded
+                ? Smooth01(0.5f, 0.9f, sim.CarveIntensity) * Smooth01(0.45f, 0.8f, Mathf.Abs(leanNorm)) * (1f - 0.7f * _tuck) * (1f - _skid)
+                : 0f;
+            _drag = Mathf.Lerp(_drag, drag, 1f - Mathf.Exp(-6f * dt));
+            _idle = Mathf.Lerp(_idle, grounded ? 1f - Smooth01(1f, 4f, sim.Speed) : 0f, 1f - Mathf.Exp(-4f * dt));
 
             // --- Flexion cible.
-            float targetCrouch = baseCrouch + carveCrouch * sim.CarveIntensity;
-            if (!air && Mathf.Abs(input.Steer) < 0.05f) targetCrouch += 0.04f * Mathf.Sin(_time * 1.7f); // respiration légère
+            float live = liveliness;
+            float targetCrouch = baseCrouch + carveCrouch * sim.CarveIntensity + speedTuckCrouch * _tuck + skidCrouch * _skid
+                                 + 0.08f * Mathf.Max(0f, -toeside)            // côté talons : on s'assoit davantage
+                                 + 0.18f * _drag;                             // main au sol : on descend vers la neige
+            targetCrouch = Mathf.Lerp(targetCrouch, baseCrouch * 0.7f, _idle);  // à l'arrêt : posture relâchée
+            targetCrouch += live * (0.03f * Mathf.Sin(_time * 1.7f) * (1f - _tuck) + 0.035f * Noise(0.5f, 1f));
             if (air)
             {
-                // Jambes repliées en montée, dépliées à l'approche du sol pour amortir.
+                // Jambes repliées en montée, dépliées à l'approche du sol ; groupé pendant les rotations.
                 float rising = Mathf.Clamp01(sim.Velocity.Y / 6f);
-                targetCrouch = Mathf.Lerp(0.15f, 0.5f, rising);
+                targetCrouch = Mathf.Lerp(0.2f, 0.55f, rising);
+                float spinning = Mathf.Clamp01(Mathf.Abs(sim.Air.SpinRate) / 540f);
+                float flipping = Mathf.Clamp01(Mathf.Abs(sim.Air.FlipRate) / 360f);
+                targetCrouch = Mathf.Lerp(targetCrouch, 0.78f, Mathf.Max(spinning * 0.5f, flipping));
                 targetCrouch = Mathf.Lerp(targetCrouch, grabCrouch, _grabBlend);
             }
             targetCrouch -= _jumpPop * 0.3f;
-            _crouch = Mathf.Lerp(_crouch, Mathf.Clamp01(targetCrouch), 1f - Mathf.Exp(-10f * dt));
+            _crouch = Mathf.Lerp(_crouch, Mathf.Clamp(targetCrouch, 0f, 0.95f), 1f - Mathf.Exp(-10f * dt));
 
-            // --- Inclinaison et tangage.
-            float targetLean = crashed ? 0f : sim.LeanAngle * Mathf.Rad2Deg * leanScale;
-            _lean = Mathf.Lerp(_lean, targetLean, 1f - Mathf.Exp(-leanSmoothing * dt));
-
+            // --- Tangage en vol.
             float targetPitch = 0f;
             if (air)
             {
@@ -175,27 +258,40 @@ namespace SnowRush.Player
             _switchYaw = Mathf.MoveTowardsAngle(_switchYaw, targetSwitch, 1440f * dt);
             _rig.bodyRoot.localRotation = Quaternion.Euler(0f, _switchYaw, 0f);
 
-            PoseBody(sim, input, air);
+            PoseBody(sim, input, air, toeside, leanNorm);
         }
 
         /// <summary>Place les segments du corps (espace local de BodyRoot) avec une IK à deux os.</summary>
-        private void PoseBody(SnowboardPhysics sim, RiderInput input, bool air)
+        private void PoseBody(SnowboardPhysics sim, RiderInput input, bool air, float toeside, float leanNorm)
         {
             var r = _rig;
             float f = r.FacingSign;
             float steer = air ? 0f : input.Steer;
+            float live = liveliness * (1f + _idle);
+            // Sens de glisse dans l'espace de BodyRoot : +1 nez devant, -1 en switch (continu pendant le demi-tour).
+            float switchRad = _switchYaw * Mathf.Deg2Rad;
+            float travel = Mathf.Cos(switchRad);
+            Vector3 travelDir = new Vector3(-Mathf.Sin(switchRad), 0f, travel);
 
-            // Le buste s'ouvre vers l'avant et contre-tourne légèrement dans les virages.
-            float open = (shoulderOpenAngle + steer * counterRotation * f) * Mathf.Deg2Rad;
-            Vector3 facing = new Vector3(f * Mathf.Cos(open), 0f, Mathf.Sin(open)).normalized;
+            // Le buste s'ouvre vers l'avant (sens de glisse) et contre-tourne légèrement dans les virages.
+            float open = (shoulderOpenAngle + steer * counterRotation * f * travel + 4f * live * Noise(0.35f, 2f)) * Mathf.Deg2Rad;
+            Vector3 facing = new Vector3(f * Mathf.Cos(open), 0f, travel * Mathf.Sin(open)).normalized;
             Vector3 frontAxis = Vector3.Cross(facing, Vector3.up) * f; // pointe vers le nez de la planche
 
+            // Bassin : plus bas quand on fléchit, en arrière quand on s'assoit, vers l'intérieur du virage (angulation),
+            // un peu vers l'avant à grande vitesse, et jamais tout à fait immobile.
             float hipHeight = standingHipHeight - _crouch * crouchDepth + _landingOffset;
             hipHeight = Mathf.Max(0.42f, hipHeight);
-            Vector3 hip = new Vector3(f * (0.04f - _crouch * 0.06f), hipHeight, 0f);
+            float hipSide = 0.04f - _crouch * 0.06f + angulation * toeside + 0.015f * live * Noise(0.45f, 3f);
+            float hipFore = travel * 0.03f * _tuck + 0.02f * live * Noise(0.3f, 4f);
+            Vector3 hip = new Vector3(f * hipSide, hipHeight, hipFore);
 
-            // Buste : penché vers l'avant quand on fléchit, et en grab.
-            float bend = Mathf.Lerp(8f, 34f, _crouch) * Mathf.Deg2Rad;
+            // Buste : penché quand on fléchit et en recherche de vitesse ; droit en virage côté pointes,
+            // poitrine vers l'avant côté talons pour contrebalancer l'assise.
+            float bendDeg = Mathf.Lerp(8f, 34f, _crouch) + 12f * _tuck
+                            - 8f * Mathf.Max(0f, toeside) + 10f * Mathf.Max(0f, -toeside) + 3f * live * Noise(0.4f, 5f)
+                            + (toeside > 0f ? 14f * _drag : 0f);
+            float bend = bendDeg * Mathf.Deg2Rad;
             Vector3 spine = (Vector3.up * Mathf.Cos(bend) + facing * Mathf.Sin(bend)).normalized;
             Vector3 chest = hip + spine * r.torsoLength;
 
@@ -203,8 +299,11 @@ namespace SnowRush.Player
             r.torso.localPosition = hip + spine * (r.torsoLength * 0.5f);
             r.torso.localRotation = Quaternion.LookRotation(Vector3.Cross(facing, spine), spine);
 
-            // Tête : regarde vers l'avant de la planche (direction de déplacement).
-            Vector3 look = Vector3.Slerp(facing, Vector3.forward, 0.7f).normalized;
+            // Tête : regarde dans le sens de glisse, anticipe le virage, cherche la réception en descente de saut.
+            float yawAhead = Mathf.Clamp(sim.YawRate * Mathf.Rad2Deg * lookAhead, -30f, 30f) + 6f * live * Noise(0.25f, 6f);
+            Vector3 lookTravel = Quaternion.Euler(0f, yawAhead, 0f) * travelDir;
+            Vector3 look = Vector3.Slerp(facing, lookTravel, 0.75f).normalized;
+            if (air) look = (look + Vector3.down * (0.6f * Mathf.Clamp01(-sim.Velocity.Y / 10f))).normalized;
             r.head.localPosition = chest + spine * 0.2f;
             r.head.localRotation = Quaternion.LookRotation(look) * Quaternion.Euler(0f, -90f, 0f);
 
@@ -217,13 +316,82 @@ namespace SnowRush.Player
             PlaceTwoBone(r.frontShin, r.frontThigh, frontFoot, frontHip, r.shinLength, r.thighLength, kneeDir, r.limbRadius);
             PlaceTwoBone(r.backShin, r.backThigh, backFoot, backHip, r.shinLength, r.thighLength, kneeDir, r.limbRadius);
 
-            // Bras.
-            Vector3 frontShoulder = chest - spine * 0.06f + frontAxis * r.shoulderHalfWidth;
-            Vector3 backShoulder = chest - spine * 0.06f - frontAxis * r.shoulderHalfWidth;
-            float armLift = Mathf.Abs(steer) * 0.15f + (air ? 0.15f : 0f);
+            // --- Bras : main "avant" = côté du sens de glisse (nez, ou queue en switch).
+            bool noseLeads = travel >= 0f;
+            Vector3 lead = noseLeads ? frontAxis : -frontAxis;
+            Vector3 up = Vector3.up;
+            Vector3 noseShoulder = chest - spine * 0.06f + frontAxis * r.shoulderHalfWidth;
+            Vector3 tailShoulder = chest - spine * 0.06f - frontAxis * r.shoulderHalfWidth;
+            Vector3 leadShoulder = noseLeads ? noseShoulder : tailShoulder;
+            Vector3 trailShoulder = noseLeads ? tailShoulder : noseShoulder;
 
-            Vector3 frontHandTarget = frontShoulder + frontAxis * 0.38f + Vector3.up * (-0.22f + armLift) + facing * 0.12f;
-            Vector3 backHandTarget = backShoulder - frontAxis * 0.32f + Vector3.up * (-0.3f + armLift) - facing * 0.05f;
+            // Posture de glisse : bras d'équilibre, plus hauts quand on tourne, mains vers l'avant côté talons.
+            float lift = Mathf.Abs(steer) * 0.12f;
+            float heel = Mathf.Max(0f, -toeside);
+            Vector3 leadHand = leadShoulder + lead * 0.36f + up * (-0.26f + lift) + facing * (0.14f + 0.12f * heel);
+            Vector3 trailHand = trailShoulder - lead * 0.26f + up * (-0.32f + lift) + facing * (0.02f + 0.1f * heel);
+
+            // Recherche de vitesse : mains devant les genoux.
+            leadHand = Vector3.Lerp(leadHand, leadShoulder + lead * 0.15f + up * -0.42f + facing * 0.25f, _tuck);
+            trailHand = Vector3.Lerp(trailHand, trailShoulder - lead * 0.05f + up * -0.45f + facing * 0.18f, _tuck);
+
+            // Dérapage : bras écartés.
+            leadHand = Vector3.Lerp(leadHand, leadShoulder + lead * 0.45f + up * -0.05f + facing * 0.05f, 0.8f * _skid);
+            trailHand = Vector3.Lerp(trailHand, trailShoulder - lead * 0.42f + up * -0.05f - facing * 0.05f, 0.8f * _skid);
+
+            // Carving très appuyé : la main intérieure frôle la neige (devant les pointes, ou derrière les talons),
+            // l'autre bras se lève pour l'équilibre. La neige "monte" côté intérieur quand le corps est incliné.
+            if (_drag > 0.001f)
+            {
+                float side = toeside >= 0f ? 1f : -1f;
+                float d = side > 0f ? 0.4f : 0.3f;
+                float snowY = d * Mathf.Tan(Mathf.Min(60f, Mathf.Abs(_lean)) * Mathf.Deg2Rad);
+                Vector3 touch = new Vector3(0f, Mathf.Clamp(snowY + 0.05f, 0.12f, 0.8f), 0f) + facing * (d * side)
+                                + lead * (side > 0f ? 0.15f : -0.1f);
+                Vector3 balance = (side > 0f ? trailShoulder - lead * 0.3f : leadShoulder + lead * 0.3f) + up * 0.18f - facing * (0.15f * side);
+                if (side > 0f)
+                {
+                    leadHand = Vector3.Lerp(leadHand, touch, _drag);
+                    trailHand = Vector3.Lerp(trailHand, balance, _drag * 0.8f);
+                }
+                else
+                {
+                    trailHand = Vector3.Lerp(trailHand, touch, _drag);
+                    leadHand = Vector3.Lerp(leadHand, balance, _drag * 0.8f);
+                }
+            }
+
+            // Réception : bras écartés et bas, le temps de retrouver l'équilibre.
+            leadHand = Vector3.Lerp(leadHand, leadShoulder + lead * 0.45f + up * -0.15f + facing * 0.2f, _landArms);
+            trailHand = Vector3.Lerp(trailHand, trailShoulder - lead * 0.45f + up * -0.15f + facing * 0.05f, _landArms);
+
+            // À l'arrêt : bras relâchés.
+            leadHand = Vector3.Lerp(leadHand, leadShoulder + lead * 0.12f + up * -0.48f + facing * 0.08f, _idle);
+            trailHand = Vector3.Lerp(trailHand, trailShoulder - lead * 0.1f + up * -0.5f + facing * 0.03f, _idle);
+
+            // En l'air : bras levés au décollage, ramenés contre le corps pour tourner, vers les genoux en flip.
+            if (_airBlend > 0.001f)
+            {
+                float spinning = Mathf.Clamp01(Mathf.Abs(sim.Air.SpinRate) / 540f);
+                float flipping = Mathf.Clamp01(Mathf.Abs(sim.Air.FlipRate) / 360f);
+                Vector3 airLead = leadShoulder + lead * 0.35f + up * (-0.1f + 0.25f * _takeoffArms) + facing * 0.12f;
+                Vector3 airTrail = trailShoulder - lead * 0.32f + up * (-0.15f + 0.2f * _takeoffArms);
+                airLead = Vector3.Lerp(airLead, chest + facing * 0.28f + lead * 0.08f - up * 0.12f, spinning * 0.7f);
+                airTrail = Vector3.Lerp(airTrail, chest + facing * 0.25f - lead * 0.08f - up * 0.08f, spinning * 0.7f);
+                airLead = Vector3.Lerp(airLead, hip + facing * 0.3f + up * 0.12f + lead * 0.12f, flipping);
+                airTrail = Vector3.Lerp(airTrail, hip + facing * 0.3f + up * 0.1f - lead * 0.12f, flipping);
+                leadHand = Vector3.Lerp(leadHand, airLead, _airBlend);
+                trailHand = Vector3.Lerp(trailHand, airTrail, _airBlend);
+            }
+
+            // Micro-mouvements des mains.
+            leadHand += new Vector3(Noise(0.7f, 7f), Noise(0.6f, 8f), Noise(0.5f, 9f)) * (0.035f * live);
+            trailHand += new Vector3(Noise(0.7f, 10f), Noise(0.6f, 11f), Noise(0.5f, 12f)) * (0.035f * live);
+
+            Vector3 frontHandTarget = noseLeads ? leadHand : trailHand;
+            Vector3 backHandTarget = noseLeads ? trailHand : leadHand;
+            Vector3 frontShoulder = noseShoulder;
+            Vector3 backShoulder = tailShoulder;
 
             if (_grabBlend > 0f)
             {

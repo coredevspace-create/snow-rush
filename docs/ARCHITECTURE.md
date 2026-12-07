@@ -17,7 +17,7 @@
 | Assembly | Dossier | Rôle |
 |---|---|---|
 | `SnowRush.Simulation` | `Assets/SnowRush/Scripts/Simulation` | Physique de glisse, rotations aériennes, évaluation des réceptions. `noEngineReferences`. |
-| `SnowRush.Runtime` | `Assets/SnowRush/Scripts/Runtime` | Pont Unity : contrôles, joueur, caméra, animation, effets, niveau. |
+| `SnowRush.Runtime` | `Assets/SnowRush/Scripts/Runtime` | Pont Unity : contrôles, joueur, caméra, animation, effets, niveau, mode de jeu (`Game/`). |
 | `SnowRush.Editor` | `Assets/SnowRush/Editor` | Configuration du projet, génération de la scène d'essai et des assets provisoires. |
 | `SnowRush.Simulation.Tests` | `Assets/SnowRush/Tests/EditMode` | Tests NUnit (exécutables dans Unity et via `dotnet test`). |
 
@@ -34,7 +34,7 @@ Touches / clavier
                   ├─ RiderPoseAnimator  (posture, inclinaison, IK, spins/flips, amorti)
                   ├─ RiderEffects       (gerbes de neige, traces, nuage de réception)
                   ├─ RiderCameraController (inertie, FOV, roulis, secousses)
-                  └─ [Phase 2] TrickSystem / ComboSystem / ScoreManager
+                  └─ DescentGame (mode Descente) → ScoreTracker (figures, combo, pièces) → GameHud
 ```
 
 ## Modèle de glisse (résumé)
@@ -49,7 +49,7 @@ Touches / clavier
   tampon de saut et "coyote time" pour popper au bord d'un tremplin.
 - **Vol** : balistique, spins/flips avec inertie et assistance de fin de rotation, grabs.
 - **Réception** : écarts de spin (au demi-tour près) et de flip (au tour près), grab, vitesse d'impact
-  → `Perfect` (bonus de vitesse) / `Good` / `Sloppy` (perte de vitesse, combo perdu en Phase 2) / `Crash`.
+  → `Perfect` (bonus de vitesse) / `Good` / `Sloppy` (perte de vitesse, combo perdu) / `Crash`.
 - **Surfaces** : damée, poudreuse (plus lente, plus de gerbes), glace (moins d'adhérence) — composant `SnowSurface`.
 
 ## Correspondance avec les managers prévus
@@ -59,10 +59,10 @@ Touches / clavier
 | PlayerController | ✅ Phase 1 | `Runtime/Player/PlayerController.cs` |
 | SnowboardPhysics | ✅ Phase 1 | `Simulation/SnowboardPhysics.cs` (+ config, réception, rotations) |
 | CameraController | ✅ Phase 1 | `Runtime/Camera/RiderCameraController.cs` |
-| TrickSystem | 🟡 données prêtes | `LandingResult` fournit spins, flips, grabs, qualité ; logique de figures en Phase 2 |
-| ComboSystem, ScoreManager | ⏳ Phase 2 | — |
-| ProceduralTrackGenerator, ObstacleManager, CollectibleManager | ⏳ Phase 2 | `SlopeTerrain` sert de base pour la fonction de hauteur |
-| GameModeManager, MapManager | ⏳ Phase 2 / 4 | `PlayerController.SetSpeedCap` prévu pour la difficulté progressive |
+| TrickSystem, ComboSystem, ScoreManager | ✅ première version | `Simulation/TrickScoring.cs` (`ScoreTracker` : nom des figures, points, combo x1 → x10, pièces ; C# pur, testé) |
+| ProceduralTrackGenerator, ObstacleManager | ⏳ Phase 2 | `SlopeTerrain` sert de base pour la fonction de hauteur |
+| CollectibleManager | 🟡 piste d'essai | `Runtime/Game/CoinField.cs` : pièces placées sur la piste fixe ; à brancher sur les segments générés |
+| GameModeManager, MapManager | 🟡 mode Descente / ⏳ Phase 4 | `Runtime/Game/DescentGame.cs` (titre, départ, arrivée, record) ; `PlayerController.SetSpeedCap` pour la difficulté progressive |
 | CurrencyManager, ProgressionManager, MissionManager | ⏳ Phase 3 | — |
 | InventoryManager, ShopManager, CharacterCustomization | ⏳ Phase 3 | `RiderRig` / `RiderAppearance` sont les points d'attache |
 | DayNightSystem | ⏳ Phase 4 | — |
@@ -70,4 +70,4 @@ Touches / clavier
 | SaveManager | ⏳ Phase 3 | — |
 | MultiplayerManager | ⏳ Phase 5 | Simulation déterministe déjà compatible |
 | AdvertisementManager, PremiumManager | ⏳ Phase 6 | — |
-| UIManager | ⏳ Phase 2 | Seul un HUD de développement existe (`RiderDebugHud`, clairement marqué DEV) |
+| UIManager | 🟡 provisoire | `Runtime/Game/GameHud.cs` (IMGUI, marqué « version de test ») ; HUD de réglage `RiderDebugHud` (F1) |
