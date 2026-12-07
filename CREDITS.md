@@ -20,7 +20,9 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
 ## Créé pour le projet (aucune licence tierce)
 
 - Interface : logo, pinceaux, cartes des modes et des pistes, avatar, designs des planches (`Tools/UiArt`).
-- Pièces, planche 3D, sapins (texture de branches générée), montagnes, tremplins, décor de piste : modélisés par code.
+- Pièces, planche 3D, sapins (texture de branches générée), montagnes, tremplins, décor de piste (filets,
+  balises, banderoles, arche de départ, drapeaux) : modélisés par code ; textures du décor générées par
+  `Tools/ArtGen/generate_decor_textures.py` (police Barlow, ci-dessus).
 - Personnages : le rider de base vient de Meshy (ci-dessus) ; tenues, couleurs et accessoires ajoutés par code.
 
 ## Règles

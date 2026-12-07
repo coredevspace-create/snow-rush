@@ -57,6 +57,7 @@ namespace SnowRush.EditorTools
             var firs = RealisticEnvironment.FirTrees(art, mats);
             BuildTrees(terrain, firs.meshes, firs.materials, rnd, kickerZones);
             BuildRocks(terrain, art, mats, rnd, kickerZones);
+            TrackDecor.Build(terrain, FinishDistance, rnd);
             if (art.SnowLayer != null) RealisticEnvironment.BuildBackdropTerrain(terrain, art, firs.prefabs, 7);
             else BuildBackdrop(terrain, mats);
 
@@ -150,12 +151,21 @@ namespace SnowRush.EditorTools
             float rideHalf = terrain.rideableWidth * 0.5f;
 
             // Forêt dense sur les bords relevés (décor + limites naturelles).
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 380; i++)
             {
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 4f, half - 2f, (float)rnd.NextDouble());
                 float z = (float)rnd.NextDouble() * (terrain.length - 20f) + 10f;
                 PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(7f, 15f, (float)rnd.NextDouble()), rnd);
+            }
+
+            // Lisière : des sapins serrés juste derrière les filets et les banderoles, qui encadrent la piste.
+            for (int i = 0; i < 110; i++)
+            {
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float x = side * Mathf.Lerp(rideHalf + 6.5f, rideHalf + 14f, (float)rnd.NextDouble());
+                float z = (float)rnd.NextDouble() * (terrain.length - 30f) + 15f;
+                PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(4.5f, 10f, (float)rnd.NextDouble()), rnd);
             }
 
             // Quelques sapins isolés sur la piste : de vrais obstacles à éviter.
@@ -209,7 +219,15 @@ namespace SnowRush.EditorTools
             }
             // Gros blocs à demi enfouis sur les berges : décor (et limites naturelles).
             if (art.Rock07Mesh == null && art.Rock09Mesh == null) return;
-            for (int i = 0; i < 45; i++)
+            // Rochers de lisière, juste au bord de la piste.
+            for (int i = 0; i < 30; i++)
+            {
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float x = side * Mathf.Lerp(rideHalf + 2.6f, rideHalf + 10f, (float)rnd.NextDouble());
+                float z = Mathf.Lerp(40f, terrain.length - 30f, (float)rnd.NextDouble());
+                RealisticEnvironment.Rock(art, rnd, parent, terrain.SampleWorld(x, z), Mathf.Lerp(1.4f, 3f, (float)rnd.NextDouble()), obstacle: true);
+            }
+            for (int i = 0; i < 60; i++)
             {
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 6f, half - 3f, (float)rnd.NextDouble());

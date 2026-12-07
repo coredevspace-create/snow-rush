@@ -35,7 +35,8 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 
 | # | Commit | Contenu | Comment le vérifier dans Unity |
 |---|---|---|---|
-| 1 | Caméra proche, caméra de chute, vitesse plafonnée | Voir ci-dessous (étape A1-A3) | Voir « À tester en priorité » |
+| 1 | Caméra proche et basse, caméra de chute, vitesse plafonnée vers 85 km/h | Étape A1-A3 ci-dessous | « À tester » 1 à 4 |
+| 2 | Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -53,6 +54,20 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
   flocons étirés par la vitesse de la caméra, champ de vision qui s'ouvre de 8°.
 - Tests : 52/52 (nouveau test : la vitesse reste autour du plafond sur une pente de 28°).
 
+### Étape A4 : décor de piste (`Editor/TrackDecor.cs`, appelé par la génération de la scène)
+
+- **Filets orange** de bord de piste par tronçons de 45 à 95 m, à 2 m du bord praticable, avec poteaux.
+  Les toucher fait chuter (comme un vrai filet). La caméra peut passer au travers sans à-coup.
+- **Balises** orange et noires de 2 m tous les 25 m de chaque côté : repères qui renforcent la vitesse.
+- **Banderoles** « SNOW RUSH », « DESCENTE · SNOW RUSH » et flèches, tous les 80 m en alternant les côtés,
+  tournées vers les riders qui arrivent (on chute si on les percute).
+- **Arche de départ** « DÉPART » 14 m après la position de départ.
+- **Tremplins** : lèvre et bords peints en bleu, deux drapeaux (rouges ou bleus) aux coins de la lèvre,
+  deux balises d'approche de chaque côté, 5 et 10 m avant.
+- **Plus de nature** : 380 sapins sur les berges (au lieu de 260), 110 sapins de lisière juste derrière les
+  filets, 30 rochers de lisière, 60 gros blocs sur les berges (au lieu de 45).
+- Textures créées pour le projet : `python3 Tools/ArtGen/generate_decor_textures.py` → `Art/Generated/Decor`.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -69,6 +84,13 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    « Réglages de glisse … mis à jour (v2) ».
 4. **Traits de vitesse** : visibles au-dessus de ~50 km/h, sur les bords. Trop présents → composant
    `SpeedStreaks` de la caméra : `maxRate` (60 → 30) ou `stretch`.
+5. **Décor** : régénérer la scène (Snow Rush → Setup → 2. Générer la scène d'essai), puis vérifier :
+   - les filets orange sont transparents entre les mailles et visibles des deux côtés ;
+   - les banderoles se lisent dans le bon sens en arrivant, les flèches pointent vers l'aval ;
+   - les lignes bleues des tremplins collent à la surface (pas de scintillement) ; sinon, dans
+     `TrackDecor.Stripe`, augmenter le décalage `normal * 0.02f` ;
+   - le nombre d'images par seconde reste correct (Paramètres → Afficher les FPS). Si ça rame sur téléphone :
+     réduire les boucles de sapins dans `PlaygroundSceneBuilder.BuildTrees` (380 et 110).
 
 ## Bloqué / à faire de votre côté
 
@@ -77,7 +99,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 ## Suite prévue
 
 - [x] A1-A3 Caméra, caméra de chute, vitesse
-- [ ] A4 Décor de piste : sapins et rochers en bordure, filets, banderoles, piquets, tremplins plus visibles
+- [x] A4 Décor de piste : sapins et rochers en bordure, filets, banderoles, balises, tremplins plus visibles
 - [ ] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
 - [ ] C Rider : animations (chute, réception, grabs), 3-4 riders sélectionnables (tenues, accessoires)
 - [ ] D Interface uGUI (les écrans restent ; seul le canvas change)
