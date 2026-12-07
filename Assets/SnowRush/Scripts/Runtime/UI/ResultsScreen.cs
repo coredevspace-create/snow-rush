@@ -1,0 +1,172 @@
+using SnowRush.Simulation;
+using UnityEngine;
+
+namespace SnowRush.UI
+{
+    /// <summary>
+    /// Écran de fin de course : score (compteur animé), nouveau record, statistiques, expérience gagnée avec la barre
+    /// de niveau, récompenses (pièces, gemmes, succès) et les boutons MENU et REJOUER.
+    /// </summary>
+    public sealed class ResultsScreen
+    {
+        /// <summary>Le rider freine après la ligne : l'écran apparaît un peu après l'arrivée.</summary>
+        private const float RevealDelay = 1.1f;
+
+        public void Reset() { }
+
+        public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            float t = s.PhaseTime;
+            if (t < RevealDelay)
+            {
+                DrawArrival(ui, t);
+                return;
+            }
+            float age = t - RevealDelay;
+            float appear = Ease(Mathf.Clamp01(age / 0.35f));
+            var report = s.LastReport;
+            var rewards = s.LastRewards ?? new RunRewards();
+            var profile = s.Profile;
+            var safe = ui.Safe;
+
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), UiCanvas.WithAlpha(UiTheme.Dim, appear));
+            UiKit.EdgeShade(ui, new Rect(0f, 0f, ui.W, 260f), false, new Color(0.02f, 0.05f, 0.13f, 0f));
+
+            ui.Image(new Rect(safe.x + 26f, safe.y + 8f, 300f, 184f), "logo", UiCanvas.WithAlpha(Color.white, appear), UiFit.Contain);
+            fe.HandleTopBar(UiKit.TopBar(ui, profile, false), s);
+
+            ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), report.Finished ? "COURSE TERMINÉE !" : "PARTIE TERMINÉE !",
+                    100f, UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
+
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1780f);
+            float gap = 30f;
+            float leftW = total * 0.54f, rightW = total - leftW - gap;
+            float x0 = ui.W * 0.5f - total * 0.5f;
+            float y0 = safe.y + 222f, h = 640f;
+            var left = new Rect(x0 - 60f * (1f - appear), y0, leftW, h);
+            var right = new Rect(x0 + leftW + gap + 60f * (1f - appear), y0, rightW, h);
+            DrawScorePanel(ui, left, report, rewards, profile, age);
+            DrawRewardsPanel(ui, right, profile, rewards, age);
+
+            float by = Mathf.Min(safe.yMax - 124f, y0 + h + 28f);
+            float bw = 400f, bh = 112f;
+            if (UiKit.Button(ui, "results_menu", new Rect(ui.W * 0.5f - bw - 20f, by, bw, bh), "MENU", "home", UiButtonStyle.Dark)
+                || ui.BackPressed)
+                s.ReturnToMenu();
+            if (UiKit.Button(ui, "results_replay", new Rect(ui.W * 0.5f + 20f, by, bw, bh), "REJOUER", "replay", UiButtonStyle.Primary))
+                s.StartRun();
+        }
+
+        private static void DrawArrival(UiCanvas ui, float t)
+        {
+            float a = Mathf.Clamp01(t / 0.15f) * (1f - Mathf.Clamp01((t - 0.85f) / 0.25f));
+            var r = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.34f), 760f, 190f), HudScreen.PopScale(t));
+            UiKit.Banner(ui, r, "brush_yellow", "ARRIVÉE !", null, Color.white, -3f, a);
+        }
+
+        private static void DrawScorePanel(UiCanvas ui, Rect r, RunReport report, RunRewards rewards, PlayerProfile profile, float age)
+        {
+            UiKit.Panel(ui, r, 34f);
+            float x = r.x + 40f, w = r.width - 80f;
+            ui.Text(new Rect(x, r.y + 18f, w, 44f), "SCORE", 36f, UiTheme.TextDim, UiFont.Black);
+            int shown = Mathf.RoundToInt(report.Score * Ease(Mathf.Clamp01(age / 1.2f)));
+            string scoreText = UiFormat.Number(shown);
+            ui.Text(new Rect(x, r.y + 46f, w, 130f), scoreText, 124f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
+
+            float sw = ui.TextWidth(UiFormat.Number(report.Score), 124f, UiFont.Black);
+            if (rewards.NewBestScore && age > 1.0f)
+            {
+                float pop = HudScreen.PopScale(age - 1.0f);
+                var ribbon = UiCanvas.Scale(new Rect(x + sw + 34f, r.y + 62f, Mathf.Min(420f, r.xMax - 30f - (x + sw + 34f)), 96f), pop);
+                UiKit.Banner(ui, ribbon, "brush_yellow", "NOUVEAU RECORD !", null, Color.white, -4f);
+            }
+            if (report.MaxCombo > 1)
+                UiKit.Tag(ui, new Vector2(x, r.y + 176f), "x" + report.MaxCombo + " COMBO MAX", UiTheme.Blue, Color.white, 30f);
+            if (report.TimeBonus > 0)
+            {
+                float tx = report.MaxCombo > 1 ? x + ui.TextWidth("x" + report.MaxCombo + " COMBO MAX", 30f, UiFont.Black) + 56f : x;
+                UiKit.Tag(ui, new Vector2(tx, r.y + 176f), "BONUS TEMPS +" + UiFormat.Number(report.TimeBonus), UiTheme.PanelLight,
+                          UiTheme.Yellow, 30f);
+            }
+
+            float rowH = 56f, rowGap = 8f, y = r.y + 240f;
+            string bestTrick = string.IsNullOrEmpty(report.BestTrickName)
+                ? "--"
+                : report.BestTrickName + "  +" + UiFormat.Number(report.BestTrickPoints);
+            Row(ui, new Rect(x, y, w, rowH), "flag", "Distance parcourue", UiFormat.Distance(report.Distance), UiTheme.Sky, null);
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "timer", "Temps", UiFormat.Time(report.Finished ? report.Time : 0f),
+                UiTheme.Sky, rewards.NewBestTime ? "RECORD" : null);
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "coin", "Pièces collectées", $"{report.Coins} / {report.CoinsTotal}",
+                UiTheme.Gold, null);
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "fire", "Meilleur combo", "x" + Mathf.Max(1, report.MaxCombo),
+                UiTheme.Orange, null);
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "star", "Meilleure figure", bestTrick, UiTheme.Yellow, null);
+            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel", UiFormat.Number(profile.BestScore),
+                UiTheme.Green, null);
+        }
+
+        private static void Row(UiCanvas ui, Rect r, string icon, string label, string value, Color color, string note)
+            => UiKit.StatRow(ui, r, icon, label, value, color, note);
+
+        private static void DrawRewardsPanel(UiCanvas ui, Rect r, PlayerProfile profile, RunRewards rewards, float age)
+        {
+            UiKit.Panel(ui, r, 34f);
+            float x = r.x + 40f, w = r.width - 80f;
+
+            // Expérience : la barre se remplit depuis l'XP d'avant la course.
+            ui.Text(new Rect(x, r.y + 18f, w, 44f), "EXP GAGNÉE", 36f, UiTheme.TextDim, UiFont.Black);
+            ui.Text(new Rect(x, r.y + 50f, w, 90f), "+" + UiFormat.Number(rewards.XpGained) + " EXP", 82f, UiTheme.Sky, UiFont.Black);
+            float k = Ease(Mathf.Clamp01((age - 0.4f) / 1.4f));
+            int xpBefore = Mathf.Max(0, profile.Xp - rewards.XpGained);
+            int xpNow = Mathf.RoundToInt(Mathf.Lerp(xpBefore, profile.Xp, k));
+            int level = Levels.LevelFromXp(xpNow, out int into, out int needed);
+            UiKit.LevelBadge(ui, new Vector2(x + 52f, r.y + 196f), 110f, level);
+            UiKit.Bar(ui, new Rect(x + 128f, r.y + 180f, w - 128f, 30f), into / (float)needed, UiTheme.Sky);
+            ui.Text(new Rect(x + 128f, r.y + 214f, w - 128f, 40f), $"NIV. {level}   {UiFormat.Number(into)} / {UiFormat.Number(needed)}",
+                    28f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
+            if (rewards.LevelUp && level > rewards.LevelBefore)
+                UiKit.Tag(ui, new Vector2(x + 128f, r.y + 216f), "NIVEAU SUPÉRIEUR !", UiTheme.Yellow, UiTheme.Ink, 26f);
+
+            // Récompenses.
+            ui.Text(new Rect(x, r.y + 272f, w, 44f), "RÉCOMPENSES", 36f, UiTheme.TextDim, UiFont.Black);
+            float tileW = (w - 2f * 20f) / 3f, tileH = 140f, ty = r.y + 318f;
+            Tile(ui, new Rect(x, ty, tileW, tileH), "coin", null, "+" + UiFormat.Number(rewards.CoinsGained), UiTheme.Gold);
+            Tile(ui, new Rect(x + tileW + 20f, ty, tileW, tileH), "gem", null, "+" + UiFormat.Number(rewards.GemsGained), UiTheme.Gem);
+            Tile(ui, new Rect(x + 2f * (tileW + 20f), ty, tileW, tileH), null, "star", "+" + UiFormat.Number(rewards.XpGained) + " EXP",
+                 UiTheme.Sky);
+
+            // Succès débloqués pendant cette course.
+            float ay = ty + tileH + 18f;
+            int shown = 0;
+            foreach (var achievement in rewards.NewAchievements)
+            {
+                if (shown == 2)
+                {
+                    ui.Text(new Rect(x, ay, w, 40f), $"+ {rewards.NewAchievements.Count - 2} autres succès", 28f, UiTheme.TextDim, UiFont.Bold);
+                    break;
+                }
+                var row = new Rect(x, ay, w, 46f);
+                UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "trophy", UiTheme.Yellow);
+                ui.Text(new Rect(row.x + 50f, row.y, w - 200f, row.height), "Succès : " + achievement.Name, 30f, Color.white, UiFont.Bold);
+                ui.Image(new Rect(row.xMax - 130f, row.y + 2f, 42f, 42f), "gem", Color.white, UiFit.Contain);
+                ui.Text(new Rect(row.xMax - 84f, row.y, 84f, row.height), "+" + achievement.Gems, 30f, UiTheme.Gem, UiFont.Black, UiAlign.Right);
+                ay += 52f;
+                shown++;
+            }
+            if (shown == 0)
+                ui.Text(new Rect(x, ay, w, 40f), "Pièces et gemmes s'ajoutent à ta collection.", 28f, UiTheme.TextDim, UiFont.SemiBold);
+        }
+
+        private static void Tile(UiCanvas ui, Rect r, string image, string icon, string value, Color color)
+        {
+            ui.Fill(r, new Color(1f, 1f, 1f, 0.06f), 22f);
+            ui.Border(r, UiCanvas.WithAlpha(color, 0.35f), 2f, 22f);
+            var iconRect = UiCanvas.Centered(new Vector2(r.center.x, r.y + 54f), 70f, 70f);
+            if (image != null) ui.Image(iconRect, image, Color.white, UiFit.Contain);
+            else UiKit.Icon(ui, iconRect, icon, color);
+            ui.Text(new Rect(r.x, r.y + 90f, r.width, 46f), value, 36f, color, UiFont.Black, UiAlign.Center);
+        }
+
+        private static float Ease(float t) => 1f - (1f - t) * (1f - t) * (1f - t);
+    }
+}

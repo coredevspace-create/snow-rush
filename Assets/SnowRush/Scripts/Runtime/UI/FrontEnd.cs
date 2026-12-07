@@ -1,0 +1,242 @@
+using UnityEngine;
+
+namespace SnowRush.UI
+{
+    public enum MenuPage
+    {
+        Main,
+        Modes,
+        Maps,
+        Customize,
+        Records,
+        Achievements,
+        Settings,
+        Credits,
+    }
+
+    /// <summary>
+    /// Navigation de toute l'interface : menus, HUD de course, pause, écran de fin, fenêtres d'information et
+    /// messages courts. Code sans dépendance au moteur (hors types de base), dessiné sur un <see cref="UiCanvas"/>.
+    /// </summary>
+    public sealed class FrontEnd
+    {
+        public MenuPage Page { get; private set; } = MenuPage.Main;
+        /// <summary>Temps passé sur la page (animations d'entrée).</summary>
+        public float PageTime { get; private set; }
+
+        private MenuPage _returnPage = MenuPage.Main;
+        private SessionPhase _lastPhase = (SessionPhase)(-1);
+
+        private string _modalTitle;
+        private string _modalText;
+        private string _modalIcon;
+        private bool _modalConfirmReset;
+        private float _modalTime;
+
+        private string _toast;
+        private float _toastTime = -100f;
+
+        private readonly HudScreen _hud = new HudScreen();
+        private readonly ResultsScreen _results = new ResultsScreen();
+        private readonly MenuScreens _menus = new MenuScreens();
+        private readonly CustomizeScreen _customize = new CustomizeScreen();
+
+        public void Draw(UiCanvas ui, IGameSession s)
+        {
+            if (s.Phase != _lastPhase) OnPhaseChanged(ui, s);
+            PageTime += ui.DeltaTime;
+
+            bool modal = _modalTitle != null;
+            ui.InputEnabled = !modal;
+            switch (s.Phase)
+            {
+                case SessionPhase.Menu:
+                    s.Showcase = Page == MenuPage.Customize ? ShowcaseView.Customize : ShowcaseView.Menu;
+                    DrawMenuPage(ui, s);
+                    break;
+                case SessionPhase.Countdown:
+                case SessionPhase.Running:
+                    s.Showcase = ShowcaseView.None;
+                    _hud.Draw(ui, s, this);
+                    break;
+                case SessionPhase.Finished:
+                    s.Showcase = ShowcaseView.None;
+                    _results.Draw(ui, s, this);
+                    break;
+            }
+            ui.InputEnabled = true;
+
+            if (modal) DrawModal(ui, s);
+            DrawToast(ui);
+            if (s.Profile.ShowFps)
+                ui.Text(new Rect(ui.Safe.center.x - 100f, ui.Safe.yMax - 44f, 200f, 40f), Mathf.RoundToInt(s.Fps) + " FPS", 28f,
+                        UiTheme.Green, UiFont.Bold, UiAlign.Center, UiTextFx.Outline);
+        }
+
+        private void OnPhaseChanged(UiCanvas ui, IGameSession s)
+        {
+            var previous = _lastPhase;
+            _lastPhase = s.Phase;
+            if (s.Phase == SessionPhase.Countdown) _hud.Reset(s);
+            if (s.Phase == SessionPhase.Finished) _results.Reset();
+            if (s.Phase == SessionPhase.Menu)
+            {
+                Page = MenuPage.Main;
+                PageTime = 0f;
+                if (previous == SessionPhase.Running || previous == SessionPhase.Countdown)
+                {
+                    if (s.AbandonedCoins > 0) Toast($"Descente abandonnée : {s.AbandonedCoins} pièces gardées");
+                }
+                s.AbandonedCoins = 0;
+            }
+        }
+
+        private void DrawMenuPage(UiCanvas ui, IGameSession s)
+        {
+            switch (Page)
+            {
+                case MenuPage.Main: _menus.DrawMain(ui, s, this); break;
+                case MenuPage.Modes: _menus.DrawModes(ui, s, this); break;
+                case MenuPage.Maps: _menus.DrawMaps(ui, s, this); break;
+                case MenuPage.Customize: _customize.Draw(ui, s, this); break;
+                case MenuPage.Records: _menus.DrawRecords(ui, s, this); break;
+                case MenuPage.Achievements: _menus.DrawAchievements(ui, s, this); break;
+                case MenuPage.Settings: _menus.DrawSettings(ui, s, this); break;
+                case MenuPage.Credits: _menus.DrawCredits(ui, s, this); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ Navigation
+
+        public void Navigate(MenuPage page, IGameSession s)
+        {
+            if (page == Page) return;
+            if (page == MenuPage.Settings) _returnPage = Page == MenuPage.Credits ? _returnPage : Page;
+            if (Page == MenuPage.Customize) s.PreviewBoard(null);
+            if (page == MenuPage.Customize) _customize.Open(s);
+            Page = page;
+            PageTime = 0f;
+        }
+
+        /// <summary>Retour depuis une page secondaire.</summary>
+        public void Back(IGameSession s)
+        {
+            switch (Page)
+            {
+                case MenuPage.Credits: Navigate(MenuPage.Settings, s); break;
+                case MenuPage.Settings: Navigate(_returnPage == MenuPage.Settings ? MenuPage.Main : _returnPage, s); break;
+                default: Navigate(MenuPage.Main, s); break;
+            }
+        }
+
+        public void HandleTopBar(UiKit.TopBarAction action, IGameSession s)
+        {
+            switch (action)
+            {
+                case UiKit.TopBarAction.BuyCoins:
+                case UiKit.TopBarAction.BuyGems:
+                    ComingSoon("BOUTIQUE", "Les packs de pièces et de gemmes arriveront avec un paiement sécurisé, vérifié sur nos serveurs. " +
+                                           "Rien n'est vendu pour l'instant : les pièces se gagnent en descente, les gemmes en montant de niveau " +
+                                           "et avec les succès.", "cart");
+                    break;
+                case UiKit.TopBarAction.Premium:
+                    ComingSoon("PASSE PREMIUM", "Le Passe Premium arrivera avec les achats sécurisés (vérifiés sur serveur). " +
+                                                "Il n'est pas encore en vente : aucun paiement n'est possible dans cette version.", "premium");
+                    break;
+                case UiKit.TopBarAction.Settings:
+                    Navigate(MenuPage.Settings, s);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ Fenêtres et messages
+
+        /// <summary>Fenêtre d'information pour une fonction pas encore disponible (jamais de faux achat).</summary>
+        public void ComingSoon(string title, string text, string icon = "info")
+        {
+            _modalTitle = title;
+            _modalText = text;
+            _modalIcon = icon;
+            _modalConfirmReset = false;
+            _modalTime = 0f;
+        }
+
+        public void ConfirmReset()
+        {
+            _modalTitle = "RÉINITIALISER ?";
+            _modalText = "Toute la progression de cet appareil sera effacée : pièces, gemmes, niveau, planches, records et succès.";
+            _modalIcon = "restart";
+            _modalConfirmReset = true;
+            _modalTime = 0f;
+        }
+
+        public void Toast(string text)
+        {
+            _toast = text;
+            _toastTime = float.NaN; // l'heure est prise à l'affichage
+        }
+
+        private void DrawModal(UiCanvas ui, IGameSession s)
+        {
+            _modalTime += ui.DeltaTime;
+            float appear = Mathf.Clamp01(_modalTime / 0.18f);
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), UiCanvas.WithAlpha(UiTheme.Dim, appear * 1.2f));
+
+            float w = 980f;
+            float textSize = 34f;
+            var lines = UiKit.Wrap(ui, _modalText, textSize, UiFont.SemiBold, w - 120f);
+            float h = 330f + lines.Length * textSize * 1.22f;
+            var panel = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.5f), w, h), 0.92f + 0.08f * appear);
+            UiKit.Panel(ui, panel, 36f, UiTheme.PanelSolid);
+
+            var iconRect = new Rect(panel.center.x - 50f, panel.y - 50f, 100f, 100f);
+            ui.Fill(iconRect, UiTheme.Blue, 50f);
+            ui.Border(iconRect, new Color(1f, 1f, 1f, 0.5f), 4f, 50f);
+            UiKit.Icon(ui, UiCanvas.Inset(iconRect, 24f), _modalIcon, Color.white);
+
+            ui.Text(new Rect(panel.x, panel.y + 62f, panel.width, 80f), _modalTitle, 62f, Color.white, UiFont.Black, UiAlign.Center);
+            for (int i = 0; i < lines.Length; i++)
+                ui.Text(new Rect(panel.x + 60f, panel.y + 150f + i * textSize * 1.22f, panel.width - 120f, textSize * 1.22f), lines[i],
+                        textSize, UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+
+            float by = panel.yMax - 130f;
+            if (_modalConfirmReset)
+            {
+                if (UiKit.Button(ui, "modal_cancel", new Rect(panel.center.x - 330f, by, 300f, 96f), "ANNULER", null, UiButtonStyle.Dark)
+                    || ui.BackPressed)
+                    _modalTitle = null;
+                if (UiKit.Button(ui, "modal_reset", new Rect(panel.center.x + 30f, by, 300f, 96f), "EFFACER", "restart", UiButtonStyle.Danger))
+                {
+                    _modalTitle = null;
+                    s.ResetProgress();
+                    Toast("Progression réinitialisée");
+                }
+            }
+            else if (UiKit.Button(ui, "modal_ok", new Rect(panel.center.x - 170f, by, 340f, 96f), "COMPRIS", null, UiButtonStyle.Primary)
+                     || ui.BackPressed)
+            {
+                _modalTitle = null;
+            }
+        }
+
+        private void DrawToast(UiCanvas ui)
+        {
+            if (_toast == null) return;
+            if (float.IsNaN(_toastTime)) _toastTime = ui.Time;
+            float age = ui.Time - _toastTime;
+            const float life = 2.6f;
+            if (age > life)
+            {
+                _toast = null;
+                return;
+            }
+            float a = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((life - age) / 0.35f);
+            float size = 34f;
+            float w = ui.TextWidth(_toast, size, UiFont.Bold) + 80f;
+            var r = new Rect(ui.W * 0.5f - w * 0.5f, ui.Safe.y + 130f - 20f * (1f - a), w, 74f);
+            ui.Fill(r, UiCanvas.WithAlpha(UiTheme.PanelSolid, a), 37f);
+            ui.Border(r, UiCanvas.WithAlpha(UiTheme.Sky, 0.5f * a), 3f, 37f);
+            ui.Text(r, _toast, size, UiCanvas.WithAlpha(Color.white, a), UiFont.Bold, UiAlign.Center);
+        }
+    }
+}

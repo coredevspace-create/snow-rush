@@ -1,0 +1,244 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SnowRush.UI
+{
+    /// <summary>Polices de l'interface (Barlow Condensed, SIL OFL 1.1, dans Resources/UI/Fonts).</summary>
+    public enum UiFont
+    {
+        /// <summary>Black Italic : titres, chiffres du HUD, gros boutons.</summary>
+        Black,
+        /// <summary>ExtraBold Italic : boutons, étiquettes fortes.</summary>
+        ExtraBold,
+        /// <summary>Bold : textes d'information.</summary>
+        Bold,
+        /// <summary>SemiBold : descriptions, petits textes.</summary>
+        SemiBold,
+    }
+
+    public enum UiAlign
+    {
+        Left,
+        Center,
+        Right,
+    }
+
+    /// <summary>Effet de lisibilité d'un texte posé sur la neige ou sur une image.</summary>
+    public enum UiTextFx
+    {
+        None,
+        Shadow,
+        Outline,
+    }
+
+    /// <summary>Façon de remplir un rectangle avec une image.</summary>
+    public enum UiFit
+    {
+        Stretch,
+        /// <summary>Image entière, proportions gardées.</summary>
+        Contain,
+        /// <summary>Rectangle rempli, proportions gardées, débord rogné.</summary>
+        Cover,
+    }
+
+    /// <summary>État d'un bouton pour l'image en cours.</summary>
+    public struct UiButton
+    {
+        /// <summary>Le doigt vient d'être relâché sur le bouton : action.</summary>
+        public bool Clicked;
+        /// <summary>Le doigt est posé sur le bouton (retour visuel, bouton maintenu).</summary>
+        public bool Pressed;
+        /// <summary>Le doigt vient de se poser sur le bouton (cette image).</summary>
+        public bool Down;
+    }
+
+    /// <summary>Un doigt (ou la souris) vu par l'interface, en unités virtuelles (origine en haut à gauche).</summary>
+    public struct UiPointer
+    {
+        public int Id;
+        public Vector2 Position;
+        /// <summary>Posé à cette image.</summary>
+        public bool Began;
+        /// <summary>Levé à cette image (dernière position connue).</summary>
+        public bool Ended;
+    }
+
+    /// <summary>
+    /// Surface de dessin de l'interface, en mode immédiat : chaque image, les écrans redessinent tout et
+    /// lisent leurs boutons. Coordonnées virtuelles : 1080 unités de haut, largeur selon le format de l'écran,
+    /// origine en haut à gauche. L'implémentation Unity est <see cref="ImguiCanvas"/> ; une implémentation
+    /// d'enregistrement sert à prévisualiser les écrans hors de Unity.
+    /// </summary>
+    public abstract class UiCanvas
+    {
+        public const float VirtualHeight = 1080f;
+
+        /// <summary>Largeur virtuelle de l'écran.</summary>
+        public float W { get; protected set; } = 1920f;
+        public float H => VirtualHeight;
+        /// <summary>Zone sûre (encoches, coins arrondis), en unités virtuelles.</summary>
+        public Rect Safe { get; protected set; } = new Rect(0f, 0f, 1920f, VirtualHeight);
+        /// <summary>Temps réel (s), indépendant de la pause.</summary>
+        public float Time { get; protected set; }
+        public float DeltaTime { get; protected set; }
+        /// <summary>Touche retour (Android) ou Échap pressée à cette image (ignorée sous une fenêtre).</summary>
+        public bool BackPressed
+        {
+            get => _backPressed && InputEnabled;
+            protected set => _backPressed = value;
+        }
+
+        private bool _backPressed;
+        /// <summary>Faux : les boutons ne réagissent pas (écran recouvert par une fenêtre).</summary>
+        public bool InputEnabled { get; set; } = true;
+        /// <summary>Pixels d'écran par unité virtuelle.</summary>
+        public float PixelsPerUnit { get; protected set; } = 1f;
+
+        /// <summary>Convertit une position d'écran (pixels, origine en bas à gauche) en unités virtuelles.</summary>
+        public Vector2 FromScreen(Vector2 pixels)
+            => new Vector2(pixels.x / PixelsPerUnit, VirtualHeight - pixels.y / PixelsPerUnit);
+
+        protected readonly List<UiPointer> Pointers = new List<UiPointer>(8);
+        private readonly Dictionary<string, int> _captures = new Dictionary<string, int>();
+        private readonly HashSet<int> _capturedPointers = new HashSet<int>();
+        private readonly HashSet<string> _seenButtons = new HashSet<string>();
+
+        // ------------------------------------------------------------------ Dessin
+
+        /// <summary>Rectangle plein, coins arrondis.</summary>
+        public abstract void Fill(Rect r, Color color, float radius = 0f);
+
+        /// <summary>Contour d'un rectangle (épaisseur vers l'intérieur), coins arrondis.</summary>
+        public abstract void Border(Rect r, Color color, float width, float radius = 0f);
+
+        /// <summary>Image de Resources/UI (ex. « coin », « Icons/ico_pause »), teintée.</summary>
+        public abstract void Image(Rect r, string texture, Color tint, UiFit fit = UiFit.Stretch, float radius = 0f);
+
+        public abstract void Text(Rect r, string text, float size, Color color, UiFont font = UiFont.ExtraBold,
+                                  UiAlign align = UiAlign.Left, UiTextFx fx = UiTextFx.None);
+
+        /// <summary>Largeur d'un texte d'une ligne (unités virtuelles).</summary>
+        public abstract float TextWidth(string text, float size, UiFont font = UiFont.ExtraBold);
+
+        /// <summary>Tourne tout ce qui est dessiné ensuite autour de <paramref name="pivot"/> (degrés, sens horaire).</summary>
+        public abstract void PushRotation(float degrees, Vector2 pivot);
+
+        public abstract void PopRotation();
+
+        /// <summary>Appelé pour chaque bouton dessiné (ex. : empêcher le doigt de piloter le rider sous un bouton).</summary>
+        protected virtual void OnButtonDrawn(string id, Rect r) { }
+
+        // ------------------------------------------------------------------ Image
+
+        /// <summary>Début d'image : les implémentations remplissent les doigts puis appellent cette méthode.</summary>
+        protected void BeginFrameInput()
+        {
+            // Libère les boutons qui n'ont pas été dessinés à l'image précédente (écran changé).
+            var stale = new List<string>();
+            foreach (var pair in _captures)
+                if (!_seenButtons.Contains(pair.Key)) stale.Add(pair.Key);
+            foreach (var key in stale) Release(key);
+            _seenButtons.Clear();
+        }
+
+        // ------------------------------------------------------------------ Boutons
+
+        /// <summary>
+        /// Bouton tactile : réagit quand le doigt se lève sur le bouton après s'y être posé (glisser hors du bouton annule).
+        /// Plusieurs doigts sont gérés : on peut appuyer sur pause pendant qu'un autre doigt dirige.
+        /// </summary>
+        public UiButton Button(string id, Rect r, bool interactable = true)
+        {
+            var state = new UiButton();
+            _seenButtons.Add(id);
+            OnButtonDrawn(id, r);
+            if (!interactable || !InputEnabled)
+            {
+                Release(id);
+                return state;
+            }
+
+            if (_captures.TryGetValue(id, out int pointerId))
+            {
+                if (TryGetPointer(pointerId, out var p))
+                {
+                    bool inside = Inflate(r, 40f).Contains(p.Position);
+                    state.Pressed = inside && !p.Ended;
+                    if (p.Ended)
+                    {
+                        state.Clicked = inside;
+                        Release(id);
+                    }
+                }
+                else Release(id);
+                return state;
+            }
+
+            foreach (var p in Pointers)
+            {
+                if (!p.Began || _capturedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
+                state.Down = true;
+                if (p.Ended)
+                {
+                    state.Clicked = true; // appui et relâchement dans la même image (clic très bref)
+                    break;
+                }
+                _captures[id] = p.Id;
+                _capturedPointers.Add(p.Id);
+                state.Pressed = true;
+                break;
+            }
+            return state;
+        }
+
+        /// <summary>Vrai si un doigt actif (non capturé par un bouton) se trouve dans <paramref name="r"/>.</summary>
+        public bool AnyFreePointerIn(Rect r)
+        {
+            foreach (var p in Pointers)
+                if (!p.Ended && !_capturedPointers.Contains(p.Id) && r.Contains(p.Position)) return true;
+            return false;
+        }
+
+        /// <summary>Un doigt vient de se poser hors de tout bouton (ex. : toucher l'écran pour continuer).</summary>
+        public bool TappedAnywhere()
+        {
+            if (!InputEnabled) return false;
+            foreach (var p in Pointers)
+                if (p.Began && !_capturedPointers.Contains(p.Id)) return true;
+            return false;
+        }
+
+        private void Release(string id)
+        {
+            if (_captures.TryGetValue(id, out int pointerId)) _capturedPointers.Remove(pointerId);
+            _captures.Remove(id);
+        }
+
+        private bool TryGetPointer(int id, out UiPointer pointer)
+        {
+            foreach (var p in Pointers)
+            {
+                if (p.Id != id) continue;
+                pointer = p;
+                return true;
+            }
+            pointer = default;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ Aides géométriques
+
+        public static Rect Inflate(Rect r, float d) => new Rect(r.x - d, r.y - d, r.width + 2f * d, r.height + 2f * d);
+
+        public static Rect Inset(Rect r, float d) => Inflate(r, -d);
+
+        /// <summary>Rectangle de taille donnée centré sur <paramref name="center"/>.</summary>
+        public static Rect Centered(Vector2 center, float width, float height)
+            => new Rect(center.x - width * 0.5f, center.y - height * 0.5f, width, height);
+
+        /// <summary>Agrandit un rectangle autour de son centre (animation « pop »).</summary>
+        public static Rect Scale(Rect r, float s) => Centered(r.center, r.width * s, r.height * s);
+
+        public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
+    }
+}

@@ -45,13 +45,23 @@ namespace SnowRush.Simulation
         public int CrashCount { get; private set; }
         public int BestTrickPoints { get; private set; }
         public string BestTrickName { get; private set; } = "";
+        /// <summary>Plus haut multiplicateur de combo atteint pendant la descente (x1 → x10).</summary>
+        public int PeakCombo { get; private set; } = 1;
+        /// <summary>Plus grande rotation (degrés) d'une figure réussie.</summary>
+        public int BestSpin { get; private set; }
+        /// <summary>Plus grand nombre de flips d'une figure réussie.</summary>
+        public int BestFlips { get; private set; }
+        public int Backflips { get; private set; }
+        public int Frontflips { get; private set; }
 
         public void Reset()
         {
             Score = 0;
             Combo = 1;
+            PeakCombo = 1;
             ComboTimeLeft = 0f;
             Coins = TrickCount = CrashCount = BestTrickPoints = 0;
+            BestSpin = BestFlips = Backflips = Frontflips = 0;
             BestTrickName = "";
         }
 
@@ -70,6 +80,10 @@ namespace SnowRush.Simulation
 
             Score += points;
             TrickCount++;
+            BestSpin = Math.Max(BestSpin, Math.Abs(landing.SpinDegrees));
+            BestFlips = Math.Max(BestFlips, Math.Abs(landing.Flips));
+            if (landing.Flips > 0) Backflips += landing.Flips;
+            else Frontflips -= landing.Flips;
             string name = NameTrick(landing, tookOffSwitch);
             if (points > BestTrickPoints)
             {
@@ -85,6 +99,7 @@ namespace SnowRush.Simulation
             else
             {
                 Combo = Math.Min(MaxCombo, Combo + 1);
+                PeakCombo = Math.Max(PeakCombo, Combo);
                 ComboTimeLeft = ComboWindow;
             }
 

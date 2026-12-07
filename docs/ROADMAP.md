@@ -28,25 +28,37 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
 
 **Première version jouable : mode « Descente »** sur la piste d'essai (à valider en main) :
 
-- [x] Boucle de partie : écran titre, compte à rebours, départ, ligne d'arrivée, résultats, rejouer
-      (`Scripts/Runtime/Game/DescentGame.cs`)
+- [x] Boucle de partie : menu, compte à rebours, départ, ligne d'arrivée, résultats, retour au menu ou rejouer,
+      pause (`Scripts/Runtime/Game/DescentGame.cs`)
 - [x] Figures nommées (« 540 Indy », « Switch Backflip »…), points, qualité de réception, combo x1 → x10
       avec délai au sol (`Scripts/Simulation/TrickScoring.cs`, testé : `TrickScoringTests`)
 - [x] Pièces (lignes au sol, rampes et trajectoires des tremplins), jamais dans un obstacle (`CoinField.cs`)
 - [x] Bonus de temps, record de score et meilleur temps enregistrés sur l'appareil
-- [x] HUD de jeu et écran d'arrivée **provisoires** (IMGUI, `GameHud.cs`), arche d'arrivée provisoire
+- [x] Interface d'après les maquettes (`Scripts/Runtime/UI/`) : menu principal, choix du mode et de la carte,
+      HUD (score, combo, record, distance, pièces, vitesse, caméra, bouton SAUT/GRAB, joystick sous le doigt,
+      bannières de figures), pause, écran de fin (score, EXP, récompenses, succès, MENU / REJOUER),
+      personnalisation, records, succès, paramètres, crédits ; arche d'arrivée encore provisoire
+- [x] Flips engagés (un flip lancé va jusqu'au bout), freinage sur la carre, pièces plus petites et plus faciles
+      à ramasser, planche 3D à spatules relevées avec 11 designs
 - [x] Rider plus vivant : position basse à haute vitesse, angulation et main dans la neige en carving, absorption
       des bosses, rebond entre deux virages, bras d'équilibre, regard dans le virage, gestes en l'air
 - [ ] Génération procédurale par segments raccordés (sans couture), pooling
 - [ ] Mode Endless Downhill : difficulté et vitesse progressives, distance, record
 - [ ] Obstacles et tremplins générés, pièces placées sur les segments
 - [ ] Sons (glisse, vent, réceptions, pièces) et retour haptique
-- [ ] Pause, menu principal, interface définitive (uGUI ou UI Toolkit)
+- [ ] Mesurer le coût de l'interface IMGUI sur téléphone ; si besoin, la porter sur uGUI ou UI Toolkit
+      (les écrans ne dépendent que de `UiCanvas` : une seule classe à réécrire)
 
-## Phase 3 — Progression
-Pièces, expérience et niveaux, missions renouvelables, boutique, inventaire, personnalisation, sauvegarde, paramètres.
-Écran Crédits : attribution **obligatoire** « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » ;
-Poly Haven (CC0, facultatif mais prévu).
+## Phase 3 — Progression (commencée)
+- [x] Première version sur l'appareil (`Scripts/Simulation/Progression.cs`, testé : `ProgressionTests`) :
+      pièces, gemmes gagnées en jeu, EXP et niveaux, 11 planches (niveau requis, prix en pièces ou gemmes),
+      13 succès, records, paramètres, sauvegarde locale (`ProfileStore`, reprend l'ancien record)
+- [x] Écran Crédits : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (obligatoire), Barlow
+      (SIL OFL 1.1), Material Icons (Apache 2.0), Poly Haven (CC0)
+- [ ] Missions renouvelables
+- [ ] Autres catégories de personnalisation (vêtements, accessoires, sac à dos, effets, poses : affichées
+      « bientôt », verrouillées)
+- [ ] Sauvegarde dans le cloud (avec les comptes, Phase 5)
 
 ## Phase 4 — Contenu
 Snowpark (rails, halfpipe, modules), Freeride, maps Alpine Snowpark / Deep Forest / Frozen Peak / Night Resort,
@@ -57,6 +69,7 @@ Comptes, synchronisation cloud, amis, salons privés à code, matchmaking, multi
 
 ## Phase 6 — Monétisation
 Publicités récompensées facultatives, achats intégrés, abonnement Premium, vérification serveur, restauration.
+En attendant, les boutons « + » des monnaies et PREMIUM ouvrent un message « bientôt » : rien n'est vendu.
 
 ## Phase 7 — Polissage
 Optimisation (LOD, occlusion, budgets de particules par appareil), tests sur appareils, animations, interfaces, publication.

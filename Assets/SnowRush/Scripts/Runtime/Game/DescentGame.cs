@@ -1,5 +1,4 @@
 using System;
-using SnowRush.Controls;
 using SnowRush.Level;
 using SnowRush.Player;
 using SnowRush.Simulation;
@@ -9,18 +8,19 @@ namespace SnowRush.Game
 {
     public enum GamePhase
     {
-        /// <summary>Écran titre : le rider attend au départ.</summary>
-        Title,
+        /// <summary>Menus : le rider attend au départ.</summary>
+        Menu,
         Countdown,
         Running,
-        /// <summary>Ligne d'arrivée franchie : résultats, puis rejouer.</summary>
+        /// <summary>Ligne d'arrivée franchie : résultats, puis rejouer ou revenir au menu.</summary>
         Finished,
     }
 
     /// <summary>
-    /// Mode « Descente » : première boucle de jeu complète sur la piste.
-    /// Écran titre → compte à rebours → descente (figures, combo, pièces, chutes) → arrivée (bonus de temps,
-    /// record enregistré sur l'appareil) → rejouer. La glisse et les commandes sont celles de la Phase 1.
+    /// Mode « Descente » : boucle de jeu complète sur la piste.
+    /// Menu → compte à rebours → descente (figures, combo, pièces, chutes, pause) → arrivée (bonus de temps,
+    /// récompenses et records enregistrés dans le profil) → rejouer ou menu. Une descente abandonnée garde les
+    /// pièces ramassées. Les écrans sont dessinés par l'interface (<see cref="SnowRush.UI.GameUi"/>).
     /// </summary>
     [DefaultExecutionOrder(-40)] // juste après PlayerController
     public sealed class DescentGame : MonoBehaviour
@@ -41,26 +41,29 @@ namespace SnowRush.Game
         [SerializeField] private float parTime = 100f;
         [SerializeField] private int pointsPerSecondUnderPar = 30;
 
-        private const string BestScoreKey = "SnowRush.Descente.BestScore";
-        private const string BestTimeKey = "SnowRush.Descente.BestTime";
-
-        public GamePhase Phase { get; private set; } = GamePhase.Title;
+        public GamePhase Phase { get; private set; } = GamePhase.Menu;
+        /// <summary>Partie en pause (le temps du jeu est arrêté).</summary>
+        public bool Paused { get; private set; }
         public ScoreTracker Score { get; } = new ScoreTracker();
         /// <summary>Temps de course (s), depuis le départ.</summary>
         public float RunTime { get; private set; }
         public float CountdownLeft { get; private set; }
         /// <summary>Temps passé dans la phase actuelle (s).</summary>
         public float PhaseTime { get; private set; }
-        public int BestScore { get; private set; }
-        public float BestTime { get; private set; }
-        public bool NewRecord { get; private set; }
-        public bool NewBestTime { get; private set; }
         public int TimeBonus { get; private set; }
         public int CoinsTotal => coins != null ? coins.Total : 0;
         public float SpeedKmh => player != null && player.Simulation != null ? player.Simulation.Speed * 3.6f : 0f;
-        /// <summary>Avancement vers l'arrivée (0 → 1).</summary>
-        public float Progress => Mathf.Clamp01(DistanceDown() / Mathf.Max(1f, finishDistance));
-        public bool CanRestart => Phase == GamePhase.Finished && PhaseTime > 1.2f;
+        /// <summary>Plus grande vitesse de la descente en cours (km/h).</summary>
+        public float MaxSpeedKmh { get; private set; }
+        /// <summary>Distance parcourue depuis le départ (m).</summary>
+        public float Distance => Mathf.Clamp(DistanceDown(), 0f, finishDistance);
+        public float FinishDistance => finishDistance;
+        public PlayerController Player => player;
+        /// <summary>Bilan de la dernière descente terminée et ce qu'elle a rapporté.</summary>
+        public RunReport LastReport { get; private set; }
+        public RunRewards LastRewards { get; private set; }
+        /// <summary>Pièces gardées de la dernière descente abandonnée.</summary>
+        public int AbandonedCoins { get; set; }
 
         public event Action<TrickAward> TrickLanded;
         public event Action Crashed;
@@ -86,15 +89,24 @@ namespace SnowRush.Game
             Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up);
             _startHeading = forward.sqrMagnitude > 1e-4f ? Mathf.Atan2(forward.x, forward.z) : 0f;
             _defaultSpeedCap = player.Simulation.Config.MaxSpeed;
-            BestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
-            BestTime = PlayerPrefs.GetFloat(BestTimeKey, 0f);
 
             player.Jumped += OnJumped;
             player.Landed += OnLanded;
             player.Crashed += OnCrashed;
             if (coins != null) coins.Collected += OnCoin;
             _ready = true;
-            EnterTitle();
+            EnterMenu();
+        }
+
+        private void OnDisable()
+        {
+            if (Paused) Time.timeScale = 1f;
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            // Appel entrant, application en arrière-plan : la descente attend le joueur.
+            if (pauseStatus) SetPaused(true);
         }
 
         private void OnDestroy()
@@ -117,10 +129,6 @@ namespace SnowRush.Game
 
             switch (Phase)
             {
-                case GamePhase.Title:
-                    if (ScreenTap.PressedThisFrame()) EnterCountdown();
-                    break;
-
                 case GamePhase.Countdown:
                     CountdownLeft -= dt;
                     if (CountdownLeft <= 0f) EnterRunning();
@@ -129,6 +137,7 @@ namespace SnowRush.Game
                 case GamePhase.Running:
                     RunTime += dt;
                     Score.Tick(dt, player.IsGrounded);
+                    MaxSpeedKmh = Mathf.Max(MaxSpeedKmh, SpeedKmh);
                     if (DistanceDown() >= finishDistance) EnterFinished();
                     break;
 
@@ -137,10 +146,71 @@ namespace SnowRush.Game
                     _brakeCap = Mathf.MoveTowards(_brakeCap, 0f, dt * 12f);
                     player.SetSpeedCap(_brakeCap);
                     if (PhaseTime > 4f && player.enabled) player.enabled = false;
-                    if (CanRestart && ScreenTap.PressedThisFrame()) EnterCountdown();
                     break;
             }
         }
+
+        // ------------------------------------------------------------------ Commandes de l'interface
+
+        /// <summary>Lance une descente (depuis le menu, l'écran de fin ou la pause : recommencer).</summary>
+        public void StartRun()
+        {
+            if (!_ready) return;
+            AbandonRun();
+            SetPaused(false);
+            EnterCountdown();
+        }
+
+        /// <summary>Retour au menu (depuis l'écran de fin ou la pause).</summary>
+        public void ReturnToMenu()
+        {
+            if (!_ready) return;
+            AbandonRun();
+            SetPaused(false);
+            EnterMenu();
+        }
+
+        /// <summary>Met la descente en pause (compte à rebours ou course) ou la reprend.</summary>
+        public void SetPaused(bool paused)
+        {
+            if (paused && Phase != GamePhase.Running && Phase != GamePhase.Countdown) return;
+            if (Paused == paused) return;
+            Paused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            if (_ready) SetControls(!paused && Phase == GamePhase.Running);
+        }
+
+        /// <summary>Descente quittée avant l'arrivée : les pièces ramassées et le score sont gardés dans le profil.</summary>
+        private void AbandonRun()
+        {
+            if (Phase != GamePhase.Running) return;
+            var report = BuildReport(false);
+            if (report.Coins <= 0 && report.Score <= 0) return;
+            ProfileStore.Profile.ApplyRun(report);
+            ProfileStore.Save();
+            AbandonedCoins = report.Coins;
+        }
+
+        private RunReport BuildReport(bool finished) => new RunReport
+        {
+            Finished = finished,
+            Score = Score.Score,
+            TimeBonus = TimeBonus,
+            Time = RunTime,
+            Coins = Score.Coins,
+            CoinsTotal = CoinsTotal,
+            MaxCombo = Score.PeakCombo,
+            Tricks = Score.TrickCount,
+            Crashes = Score.CrashCount,
+            BestTrickPoints = Score.BestTrickPoints,
+            BestTrickName = Score.BestTrickName,
+            BestSpin = Score.BestSpin,
+            BestFlips = Score.BestFlips,
+            Backflips = Score.Backflips,
+            Frontflips = Score.Frontflips,
+            MaxSpeedKmh = MaxSpeedKmh,
+            Distance = finished ? finishDistance : Distance,
+        };
 
         // ------------------------------------------------------------------ Phases
 
@@ -150,9 +220,10 @@ namespace SnowRush.Game
             PhaseTime = 0f;
         }
 
-        private void EnterTitle()
+        private void EnterMenu()
         {
-            SetPhase(GamePhase.Title);
+            SetPhase(GamePhase.Menu);
+            if (coins != null) coins.ResetAll();
             HoldAtStart();
         }
 
@@ -163,7 +234,7 @@ namespace SnowRush.Game
             Score.Reset();
             RunTime = 0f;
             TimeBonus = 0;
-            NewRecord = NewBestTime = false;
+            MaxSpeedKmh = 0f;
             if (coins != null) coins.ResetAll();
             HoldAtStart();
         }
@@ -180,26 +251,16 @@ namespace SnowRush.Game
         {
             SetPhase(GamePhase.Finished);
             TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, parTime - RunTime) * pointsPerSecondUnderPar));
-            NewRecord = Score.Score > BestScore;
-            if (NewRecord)
-            {
-                BestScore = Score.Score;
-                PlayerPrefs.SetInt(BestScoreKey, BestScore);
-            }
-            NewBestTime = BestTime <= 0f || RunTime < BestTime;
-            if (NewBestTime)
-            {
-                BestTime = RunTime;
-                PlayerPrefs.SetFloat(BestTimeKey, BestTime);
-            }
-            PlayerPrefs.Save();
+            LastReport = BuildReport(true);
+            LastRewards = ProfileStore.Profile.ApplyRun(LastReport);
+            ProfileStore.Save();
 
             SetControls(false);
             player.AutoRespawn = false;
             _brakeCap = Mathf.Max(player.Simulation.Speed, 1f);
         }
 
-        /// <summary>Rider immobile au départ, commandes coupées (écran titre, compte à rebours).</summary>
+        /// <summary>Rider immobile au départ, commandes coupées (menu, compte à rebours).</summary>
         private void HoldAtStart()
         {
             player.SetSpeedCap(_defaultSpeedCap);

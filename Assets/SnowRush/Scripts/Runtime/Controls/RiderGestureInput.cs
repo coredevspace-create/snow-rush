@@ -58,6 +58,13 @@ namespace SnowRush.Controls
         public ControlSettings Settings { get; set; }
 
         public float Steer => _steer;
+
+        /// <summary>Sensibilité choisie par le joueur (multiplie celle des réglages).</summary>
+        public float UserSensitivity { get; set; } = 1f;
+
+        /// <summary>Déplacement horizontal du doigt (pixels) qui donne un virage complet.</summary>
+        public float SteerRangePixels(float screenWidth)
+            => Settings.steerRange * screenWidth / Mathf.Max(0.1f, Settings.steerSensitivity * UserSensitivity);
         public bool JumpPressed { get; private set; }
         /// <summary>Freinage demandé (0..1), au sol uniquement.</summary>
         public float Brake { get; private set; }
@@ -183,7 +190,7 @@ namespace SnowRush.Controls
                 return;
             }
 
-            float range = Settings.steerRange * screenWidth / Mathf.Max(0.1f, Settings.steerSensitivity);
+            float range = SteerRangePixels(screenWidth);
             float dx = f.Position.x - f.SteerAnchor.x;
             if (Mathf.Abs(dx) > range)
             {

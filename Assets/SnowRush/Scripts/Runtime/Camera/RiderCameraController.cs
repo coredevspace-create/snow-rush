@@ -30,6 +30,27 @@ namespace SnowRush.CameraSystem
         private float _shakeTime, _shakeAmplitude, _shakeDuration;
         private float _fovKick;
         private bool _initialized;
+        private float _showcaseBlend;
+        private Vector3 _showcaseOffset = new Vector3(2.6f, 1.25f, 0.9f);
+        private float _showcaseLookShift;
+
+        /// <summary>Multiplie la distance et la hauteur de la caméra (réglage « proche / normale / large »).</summary>
+        public float DistanceScale { get; set; } = 1f;
+
+        /// <summary>
+        /// Vue « vitrine » des menus : la caméra quitte la poursuite et se place face au rider, qui attend au départ.
+        /// </summary>
+        public bool Showcase { get; set; }
+
+        /// <summary>
+        /// Cadrage de la vitrine : position de la caméra par rapport au rider (x = côté vers lequel il regarde,
+        /// y = haut, z = vers l'aval) et décalage latéral du point visé (positif = le rider apparaît plus à gauche).
+        /// </summary>
+        public void SetShowcaseFraming(Vector3 offset, float lookShift)
+        {
+            _showcaseOffset = offset;
+            _showcaseLookShift = lookShift;
+        }
 
         public PlayerController Target
         {
@@ -86,7 +107,11 @@ namespace SnowRush.CameraSystem
         {
             if (target == null || target.Simulation == null) return;
             float dt = Time.deltaTime;
-            if (dt <= 0f) return;
+            if (dt <= 0f)
+            {
+                if (!Showcase && _showcaseBlend <= 0f) return; // pause : la caméra ne bouge plus
+                dt = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+            }
             var s = settings;
             var sim = target.Simulation;
 
@@ -120,8 +145,9 @@ namespace SnowRush.CameraSystem
 
             Quaternion yawRot = Quaternion.Euler(0f, _yaw, 0f);
             Vector3 back = yawRot * Vector3.back;
-            float distance = Mathf.Lerp(s.distance, s.distanceAtMaxSpeed, _speed01) + s.airExtraDistance * _airBlend;
-            float height = Mathf.Lerp(s.height, s.heightAtMaxSpeed, _speed01) + s.airExtraHeight * _airBlend;
+            float scale = Mathf.Clamp(DistanceScale, 0.5f, 2f);
+            float distance = (Mathf.Lerp(s.distance, s.distanceAtMaxSpeed, _speed01) + s.airExtraDistance * _airBlend) * scale;
+            float height = (Mathf.Lerp(s.height, s.heightAtMaxSpeed, _speed01) + s.airExtraHeight * _airBlend) * Mathf.Lerp(1f, scale, 0.8f);
 
             // Sur une pente descendante, la caméra (en amont) est naturellement plus haute : on compense avec la pente du sol.
             Vector3 desired = focus + back * distance + Vector3.up * height;
@@ -161,10 +187,26 @@ namespace SnowRush.CameraSystem
                 shakeOffset += new Vector3(Mathf.PerlinNoise(t, 7.3f) - 0.5f, Mathf.PerlinNoise(2.1f, t) - 0.5f, 0f) * (2f * a);
             }
 
+            // Vitrine des menus : transition douce vers une vue de face du rider.
+            _showcaseBlend = Mathf.MoveTowards(_showcaseBlend, Showcase ? 1f : 0f, Time.unscaledDeltaTime * 1.4f);
+            float showcase = _showcaseBlend * _showcaseBlend * (3f - 2f * _showcaseBlend);
+            if (showcase > 0f)
+            {
+                Quaternion heading = Quaternion.Euler(0f, sim.Heading * Mathf.Rad2Deg, 0f);
+                Vector3 showPos = riderPos + heading * _showcaseOffset;
+                Vector3 toRider = riderPos + Vector3.up * 0.95f - showPos;
+                Vector3 side = Vector3.Cross(Vector3.up, toRider).normalized;
+                Quaternion showRot = Quaternion.LookRotation(toRider + side * _showcaseLookShift, Vector3.up);
+                pos = Vector3.Lerp(pos, showPos, showcase);
+                rot = Quaternion.Slerp(rot, showRot, showcase);
+                shakeOffset *= 1f - showcase;
+                if (Showcase) _positionVelocity = Vector3.zero;
+            }
+
             transform.SetPositionAndRotation(pos + rot * shakeOffset, rot);
 
             _fovKick = Mathf.MoveTowards(_fovKick, 0f, dt * 12f);
-            float fov = Mathf.Lerp(s.fov, s.fovAtMaxSpeed, _speed01 * _speed01) + _fovKick;
+            float fov = Mathf.Lerp(Mathf.Lerp(s.fov, s.fovAtMaxSpeed, _speed01 * _speed01) + _fovKick, 42f, showcase);
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, fov, 1f - Mathf.Exp(-6f * dt));
         }
 

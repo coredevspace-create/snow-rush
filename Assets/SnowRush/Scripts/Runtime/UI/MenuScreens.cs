@@ -1,0 +1,489 @@
+using SnowRush.Simulation;
+using UnityEngine;
+
+namespace SnowRush.UI
+{
+    /// <summary>
+    /// Menus : accueil, choix du mode, cartes, records, succès, paramètres et crédits. Ce qui n'existe pas encore est
+    /// affiché « BIENTÔT » et explique pourquoi, sans jamais simuler un achat ou une fonction absente.
+    /// </summary>
+    public sealed class MenuScreens
+    {
+        private static readonly Color Shade = new Color(0.02f, 0.05f, 0.13f, 0.88f);
+
+        // ------------------------------------------------------------------ Accueil
+
+        public void DrawMain(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            var profile = s.Profile;
+            float m = UiKit.Margin;
+            float appear = Ease(Mathf.Clamp01(fe.PageTime / 0.3f));
+
+            UiKit.EdgeShade(ui, new Rect(0f, 0f, 1000f + safe.x, ui.H), true, Shade);
+            UiKit.EdgeShade(ui, new Rect(0f, ui.H - 360f, ui.W, 360f), false, new Color(0.02f, 0.05f, 0.13f, 0.75f));
+
+            ui.Image(new Rect(safe.x + m - 14f, safe.y + 6f, 460f, 282f), "logo", Color.white, UiFit.Contain);
+            fe.HandleTopBar(UiKit.TopBar(ui, profile), s);
+
+            // Colonne de gauche.
+            float slide = (1f - appear) * -80f;
+            float x = safe.x + m + slide, y = safe.y + 304f, bw = 480f, bh = 100f, gap = 18f;
+            if (MenuButton(ui, "main_maps", new Rect(x, y, bw, bh), "map", "MAPS")) fe.Navigate(MenuPage.Maps, s);
+            if (MenuButton(ui, "main_shop", new Rect(x, y + (bh + gap), bw, bh), "cart", "BOUTIQUE"))
+            {
+                fe.Navigate(MenuPage.Customize, s);
+                fe.Toast("Les planches s'achètent avec les pièces et les gemmes gagnées en jeu");
+            }
+            if (MenuButton(ui, "main_custom", new Rect(x, y + 2f * (bh + gap), bw, bh), "hanger", "PERSONNALISATION"))
+                fe.Navigate(MenuPage.Customize, s);
+            if (MenuButton(ui, "main_friends", new Rect(x, y + 3f * (bh + gap), bw, bh), "groups", "AMIS"))
+                fe.ComingSoon("AMIS", "Défier tes amis et comparer vos records arrivera avec les comptes en ligne. " +
+                                      "Pour l'instant, tes records sont gardés sur cet appareil.", "groups");
+
+            UiKit.ProfileCard(ui, new Rect(x, safe.yMax - 36f - 132f, bw, 132f), profile);
+
+            // Colonne de droite : mode choisi et JOUER.
+            float rw = 480f;
+            float rx = safe.xMax - m - rw - slide;
+            var card = new Rect(rx, safe.y + 304f, rw, 316f);
+            var cardButton = ui.Button("main_mode", card);
+            var face = cardButton.Pressed ? new Rect(card.x, card.y + 4f, card.width, card.height) : card;
+            ui.Fill(new Rect(face.x, face.y + 8f, face.width, face.height), new Color(0f, 0.01f, 0.05f, 0.3f), 30f);
+            ui.Image(face, "card_descente", Color.white, UiFit.Cover, 30f);
+            ui.Image(new Rect(face.x, face.y + face.height * 0.38f, face.width, face.height * 0.62f), "grad_v",
+                     new Color(0.02f, 0.05f, 0.13f, 0.95f), UiFit.Stretch, 30f);
+            ui.Border(face, new Color(1f, 1f, 1f, 0.35f), 3f, 30f);
+            UiKit.Tag(ui, new Vector2(face.x + 22f, face.y + 20f), "MODE", UiTheme.Blue, Color.white, 26f);
+            ui.Text(new Rect(face.x + 26f, face.yMax - 142f, face.width - 52f, 76f), "DESCENTE", 70f, Color.white, UiFont.Black,
+                    UiAlign.Left, UiTextFx.Shadow);
+            ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "Record : " + UiFormat.Number(profile.BestScore),
+                    32f, UiTheme.Gold, UiFont.ExtraBold);
+            ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "CHANGER", 30f, UiTheme.Sky, UiFont.Black, UiAlign.Right);
+            if (cardButton.Clicked) fe.Navigate(MenuPage.Modes, s);
+
+            var play = new Rect(rx, safe.yMax - 36f - 160f, rw, 160f);
+            float pulse = 1f + 0.025f * Mathf.Sin(ui.Time * 4f);
+            if (UiKit.Button(ui, "main_play", UiCanvas.Scale(play, pulse), "JOUER", "play", UiButtonStyle.Primary, true, 84f))
+                s.StartRun();
+
+            // Rangée du bas : records, succès, Premium.
+            float bx0 = x + bw + 40f, bx1 = rx - 40f;
+            float rowW = bx1 - bx0;
+            float by = safe.yMax - 36f - 100f;
+            bool compact = rowW < 3f * 210f + 2f * 22f;
+            float itemW = compact ? 100f : Mathf.Min(300f, (rowW - 2f * 22f) / 3f);
+            float startX = bx0 + (rowW - (3f * itemW + 2f * 22f)) * 0.5f;
+            if (SmallButton(ui, "main_records", new Rect(startX, by, itemW, 100f), "leaderboard", compact ? null : "RECORDS"))
+                fe.Navigate(MenuPage.Records, s);
+            if (SmallButton(ui, "main_achievements", new Rect(startX + itemW + 22f, by, itemW, 100f), "trophy", compact ? null : "SUCCÈS"))
+                fe.Navigate(MenuPage.Achievements, s);
+            if (SmallButton(ui, "main_premium", new Rect(startX + 2f * (itemW + 22f), by, itemW, 100f), "premium", compact ? null : "PREMIUM"))
+                fe.HandleTopBar(UiKit.TopBarAction.Premium, s);
+
+            // Prochaine planche à viser : donne un objectif.
+            var goal = NextGoal(profile);
+            if (goal != null && !compact)
+            {
+                var r = new Rect(bx0 + (rowW - 520f) * 0.5f, by - 82f, 520f, 62f);
+                ui.Fill(r, new Color(0.02f, 0.05f, 0.12f, 0.66f), 31f);
+                ui.Text(r, goal, 28f, Color.white, UiFont.Bold, UiAlign.Center);
+            }
+        }
+
+        private static string NextGoal(PlayerProfile profile)
+        {
+            BoardDef next = null;
+            foreach (var b in BoardCatalog.All)
+            {
+                if (profile.Owns(b.Id) || b.PriceCoins <= 0) continue;
+                if (next == null || b.PriceCoins < next.PriceCoins) next = b;
+            }
+            if (next == null) return null;
+            int missing = next.PriceCoins - profile.Coins;
+            return missing > 0
+                ? $"Encore {UiFormat.Number(missing)} pièces pour la planche « {next.Name} »"
+                : $"Planche « {next.Name} » disponible en boutique !";
+        }
+
+        /// <summary>Grand bouton de menu : pastille d'icône bleue et libellé.</summary>
+        private static bool MenuButton(UiCanvas ui, string id, Rect r, string icon, string label)
+        {
+            var state = ui.Button(id, r);
+            var face = state.Pressed ? new Rect(r.x + 6f, r.y + 4f, r.width, r.height) : r;
+            ui.Fill(new Rect(face.x, face.y + 7f, face.width, face.height), new Color(0f, 0.01f, 0.05f, 0.3f), 24f);
+            ui.Fill(face, state.Pressed ? UiTheme.PanelLight : UiTheme.Panel, 24f);
+            ui.Border(face, UiTheme.Stroke, 2f, 24f);
+            var pastille = new Rect(face.x + 14f, face.y + 14f, face.height - 28f, face.height - 28f);
+            ui.Fill(pastille, UiTheme.Blue, 18f);
+            UiKit.Icon(ui, UiCanvas.Inset(pastille, 13f), icon, Color.white);
+            float room = face.xMax - 64f - (pastille.xMax + 22f);
+            float size = Mathf.Min(46f, 46f * room / Mathf.Max(1f, ui.TextWidth(label, 46f, UiFont.Black)));
+            ui.Text(new Rect(pastille.xMax + 22f, face.y, room, face.height), label, size, Color.white, UiFont.Black);
+            UiKit.Icon(ui, new Rect(face.xMax - 54f, face.center.y - 20f, 40f, 40f), "chevron_right", UiTheme.Sky);
+            return state.Clicked;
+        }
+
+        private static bool SmallButton(UiCanvas ui, string id, Rect r, string icon, string label)
+            => UiKit.Button(ui, id, r, label, icon, UiButtonStyle.Dark, true, 36f);
+
+        // ------------------------------------------------------------------ Choix du mode
+
+        private struct ModeInfo
+        {
+            public string Name, Image, Description;
+            public bool Available;
+        }
+
+        private static readonly ModeInfo[] Modes =
+        {
+            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "1,2 km, figures et pièces jusqu'à l'arrivée", Available = true },
+            new ModeInfo { Name = "SANS FIN", Image = "card_endless", Description = "Une piste infinie, de plus en plus rapide" },
+            new ModeInfo { Name = "SNOWPARK", Image = "card_snowpark", Description = "Modules, rails et sauts à enchaîner" },
+            new ModeInfo { Name = "FREERIDE", Image = "card_freeride", Description = "Hors-piste en poudreuse, zones à explorer" },
+        };
+
+        public void DrawModes(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
+            if (UiKit.Header(ui, "CHOISIR UN MODE")) fe.Back(s);
+            fe.HandleTopBar(UiKit.TopBar(ui, s.Profile), s);
+
+            float gap = 30f;
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1780f);
+            float cw = (total - 3f * gap) / 4f;
+            float ch = Mathf.Min(cw * 1.75f, safe.yMax - 156f - (safe.y + 160f));
+            float x0 = ui.W * 0.5f - total * 0.5f, y0 = safe.y + 156f;
+            for (int i = 0; i < Modes.Length; i++)
+            {
+                var mode = Modes[i];
+                float appear = Ease(Mathf.Clamp01((fe.PageTime - i * 0.06f) / 0.3f));
+                var r = new Rect(x0 + i * (cw + gap), y0 + 50f * (1f - appear), cw, ch);
+                DrawModeCard(ui, s, fe, r, mode);
+            }
+
+            if (UiKit.Button(ui, "modes_settings", new Rect(safe.x + UiKit.Margin, safe.yMax - 36f - 96f, 380f, 96f), "PARAMÈTRES",
+                             "settings", UiButtonStyle.Dark, true, 38f))
+                fe.Navigate(MenuPage.Settings, s);
+        }
+
+        private static void DrawModeCard(UiCanvas ui, IGameSession s, FrontEnd fe, Rect r, ModeInfo mode)
+        {
+            var state = ui.Button("mode_" + mode.Name, r);
+            UiKit.Panel(ui, r, 30f, UiTheme.PanelSolid);
+            float imageH = r.height * 0.5f;
+            var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, imageH);
+            ui.Image(image, mode.Image, mode.Available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 24f);
+            if (mode.Available)
+            {
+                ui.Border(r, UiTheme.Yellow, 4f, 30f);
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "RECOMMANDÉ", UiTheme.Yellow, UiTheme.Ink, 26f);
+            }
+            else
+            {
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, 26f);
+                var lockR = UiCanvas.Centered(image.center, 96f, 96f);
+                ui.Fill(lockR, new Color(0.02f, 0.05f, 0.12f, 0.75f), 48f);
+                UiKit.Icon(ui, UiCanvas.Inset(lockR, 22f), "lock", Color.white);
+            }
+
+            float x = r.x + 24f, w = r.width - 48f, y = image.yMax + 10f;
+            ui.Text(new Rect(x, y, w, 64f), mode.Name, 56f, Color.white, UiFont.Black);
+            y += 60f;
+            y += UiKit.Paragraph(ui, new Rect(x, y, w, 0f), mode.Description, 28f, UiTheme.TextDim);
+            if (mode.Available)
+            {
+                var p = s.Profile;
+                ui.Text(new Rect(x, y + 4f, w, 38f), "Record : " + UiFormat.Number(p.BestScore), 30f, UiTheme.Gold, UiFont.ExtraBold);
+                ui.Text(new Rect(x, y + 40f, w, 38f), "Meilleur temps : " + UiFormat.Time(p.BestTime), 30f, Color.white, UiFont.Bold);
+                if (UiKit.Button(ui, "mode_play", new Rect(r.x + 24f, r.yMax - 102f, r.width - 48f, 80f), "JOUER", "play",
+                                 UiButtonStyle.Primary, true, 44f))
+                    s.StartRun();
+            }
+            else if (state.Clicked)
+            {
+                fe.Toast("Le mode " + mode.Name + " est en préparation");
+            }
+        }
+
+        // ------------------------------------------------------------------ Cartes
+
+        private static readonly (string name, string image, string info, bool available)[] Maps =
+        {
+            ("ALPES", "map_alpine", "Piste du Rocher · 1,2 km · sauts", true),
+            ("FORÊT", "map_forest", "Slalom entre les sapins", false),
+            ("GRAND SOMMET", "map_peak", "Pente raide et poudreuse", false),
+            ("NUIT", "map_night", "Descente sous les étoiles", false),
+        };
+
+        public void DrawMaps(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
+            if (UiKit.Header(ui, "MAPS")) fe.Back(s);
+            fe.HandleTopBar(UiKit.TopBar(ui, s.Profile), s);
+
+            float gap = 34f;
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1500f);
+            float cw = (total - gap) / 2f;
+            float ch = Mathf.Min(cw * 0.6f + 96f, (safe.yMax - 60f - (safe.y + 170f) - gap) / 2f);
+            float x0 = ui.W * 0.5f - total * 0.5f, y0 = safe.y + 170f;
+            for (int i = 0; i < Maps.Length; i++)
+            {
+                var map = Maps[i];
+                var r = new Rect(x0 + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap), cw, ch);
+                var state = ui.Button("map_" + i, r);
+                UiKit.Panel(ui, r, 28f, UiTheme.PanelSolid);
+                var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 106f);
+                ui.Image(image, map.image, map.available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 22f);
+                ui.Text(new Rect(r.x + 28f, image.yMax + 6f, r.width - 56f, 54f), map.name, 48f, Color.white, UiFont.Black);
+                ui.Text(new Rect(r.x + 28f, image.yMax + 52f, r.width - 56f, 40f), map.info, 28f, UiTheme.TextDim, UiFont.SemiBold);
+                if (map.available)
+                {
+                    ui.Border(r, UiTheme.Green, 4f, 28f);
+                    UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉE", UiTheme.Green, UiTheme.Ink, 26f);
+                    if (state.Clicked) fe.Back(s);
+                }
+                else
+                {
+                    UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, 26f);
+                    var lockR = UiCanvas.Centered(image.center, 90f, 90f);
+                    ui.Fill(lockR, new Color(0.02f, 0.05f, 0.12f, 0.75f), 45f);
+                    UiKit.Icon(ui, UiCanvas.Inset(lockR, 21f), "lock", Color.white);
+                    if (state.Clicked) fe.Toast("Cette carte est en préparation");
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Records
+
+        public void DrawRecords(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            var p = s.Profile;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
+            if (UiKit.Header(ui, "RECORDS")) fe.Back(s);
+            fe.HandleTopBar(UiKit.TopBar(ui, p), s);
+
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1600f);
+            var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 160f, total, Mathf.Min(720f, safe.yMax - 40f - (safe.y + 160f)));
+            UiKit.Panel(ui, panel, 34f);
+            float colW = (panel.width - 3f * 36f) / 2f, rowH = 76f, gap = 14f;
+            string bestTrick = string.IsNullOrEmpty(p.BestTrickName) ? "--" : p.BestTrickName;
+            var rows = new (string icon, string label, string value, Color color)[]
+            {
+                ("trophy", "Meilleur score", UiFormat.Number(p.BestScore), UiTheme.Yellow),
+                ("timer", "Meilleur temps", UiFormat.Time(p.BestTime), UiTheme.Sky),
+                ("fire", "Meilleur combo", "x" + Mathf.Max(1, p.BestCombo), UiTheme.Orange),
+                ("star", "Meilleure figure", bestTrick, UiTheme.Yellow),
+                ("restart", "Plus grande rotation", p.BestSpin > 0 ? p.BestSpin + "°" : "--", UiTheme.Sky),
+                ("replay", "Plus de flips", UiFormat.Flips(p.BestFlips), UiTheme.Gem),
+                ("speed", "Vitesse max", Mathf.RoundToInt(p.BestSpeedKmh) + " km/h", UiTheme.Red),
+                ("finish", "Descentes terminées", UiFormat.Number(p.RunsFinished), UiTheme.Green),
+                ("coin", "Pièces ramassées", UiFormat.Number(p.TotalCoins), UiTheme.Gold),
+                ("bolt", "Figures réussies", UiFormat.Number(p.TotalTricks), UiTheme.Sky),
+                ("place", "Distance totale", UiFormat.Distance(p.TotalDistance), UiTheme.Sky),
+                ("medal", "Niveau", Levels.LevelFromXp(p.Xp).ToString(), UiTheme.Blue),
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int col = i / 6, row = i % 6;
+                var r = new Rect(panel.x + 36f + col * (colW + 36f), panel.y + 36f + row * (rowH + gap), colW, rowH);
+                UiKit.StatRow(ui, r, rows[i].icon, rows[i].label, rows[i].value, rows[i].color);
+            }
+            ui.Text(new Rect(panel.x, panel.yMax + 10f, panel.width, 40f),
+                    "Records gardés sur cet appareil · classement en ligne bientôt", 28f, UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+        }
+
+        // ------------------------------------------------------------------ Succès
+
+        public void DrawAchievements(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            var p = s.Profile;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
+            var all = Achievements.All;
+            if (UiKit.Header(ui, "SUCCÈS", $"{p.UnlockedAchievements.Count}/{all.Length}")) fe.Back(s);
+            fe.HandleTopBar(UiKit.TopBar(ui, p), s);
+
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1720f);
+            float colGap = 28f, gap = 12f;
+            float colW = (total - colGap) / 2f;
+            int perCol = (all.Length + 1) / 2;
+            float top = safe.y + 150f;
+            float rowH = Mathf.Min(104f, (safe.yMax - 30f - top - (perCol - 1) * gap) / perCol);
+            float x0 = ui.W * 0.5f - total * 0.5f;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var a = all[i];
+                bool done = p.UnlockedAchievements.Contains(a.Id);
+                int progress = Mathf.Min(a.Progress(p), a.Target);
+                var r = new Rect(x0 + (i / perCol) * (colW + colGap), top + (i % perCol) * (rowH + gap), colW, rowH);
+                ui.Fill(r, done ? new Color(0.1f, 0.24f, 0.2f, 0.88f) : UiTheme.Panel, 22f);
+                ui.Border(r, done ? UiCanvas.WithAlpha(UiTheme.Green, 0.6f) : UiTheme.Stroke, 2f, 22f);
+                var circle = new Rect(r.x + 12f, r.y + 12f, rowH - 24f, rowH - 24f);
+                ui.Fill(circle, done ? UiTheme.Green : UiTheme.BlueDark, circle.height * 0.5f);
+                UiKit.IconOrImage(ui, UiCanvas.Inset(circle, circle.height * 0.22f), a.Icon, Color.white);
+
+                float tx = circle.xMax + 18f, tw = r.xMax - tx - 150f;
+                ui.Text(new Rect(tx, r.y + 6f, tw, rowH * 0.46f), a.Name, rowH * 0.34f, Color.white, UiFont.Black);
+                ui.Text(new Rect(tx, r.y + rowH * 0.42f, tw, rowH * 0.32f), a.Description, rowH * 0.25f, UiTheme.TextDim, UiFont.SemiBold);
+                if (!done)
+                {
+                    UiKit.Bar(ui, new Rect(tx, r.yMax - 20f, tw - 110f, 10f), progress / (float)a.Target, UiTheme.Sky);
+                    ui.Text(new Rect(tx + tw - 104f, r.yMax - 32f, 104f, 34f), $"{ShortNumber(progress)}/{ShortNumber(a.Target)}", 24f,
+                            UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
+                }
+                ui.Image(new Rect(r.xMax - 136f, r.center.y - 24f, 48f, 48f), "gem", done ? new Color(1f, 1f, 1f, 0.5f) : Color.white,
+                         UiFit.Contain);
+                ui.Text(new Rect(r.xMax - 86f, r.y, 70f, rowH), "+" + a.Gems, 34f, UiTheme.Gem, UiFont.Black, UiAlign.Right);
+                if (done) UiKit.Icon(ui, new Rect(circle.xMax - 30f, circle.yMax - 30f, 36f, 36f), "check_circle", UiTheme.Yellow);
+            }
+        }
+
+        private static string ShortNumber(int n) => n >= 10000 ? (n / 1000) + "k" : UiFormat.Number(n);
+
+        // ------------------------------------------------------------------ Paramètres
+
+        public void DrawSettings(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            var p = s.Profile;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.78f));
+            if (UiKit.Header(ui, "PARAMÈTRES")) fe.Back(s);
+
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1280f);
+            var names = s.QualityNames;
+            bool hasQuality = names != null && names.Length > 0;
+            float rowH = 104f;
+            float panelH = 2f * 30f + rowH * (hasQuality ? 5 : 4);
+            var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 150f, total, panelH);
+            UiKit.Panel(ui, panel, 34f);
+            float x = panel.x + 44f, labelW = 470f, cx = x + labelW, cw = panel.xMax - 44f - cx;
+            float y = panel.y + 30f;
+            bool changed = false;
+
+            // Qualité graphique.
+            if (hasQuality)
+            {
+                Label(ui, x, y, rowH, "Qualité graphique");
+                int current = p.Quality >= 0 && p.Quality < names.Length ? p.Quality : Mathf.Clamp(s.QualityLevel, 0, names.Length - 1);
+                int pick = Segmented(ui, "set_quality", new Rect(cx, y + 14f, cw, rowH - 28f), names, current);
+                if (pick != current)
+                {
+                    p.Quality = pick;
+                    changed = true;
+                }
+                y += rowH;
+            }
+
+            Label(ui, x, y, rowH, "Sensibilité de la direction");
+            int percent = Mathf.RoundToInt(p.Sensitivity * 100f);
+            var minus = new Rect(cx, y + 14f, rowH - 28f, rowH - 28f);
+            var plus = new Rect(cx + cw - (rowH - 28f), y + 14f, rowH - 28f, rowH - 28f);
+            if (UiKit.IconButton(ui, "set_sens_minus", minus, "chevron_left") && percent > 50) { p.Sensitivity = (percent - 10) / 100f; changed = true; }
+            if (UiKit.IconButton(ui, "set_sens_plus", plus, "chevron_right") && percent < 200) { p.Sensitivity = (percent + 10) / 100f; changed = true; }
+            var track = new Rect(minus.xMax + 24f, y + rowH * 0.5f - 9f, plus.x - minus.xMax - 48f, 18f);
+            UiKit.Bar(ui, track, (p.Sensitivity - 0.5f) / 1.5f, UiTheme.Sky);
+            ui.Text(new Rect(track.x, y - 4f, track.width, 40f), Mathf.RoundToInt(p.Sensitivity * 100f) + " %", 30f, Color.white,
+                    UiFont.Black, UiAlign.Center);
+            y += rowH;
+
+            Label(ui, x, y, rowH, "Caméra");
+            int view = Segmented(ui, "set_camera", new Rect(cx, y + 14f, cw, rowH - 28f), new[] { "NORMALE", "PROCHE", "LARGE" }, p.CameraView);
+            if (view != p.CameraView) { p.CameraView = view; changed = true; }
+            y += rowH;
+
+            Label(ui, x, y, rowH, "Inverser les flips (avant / arrière)");
+            if (Toggle(ui, "set_invert", new Rect(cx, y + 18f, 150f, rowH - 36f), p.InvertFlip)) { p.InvertFlip = !p.InvertFlip; changed = true; }
+            y += rowH;
+
+            Label(ui, x, y, rowH, "Afficher les FPS");
+            if (Toggle(ui, "set_fps", new Rect(cx, y + 18f, 150f, rowH - 36f), p.ShowFps)) { p.ShowFps = !p.ShowFps; changed = true; }
+
+            if (changed)
+            {
+                s.ApplySettings();
+                s.SaveProfile();
+            }
+
+            float by = panel.yMax + 30f;
+            if (UiKit.Button(ui, "set_credits", new Rect(panel.x, by, 360f, 96f), "CRÉDITS", "info", UiButtonStyle.Dark, true, 38f))
+                fe.Navigate(MenuPage.Credits, s);
+            if (UiKit.Button(ui, "set_reset", new Rect(panel.xMax - 460f, by, 460f, 96f), "RÉINITIALISER", "restart", UiButtonStyle.Danger,
+                             true, 38f))
+                fe.ConfirmReset();
+            ui.Text(new Rect(panel.x + 380f, by, panel.width - 860f, 96f), "Snow Rush " + s.Version, 28f, UiTheme.TextDim, UiFont.SemiBold,
+                    UiAlign.Center);
+        }
+
+        private static void Label(UiCanvas ui, float x, float y, float h, string text)
+            => ui.Text(new Rect(x, y, 470f, h), text, 36f, Color.white, UiFont.Bold);
+
+        /// <summary>Choix exclusif (segments) ; renvoie l'index choisi.</summary>
+        private static int Segmented(UiCanvas ui, string id, Rect r, string[] options, int current)
+        {
+            int n = Mathf.Min(options.Length, 6);
+            float w = r.width / n;
+            ui.Fill(r, new Color(0.01f, 0.03f, 0.09f, 0.75f), r.height * 0.3f);
+            int result = current;
+            for (int i = 0; i < n; i++)
+            {
+                var cell = new Rect(r.x + i * w + 4f, r.y + 4f, w - 8f, r.height - 8f);
+                var state = ui.Button(id + "_" + i, cell);
+                bool on = i == current;
+                if (on) ui.Fill(cell, UiTheme.Blue, cell.height * 0.28f);
+                else if (state.Pressed) ui.Fill(cell, UiTheme.PanelLight, cell.height * 0.28f);
+                string label = options[i].ToUpperInvariant();
+                float size = Mathf.Min(30f, cell.height * 0.42f);
+                float tw = ui.TextWidth(label, size, UiFont.Black);
+                if (tw > cell.width - 16f) size *= (cell.width - 16f) / tw;
+                ui.Text(cell, label, size, on ? Color.white : UiTheme.TextDim, UiFont.Black, UiAlign.Center);
+                if (state.Clicked) result = i;
+            }
+            return result;
+        }
+
+        /// <summary>Interrupteur ; renvoie vrai quand il est touché.</summary>
+        private static bool Toggle(UiCanvas ui, string id, Rect r, bool on)
+        {
+            var state = ui.Button(id, r);
+            ui.Fill(r, on ? UiTheme.Green : new Color(0.2f, 0.25f, 0.34f), r.height * 0.5f);
+            float k = r.height - 10f;
+            var knob = new Rect(on ? r.xMax - 5f - k : r.x + 5f, r.y + 5f, k, k);
+            ui.Fill(knob, Color.white, k * 0.5f);
+            ui.Text(new Rect(r.xMax + 20f, r.y, 200f, r.height), on ? "OUI" : "NON", 32f, on ? UiTheme.Green : UiTheme.TextDim, UiFont.Black);
+            return state.Clicked;
+        }
+
+        // ------------------------------------------------------------------ Crédits
+
+        public void DrawCredits(UiCanvas ui, IGameSession s, FrontEnd fe)
+        {
+            var safe = ui.Safe;
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.82f));
+            if (UiKit.Header(ui, "CRÉDITS")) fe.Back(s);
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1400f);
+            var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 160f, total, Mathf.Min(720f, safe.yMax - 40f - (safe.y + 160f)));
+            UiKit.Panel(ui, panel, 34f);
+            var lines = new (string title, string text)[]
+            {
+                ("Snow Rush", "Jeu de snowboard en développement. Version " + s.Version + "."),
+                ("Rider", "Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0."),
+                ("Police", "Barlow Condensed, par Jeremy Tribby, SIL Open Font License 1.1."),
+                ("Icônes", "Material Icons, par Google, licence Apache 2.0."),
+                ("Ciel et textures", "Poly Haven (polyhaven.com), CC0."),
+            };
+            float y = panel.y + 36f;
+            foreach (var line in lines)
+            {
+                ui.Text(new Rect(panel.x + 50f, y, panel.width - 100f, 50f), line.title, 40f, UiTheme.Yellow, UiFont.Black);
+                y += 50f;
+                y += UiKit.Paragraph(ui, new Rect(panel.x + 50f, y, panel.width - 100f, 0f), line.text, 32f, Color.white) + 22f;
+            }
+        }
+
+        private static float Ease(float t) => 1f - (1f - t) * (1f - t) * (1f - t);
+    }
+}

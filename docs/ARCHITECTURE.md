@@ -10,14 +10,16 @@
      et la prédiction côté client en multijoueur (Phase 5).
 2. **Données / logique / présentation séparées** : ScriptableObjects pour les réglages, simulation pour la logique,
    MonoBehaviours pour le rendu (animation, caméra, effets) qui *écoutent* des événements.
-3. **Aucune fausse fonctionnalité** : ce qui n'existe pas encore n'a ni bouton ni écran.
+3. **Aucune fausse fonctionnalité** : ce qui n'existe pas encore n'est jamais présenté comme fonctionnel. Au plus,
+   une carte ou un bouton marqué « BIENTÔT », verrouillé, qui l'annonce et l'explique ; jamais de faux achat,
+   de fausse récompense ni de fausses données.
 
 ## Assemblies
 
 | Assembly | Dossier | Rôle |
 |---|---|---|
 | `SnowRush.Simulation` | `Assets/SnowRush/Scripts/Simulation` | Physique de glisse, rotations aériennes, évaluation des réceptions. `noEngineReferences`. |
-| `SnowRush.Runtime` | `Assets/SnowRush/Scripts/Runtime` | Pont Unity : contrôles, joueur, caméra, animation, effets, niveau, mode de jeu (`Game/`). |
+| `SnowRush.Runtime` | `Assets/SnowRush/Scripts/Runtime` | Pont Unity : contrôles, joueur, caméra, animation, effets, niveau, mode de jeu (`Game/`), interface (`UI/`). |
 | `SnowRush.Editor` | `Assets/SnowRush/Editor` | Configuration du projet, génération de la scène d'essai et des assets provisoires. |
 | `SnowRush.Simulation.Tests` | `Assets/SnowRush/Tests/EditMode` | Tests NUnit (exécutables dans Unity et via `dotnet test`). |
 
@@ -34,7 +36,9 @@ Touches / clavier
                   ├─ RiderPoseAnimator  (posture, inclinaison, IK, spins/flips, amorti)
                   ├─ RiderEffects       (gerbes de neige, traces, nuage de réception)
                   ├─ RiderCameraController (inertie, FOV, roulis, secousses)
-                  └─ DescentGame (mode Descente) → ScoreTracker (figures, combo, pièces) → GameHud
+                  └─ DescentGame (mode Descente) → ScoreTracker (figures, combo, pièces)
+                       ├─ à l'arrivée : PlayerProfile.ApplyRun (EXP, pièces, gemmes, records, succès) → ProfileStore
+                       └─ GameUi (IGameSession) → FrontEnd : menus, HUD, pause, écran de fin
 ```
 
 ## Modèle de glisse (résumé)
@@ -63,11 +67,29 @@ Touches / clavier
 | ProceduralTrackGenerator, ObstacleManager | ⏳ Phase 2 | `SlopeTerrain` sert de base pour la fonction de hauteur |
 | CollectibleManager | 🟡 piste d'essai | `Runtime/Game/CoinField.cs` : pièces placées sur la piste fixe ; à brancher sur les segments générés |
 | GameModeManager, MapManager | 🟡 mode Descente / ⏳ Phase 4 | `Runtime/Game/DescentGame.cs` (titre, départ, arrivée, record) ; `PlayerController.SetSpeedCap` pour la difficulté progressive |
-| CurrencyManager, ProgressionManager, MissionManager | ⏳ Phase 3 | — |
-| InventoryManager, ShopManager, CharacterCustomization | ⏳ Phase 3 | `RiderRig` / `RiderAppearance` sont les points d'attache |
+| CurrencyManager, ProgressionManager | 🟡 sur l'appareil | `Simulation/Progression.cs` : `PlayerProfile` (pièces, gemmes, EXP/niveaux, records, succès, réglages), `Levels`, `Achievements` ; C# pur, testé |
+| MissionManager | ⏳ Phase 3 | — |
+| InventoryManager, ShopManager, CharacterCustomization | 🟡 planches | `BoardCatalog` (11 planches, achat avec la monnaie du jeu), `CustomizeScreen`, `Runtime/Player/BoardSkin.cs` + `BoardMesh.cs` (planche 3D et son design) ; autres catégories ⏳, achats réels ⏳ Phase 6 |
 | DayNightSystem | ⏳ Phase 4 | — |
 | AudioManager | ⏳ | Les événements et `CarveIntensity`/`Surface` piloteront les sons de glisse |
-| SaveManager | ⏳ Phase 3 | — |
+| SaveManager | 🟡 local | `Runtime/Game/ProfileStore.cs` : profil en JSON dans PlayerPrefs (reprend l'ancien record) ; cloud ⏳ Phase 5 |
 | MultiplayerManager | ⏳ Phase 5 | Simulation déterministe déjà compatible |
 | AdvertisementManager, PremiumManager | ⏳ Phase 6 | — |
-| UIManager | 🟡 provisoire | `Runtime/Game/GameHud.cs` (IMGUI, marqué « version de test ») ; HUD de réglage `RiderDebugHud` (F1) |
+| UIManager | 🟡 première version | `Runtime/UI/` (voir [Interface](#interface)) ; HUD de réglage `RiderDebugHud` (F1) |
+
+## Interface
+
+- `GameUi` (MonoBehaviour de la scène) relie l'interface à la partie (`DescentGame`), au profil, à la caméra des
+  menus (`RiderCameraController.Showcase` : le rider de face derrière les menus) et à la planche du rider ; il
+  implémente `IGameSession`, la seule chose que les écrans voient du jeu.
+- `FrontEnd` choisit l'écran selon la phase et la page : `MenuScreens` (menu principal, modes, cartes, records,
+  succès, paramètres, crédits), `CustomizeScreen`, `HudScreen` (HUD, compte à rebours, pause), `ResultsScreen` ;
+  plus les fenêtres « bientôt » et les messages. Widgets communs et couleurs : `UiKit`, `UiTheme`, `UiFormat`.
+- Les écrans dessinent en mode immédiat sur `UiCanvas` (repère 1080 px de haut, zone sûre de l'écran, boutons
+  multi-touch qui gardent leur doigt). `ImguiCanvas` le réalise avec IMGUI ; les zones des boutons sont déclarées à
+  `UiTouchBlocker` pour qu'un appui sur un bouton ne dirige pas le rider.
+- Les écrans ne dépendent ni de la scène ni de la plateforme : on peut les prévisualiser hors de Unity avec un
+  canvas d'enregistrement et des données d'exemple, ou changer de technologie (uGUI, UI Toolkit) en réécrivant
+  seulement le canvas si IMGUI coûte trop cher sur téléphone.
+- Images : `Resources/UI` (police Barlow Condensed, icônes Material Icons, logo, pinceaux, cartes, designs des
+  planches), générées par `Tools/UiArt/make_ui_art.py` ; réglages d'import : `Editor/UiTextureImporter.cs`.

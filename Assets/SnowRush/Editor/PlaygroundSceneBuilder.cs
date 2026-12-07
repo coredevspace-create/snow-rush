@@ -7,6 +7,7 @@ using SnowRush.DebugTools;
 using SnowRush.Game;
 using SnowRush.Level;
 using SnowRush.Player;
+using SnowRush.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -80,9 +81,9 @@ namespace SnowRush.EditorTools
             ValidateReferences(player, physicsSettings, controlSettings, cameraSettings);
             BakeEnvironmentLighting();
             Selection.activeGameObject = player.gameObject;
-            Debug.Log("[SnowRush] Scène de jeu générée (mode Descente) : " + ScenePath + ". Appuyez sur Play, puis cliquez pour commencer. " +
-                      "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter. Clavier : flèches/QD, Espace. " +
-                      "F1 : affichage de réglage.");
+            Debug.Log("[SnowRush] Scène de jeu générée (mode Descente) : " + ScenePath + ". Appuyez sur Play, puis JOUER dans le menu. " +
+                      "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter, vers le bas = freiner. " +
+                      "Clavier : flèches/QD, Espace, bas = freiner, Échap = pause. F1 : affichage de réglage.");
         }
 
         // ------------------------------------------------------------------ Terrain et modules
@@ -368,8 +369,8 @@ namespace SnowRush.EditorTools
         // ------------------------------------------------------------------ Mode Descente
 
         /// <summary>
-        /// Première version jouable : arche d'arrivée, pièces, déroulement de la partie (titre, départ, arrivée,
-        /// record) et interface provisoire.
+        /// Mode Descente : arche d'arrivée, pièces, déroulement de la partie (menu, départ, pause, arrivée, profil)
+        /// et interface (menus, HUD, écran de fin, personnalisation).
         /// </summary>
         private static void BuildDescentMode(SlopeTerrain terrain, PlayerController player, PlaceholderMaterials mats)
         {
@@ -391,8 +392,12 @@ namespace SnowRush.EditorTools
             SetRef(game, "coins", coins);
             SetValue(game, "finishDistance", FinishDistance);
 
-            var hud = go.AddComponent<GameHud>();
-            SetRef(hud, "game", game);
+            var skin = player.gameObject.AddComponent<BoardSkin>();
+            var ui = go.AddComponent<GameUi>();
+            SetRef(ui, "game", game);
+            SetRef(ui, "boardSkin", skin);
+            var cameraController = Object.FindAnyObjectByType<RiderCameraController>();
+            if (cameraController != null) SetRef(ui, "cameraController", cameraController);
         }
 
         /// <summary>Arche d'arrivée : deux mâts rouges et une banderole à damier sur toute la largeur de la piste.</summary>

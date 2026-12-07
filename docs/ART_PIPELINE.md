@@ -11,6 +11,10 @@
 | Montagnes | Terrain Unity 4.4 × 4.6 km, bruit *ridged*, neige/roche selon la pente, forêt | réel, procédural |
 | Sapins | Mesh léger (~350 triangles) en cartes de branches, texture générée par `Tools/ArtGen/generate_fir_branch.py` | réel, procédural |
 | Rochers | Modèles Poly Haven `rock_07` / `rock_09` | réel |
+| Planche | Mesh généré par code (`BoardMesh` : spatules relevées, ligne de cotes), design appliqué sur le dessus (`BoardSkin`, textures `Resources/UI/Boards/boardtex_*`) | réel, première version |
+| Pièces | Modèle doré à emblème montagne généré par code (`CoinMesh`) | réel, première version |
+| Interface | Police Barlow Condensed (SIL OFL 1.1), icônes Material Icons (Apache 2.0) ; logo, pinceaux, cartes des modes et des pistes, designs des planches générés par `Tools/UiArt` (SVG → PNG) | réel, première version |
+| Tremplins, arche d'arrivée | Formes simples | **provisoire** |
 | Rider | **SnowRushRider v2** : modèle généré avec Meshy (CC BY 4.0, attribution obligatoire) depuis notre image de référence, texturé et riggé par `Tools/ArtGen/build_rider_from_meshy.py` ; ~9 800 sommets, 1 matériau (2048² + carte métal/lissage), 22 os ; animé par `HumanoidRiderPose`, taille réelle 1,78 m | réel, première version |
 
 ## Alignement ciel / soleil
@@ -57,3 +61,14 @@ texture (Texture Paint) ou corriger des poids (Weight Paint), puis réexporter e
 Budget : < 10 000 sommets et une seule texture 2048 (réduire à 1024 sur les appareils d'entrée de gamme).
 
 Crédits obligatoires dans le jeu : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 ».
+L'écran Crédits (Paramètres → Crédits) affiche aussi Barlow Condensed (SIL OFL 1.1, licence dans
+`Resources/UI/Fonts/OFL-Barlow.txt`), Material Icons (Apache 2.0, licence dans `Tools/UiArt/third_party`) et
+Poly Haven (CC0).
+
+## Régénérer les images de l'interface
+```
+python3 Tools/UiArt/make_ui_art.py
+node Tools/UiArt/render.js
+```
+Le premier script dessine chaque élément en SVG dans une page (`Tools/UiArt/build/art.html`, non versionnée) ;
+le second la photographie avec Playwright (Chromium) en PNG transparents dans `Assets/SnowRush/Resources/UI`.

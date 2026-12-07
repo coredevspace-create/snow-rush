@@ -2,12 +2,17 @@
 
 Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 
-> **État actuel : première version jouable — mode « Descente ».**
-> Écran titre → compte à rebours → descente de 1,2 km (figures nommées, points, combo jusqu'à x10, pièces, chutes)
-> → arrivée (bonus de temps, record enregistré sur l'appareil) → rejouer.
+> **État actuel : première version jouable — mode « Descente », avec menus et progression sur l'appareil.**
+> Menu principal → **JOUER** → compte à rebours → descente de 1,2 km (figures nommées, points, combo jusqu'à x10,
+> pièces, chutes, pause) → écran de fin (score, EXP, récompenses, succès) → **MENU** ou **REJOUER**.
+> Autour : choix du mode et de la carte, personnalisation (11 planches à débloquer avec les pièces et gemmes gagnées
+> en jeu, essayées sur le rider), records, succès, paramètres, crédits.
 > Le rider (modèle 3D texturé et riggé, voir [Art/Rider](Assets/SnowRush/Art/Rider/README.md)), le ciel, la neige,
-> les rochers et les montagnes sont en première version réelle ; les tremplins, la planche, les pièces, l'arche
-> d'arrivée et l'interface restent **provisoires** (formes simples, interface IMGUI), à remplacer avant publication.
+> les rochers, les montagnes, la planche, les pièces et les éléments graphiques de l'interface sont en première
+> version réelle ; les tremplins et l'arche d'arrivée restent **provisoires** (formes simples). L'interface est
+> dessinée en IMGUI pour l'instant (à mesurer sur téléphone, voir [Architecture](docs/ARCHITECTURE.md#interface)).
+> Les modes Sans fin / Snowpark / Freeride, les autres cartes, les amis, la boutique payante et le Premium sont
+> affichés **« BIENTÔT »** : verrouillés, rien n'est vendu ni simulé.
 
 ## Démarrer
 
@@ -19,7 +24,7 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
    - crée le pipeline URP avec trois profils de qualité (Low / Medium / High) ;
    - active le nouvel Input System si nécessaire (Unity demande alors un **redémarrage** : acceptez) ;
    - génère la scène `Assets/SnowRush/Scenes/Phase1_Playground.unity`.
-4. Appuyer sur **Play**, puis cliquer dans la vue *Game* (ou toucher l'écran) pour lancer la descente.
+4. Appuyer sur **Play**, puis sur **JOUER** dans le menu (clic dans la vue *Game*, ou toucher l'écran).
    Après une mise à jour du projet (`git pull`), relancer **Snow Rush → Setup → 2. Générer la scène d'essai** :
    la scène n'est pas versionnée, c'est cette commande qui ajoute les nouveaux éléments de jeu.
 5. Le rider (`Assets/SnowRush/Art/Rider`) est installé automatiquement par la génération de la scène.
@@ -30,17 +35,24 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 
 | Action | Téléphone | Éditeur (souris) | Clavier |
 |---|---|---|---|
-| Diriger | Glisser le doigt à gauche / droite (joystick flottant, sans bouton) | Clic maintenu + glisser | ← → ou Q/A, D |
+| Diriger | Glisser le doigt à gauche / droite (joystick flottant affiché sous le doigt) | Clic maintenu + glisser | ← → ou Q/A, D |
 | Virage serré (dérapage) | Glisser jusqu'au bout de la course | idem | Maj + direction |
-| Sauter | Swipe rapide vers le haut | Glisser vite vers le haut | Espace |
+| Freiner (planche en travers) | Au sol : glisser franchement vers le bas et garder le doigt | idem | ↓ ou S |
+| Sauter | Swipe rapide vers le haut, ou bouton **SAUT** | Glisser vite vers le haut | Espace |
 | Spin | En l'air : glisser à gauche / droite | idem | ← → |
 | Backflip / frontflip | En l'air : glisser vers le haut / le bas | idem | ↑ ↓ (Z/W, S) |
-| Grab | En l'air : poser un nouveau doigt et le maintenir immobile | — | J ou E |
-| Commencer / rejouer | Toucher l'écran | Clic | Espace ou Entrée |
+| Grab | En l'air : maintenir le bouton **GRAB**, ou poser un nouveau doigt et le garder immobile | — | J ou E |
+| Pause | Bouton pause (en haut à gauche) ou touche retour d'Android | Clic | Échap |
 | Afficher / masquer l'écran de réglage (debug) | Tap à 3 doigts | — | F1 |
 
-Relâcher une rotation près d'un demi-tour (spin) ou d'un tour complet (flip) : l'assistance termine la rotation.
-Un grab maintenu à la réception ou une rotation inachevée donne une réception ratée ou une chute.
+- **Flips engagés** : un glissement vers le haut (ou le bas) lance un tour complet qui va jusqu'au bout tout seul ;
+  relâcher ou réappuyer ne l'arrête pas. Un nouveau glissement dans le même sens pendant le tour enchaîne un double
+  (jusqu'à un triple).
+- **Spins** : relâcher près d'un demi-tour, l'assistance termine la rotation.
+- **Freinage** : plus le doigt descend, plus on freine ; on ralentit sans jamais s'arrêter net.
+- Un grab maintenu à la réception ou une rotation inachevée donne une réception ratée ou une chute.
+- Le bouton caméra du HUD alterne vue normale / proche / large (aussi dans les paramètres, avec la sensibilité
+  de la direction, l'inversion des flips, la qualité graphique et l'affichage des FPS).
 
 ### Score (mode Descente)
 
@@ -49,6 +61,20 @@ Un grab maintenu à la réception ou une rotation inachevée donne une réceptio
 - Combo : chaque figure réussie augmente le multiplicateur (x1 → x10). Il se perd en cas de chute, de réception
   approximative, ou après 7 s au sol sans nouvelle figure (le temps passé en l'air ne compte pas).
 - Pièces : 10 points chacune. Arrivée : bonus de 30 points par seconde sous 1 min 40.
+
+### Progression (enregistrée sur l'appareil)
+
+- **Pièces** : celles ramassées en descente, plus un bonus à l'arrivée (score / 250). Une descente abandonnée
+  (pause → MENU ou RECOMMENCER) garde les pièces ramassées.
+- **EXP et niveaux** : 50 + score / 100 à l'arrivée (score / 200 pour une descente abandonnée) ; niveau suivant
+  à 400 EXP, puis 200 de plus à chaque niveau.
+- **Gemmes** : 10 par niveau gagné, et en récompense des 13 succès. Elles ne s'achètent pas.
+- **Planches** : 11 designs ; certaines se débloquent avec un niveau minimum, puis s'achètent avec les pièces ou
+  les gemmes gagnées en jeu. La planche équipée apparaît sur le rider.
+- **Records** : score, temps, combo, figure, rotation, vitesse, distance totale…
+- Aucun achat avec de l'argent réel ni publicité pour l'instant : les boutons « + » et PREMIUM l'expliquent.
+  Ils arriveront avec une vérification des achats côté serveur (voir [Choix techniques](docs/TECH_CHOICES.md)).
+- *Paramètres → Réinitialiser* efface la progression (après confirmation) et garde les réglages.
 
 ## Tests
 

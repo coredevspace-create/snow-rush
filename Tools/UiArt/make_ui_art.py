@@ -157,7 +157,7 @@ brush("brush_red", "#FF6A5A", "#C9261C", 13)
 add(f"{OUT_UI}/grad_v.png", 8, 256, svg(8, 256, '<rect width="8" height="256" fill="url(#gv)"/>',
     '<linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
     '<stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/></linearGradient>'))
-add(f"{OUT_UI}/grad_h.png", 256, 8, svg(256, 8, '<rect width="256" height="8" fill="url(#gh)"/>',
+add(f"{OUT_UI}/grad_h.png", 256, 32, svg(256, 32, '<rect width="256" height="32" fill="url(#gh)"/>',
     '<linearGradient id="gh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>'
     '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'))
 add(f"{OUT_UI}/glow.png", 256, 256, svg(256, 256, '<circle cx="128" cy="128" r="128" fill="url(#gl)"/>',
@@ -431,8 +431,8 @@ for bid, (bg, body) in BOARDS.items():
     add(f"{OUT_UI}/Boards/board_{bid}.png", BW, BH, svg(BW, BH, thumb, BOARD_DEFS))
     # Texture de la planche en jeu : même dessin, plein cadre, aux proportions de la planche 3D (recadrée).
     tex = f'<rect width="{BW}" height="{BH}" fill="{bg}"/>{body}'
-    add(f"{OUT_UI}/Boards/boardtex_{bid}.png", 186, 1024,
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="186" height="1024" viewBox="0 0 {BW} {BH}" '
+    add(f"{OUT_UI}/Boards/boardtex_{bid}.png", 192, 1024,
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="192" height="1024" viewBox="0 0 {BW} {BH}" '
         f'preserveAspectRatio="xMidYMid slice"><defs>{BOARD_DEFS}</defs>{tex}</svg>')
 
 # ----------------------------------------------------------------------------------------------- Page
