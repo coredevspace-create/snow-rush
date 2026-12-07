@@ -120,7 +120,7 @@ namespace SnowRush.EditorTools
             var pose = instance.AddComponent<HumanoidRiderPose>();
             pose.Configure(rig, rig.GetComponent<RiderPoseAnimator>(), animator);
             EditorUtility.SetDirty(pose);
-            SetPlaceholderVisible(rig, false);
+            SetPlaceholderVisible(rig, false, instance.transform);
             return pose;
         }
 
@@ -128,18 +128,38 @@ namespace SnowRush.EditorTools
         {
             foreach (var pose in rig.GetComponentsInChildren<HumanoidRiderPose>(true))
                 Object.DestroyImmediate(pose.gameObject);
+            // Restes d'un modèle dont le fichier a disparu (prefab manquant) : rien à afficher, on les retire.
+            if (rig.bodyRoot != null)
+            {
+                for (int i = rig.bodyRoot.childCount - 1; i >= 0; i--)
+                {
+                    var child = rig.bodyRoot.GetChild(i).gameObject;
+                    if (!child.name.StartsWith(ModelName, System.StringComparison.Ordinal) && !PrefabUtility.IsPrefabAssetMissing(child)) continue;
+                    try { Object.DestroyImmediate(child); }
+                    catch (System.Exception e) { Debug.LogWarning($"[SnowRush] Impossible de retirer '{child.name}' : {e.Message}. Supprimez-le à la main.", child); }
+                }
+            }
             SetPlaceholderVisible(rig, true);
         }
 
-        private static void SetPlaceholderVisible(RiderRig rig, bool visible)
+        /// <summary>
+        /// Vrai si le rig porte un personnage 3D affichable : mesh skinné présent et avatar humanoïde valide.
+        /// Faux par exemple quand le fichier du modèle a été supprimé ou renommé (prefab manquant).
+        /// </summary>
+        public static bool HasUsableCharacter(RiderRig rig)
         {
-            var parts = new[]
+            foreach (var pose in rig.GetComponentsInChildren<HumanoidRiderPose>(true))
             {
-                rig.hips, rig.torso, rig.head, rig.frontThigh, rig.frontShin, rig.backThigh, rig.backShin,
-                rig.frontUpperArm, rig.frontForearm, rig.backUpperArm, rig.backForearm, rig.frontHand, rig.backHand,
-            };
-            foreach (var p in parts) if (p != null) p.gameObject.SetActive(visible);
+                var animator = pose.GetComponent<Animator>();
+                if (animator == null || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman) continue;
+                foreach (var smr in pose.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    if (smr.sharedMesh != null) return true;
+            }
+            return false;
         }
+
+        private static void SetPlaceholderVisible(RiderRig rig, bool visible, Transform model = null)
+            => rig.SetPlaceholderBodyVisible(visible, model);
 
         // ------------------------------------------------------------------ Menus
 
@@ -153,7 +173,7 @@ namespace SnowRush.EditorTools
                                                          "(par ex. un personnage Mixamo dans Assets/SnowRush/Art/Characters).", "OK");
                 return;
             }
-            var rig = Object.FindFirstObjectByType<RiderRig>();
+            var rig = Object.FindAnyObjectByType<RiderRig>();
             if (rig == null)
             {
                 EditorUtility.DisplayDialog("Snow Rush", "Aucun rider dans la scène ouverte. Générez d'abord la scène d'essai.", "OK");
@@ -168,7 +188,7 @@ namespace SnowRush.EditorTools
         [MenuItem("Snow Rush/Personnage/Utiliser notre rider (SnowRushRider)", priority = 19)]
         private static void UseOwnRider()
         {
-            var rig = Object.FindFirstObjectByType<RiderRig>();
+            var rig = Object.FindAnyObjectByType<RiderRig>();
             if (rig == null || !(AssetImporter.GetAtPath(OwnRiderPath) is ModelImporter))
             {
                 EditorUtility.DisplayDialog("Snow Rush", "Il faut la scène d'essai ouverte et le fichier " + OwnRiderPath + ".", "OK");
@@ -183,7 +203,7 @@ namespace SnowRush.EditorTools
         [MenuItem("Snow Rush/Personnage/Revenir au personnage provisoire", priority = 21)]
         private static void RevertToPlaceholder()
         {
-            var rig = Object.FindFirstObjectByType<RiderRig>();
+            var rig = Object.FindAnyObjectByType<RiderRig>();
             if (rig == null) return;
             Remove(rig);
             EditorSceneManager.MarkSceneDirty(rig.gameObject.scene);

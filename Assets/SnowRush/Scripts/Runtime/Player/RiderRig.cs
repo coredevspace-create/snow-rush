@@ -59,5 +59,42 @@ namespace SnowRush.Player
 
         /// <summary>+1 en regular (le rider regarde vers +X), -1 en goofy.</summary>
         public float FacingSign => (float)stance;
+
+        /// <summary>Segments du corps provisoire en primitives (la planche n'en fait pas partie).</summary>
+        public Transform[] PlaceholderBodyParts => new[]
+        {
+            hips, torso, head, frontThigh, frontShin, backThigh, backShin,
+            frontUpperArm, frontForearm, backUpperArm, backForearm, frontHand, backHand,
+        };
+
+        /// <summary>Vrai si le corps provisoire a été masqué (au profit d'un personnage 3D).</summary>
+        public bool PlaceholderBodyHidden => hips != null && !hips.gameObject.activeSelf;
+
+        /// <summary>
+        /// Affiche ou masque le corps provisoire. En masquant, un segment qui contient le personnage 3D
+        /// (<paramref name="model"/>) ou qui en fait partie est laissé tel quel.
+        /// </summary>
+        public void SetPlaceholderBodyVisible(bool visible, Transform model = null)
+        {
+            foreach (var part in PlaceholderBodyParts)
+            {
+                if (part == null) continue;
+                if (!visible && model != null && (part.IsChildOf(model) || model.IsChildOf(part))) continue;
+                part.gameObject.SetActive(visible);
+            }
+        }
+
+        private void Start()
+        {
+            // Filet de sécurité : le corps provisoire a été masqué pour un personnage 3D qui n'est pas prêt
+            // (fichier supprimé ou renommé, avatar non humanoïde...). Plutôt qu'une planche sans rider,
+            // on réaffiche le corps provisoire et on le signale.
+            if (!PlaceholderBodyHidden) return;
+            foreach (var character in GetComponentsInChildren<HumanoidRiderPose>())
+                if (character.IsReady) return;
+            SetPlaceholderBodyVisible(true);
+            Debug.LogWarning("[SnowRush] Personnage 3D du rider introuvable ou inutilisable : corps provisoire affiché. " +
+                             "Relancez Snow Rush > Setup > 2. Générer la scène d'essai.", this);
+        }
     }
 }

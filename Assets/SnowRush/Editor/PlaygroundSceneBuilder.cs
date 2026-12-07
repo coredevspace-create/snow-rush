@@ -402,7 +402,7 @@ namespace SnowRush.EditorTools
             }
             Check(player, "physicsSettings", physics);
             Check(player.GetComponent<RiderInputRouter>(), "controlSettings", controls);
-            var cam = Object.FindFirstObjectByType<RiderCameraController>();
+            var cam = Object.FindAnyObjectByType<RiderCameraController>();
             Check(cam, "settings", camera);
         }
 

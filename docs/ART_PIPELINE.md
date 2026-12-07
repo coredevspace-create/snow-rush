@@ -47,6 +47,9 @@ calcule les poids (*bone heat* de Blender + règles : gants rigides, bottes sur 
 
 Côté Unity, `RiderCharacterTools` remplace le matériau `Rider_Body` du FBX par un matériau URP Lit
 (`Art/Materials/Rider/Rider_Body.mat`, régénéré) : une autre tenue = une autre texture sur le même modèle (Phase 3).
+Si le fichier du modèle disparaît ou change de nom (mise à jour du rider), `RiderSceneRepair` réinstalle le rider dans
+la scène ouverte, dès le rechargement des scripts. En jeu, un personnage manquant ou inutilisable laisse la place au
+corps provisoire, avec un avertissement dans la console : jamais une planche sans rider.
 
 Retouches à la main : ouvrir `Tools/ArtGen/RiderSource/SnowRushRider_v2.blend` dans Blender 4.2, peindre la
 texture (Texture Paint) ou corriger des poids (Weight Paint), puis réexporter en FBX avec les réglages de

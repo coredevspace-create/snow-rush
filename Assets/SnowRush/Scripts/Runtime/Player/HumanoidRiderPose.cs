@@ -43,6 +43,9 @@ namespace SnowRush.Player
         private float _ankleLift;
         private bool _ready;
 
+        /// <summary>Vrai quand le personnage est prêt à être animé (sinon le rig réaffiche le corps provisoire).</summary>
+        public bool IsReady => _ready;
+
         public void Configure(RiderRig riderRig, RiderPoseAnimator poseAnimator, Animator humanoid)
         {
             rig = riderRig;
@@ -56,7 +59,11 @@ namespace SnowRush.Player
             if (pose == null && rig != null) pose = rig.GetComponent<RiderPoseAnimator>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
             _ready = Initialize();
-            if (_ready && hidePlaceholderBody) HidePlaceholder();
+            if (_ready && hidePlaceholderBody) rig.SetPlaceholderBodyVisible(false, animator.transform);
+            // Personnage inutilisable : on ne le laisse pas figé sur la planche ; RiderRig réaffiche le corps provisoire.
+            // (Seulement s'il est sous le rig : la planche et le reste du rider ne sont jamais masqués.)
+            if (!_ready && rig != null && transform != rig.transform && transform.IsChildOf(rig.transform))
+                gameObject.SetActive(false);
         }
 
         private bool Initialize()
@@ -65,6 +72,16 @@ namespace SnowRush.Player
             {
                 Debug.LogWarning("[SnowRush] HumanoidRiderPose : il faut un RiderRig, un RiderPoseAnimator et un Animator " +
                                  "dont l'avatar est 'Humanoid' (réglage d'import du FBX : Rig > Animation Type = Humanoid).", this);
+                return false;
+            }
+
+            bool hasMesh = false;
+            foreach (var smr in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                hasMesh |= smr.sharedMesh != null;
+            if (!hasMesh)
+            {
+                Debug.LogWarning("[SnowRush] HumanoidRiderPose : le personnage n'a pas de mesh (fichier du modèle supprimé ou renommé ?). " +
+                                 "Relancez Snow Rush > Setup > 2. Générer la scène d'essai.", this);
                 return false;
             }
 
@@ -147,17 +164,6 @@ namespace SnowRush.Player
         {
             if (upper == null || lower == null || end == null) return null;
             return new Chain { upper = upper, lower = lower, end = end, poleLocal = Quaternion.Inverse(upper.rotation) * poleWorld };
-        }
-
-        private void HidePlaceholder()
-        {
-            var parts = new[]
-            {
-                rig.hips, rig.torso, rig.head, rig.frontThigh, rig.frontShin, rig.backThigh, rig.backShin,
-                rig.frontUpperArm, rig.frontForearm, rig.backUpperArm, rig.backForearm, rig.frontHand, rig.backHand,
-            };
-            foreach (var p in parts)
-                if (p != null && !p.IsChildOf(animator.transform) && !animator.transform.IsChildOf(p)) p.gameObject.SetActive(false);
         }
 
         private void LateUpdate()
