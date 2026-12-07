@@ -204,9 +204,22 @@ namespace SnowRush.Simulation
                 string flipName = landing.Flips > 0 ? "Backflip" : "Frontflip";
                 Add(flips == 1 ? flipName : (flips == 2 ? "Double " : flips == 3 ? "Triple " : flips + "x ") + flipName);
             }
-            if (landing.GrabCount > 0) Add("Indy");
+            if (landing.GrabCount > 0) Add(GrabName(landing.Grab));
             if (spin == 0 && flips == 0 && landing.GrabCount == 0) Add(landing.AirTime >= BigAirTime ? "Big Air" : "Air");
             return sb.ToString();
+        }
+
+        /// <summary>Nom d'un grab tel qu'affiché dans le nom de la figure.</summary>
+        public static string GrabName(GrabKind grab)
+        {
+            switch (grab)
+            {
+                case GrabKind.Mute: return "Mute";
+                case GrabKind.Method: return "Method";
+                case GrabKind.Nose: return "Nose Grab";
+                case GrabKind.Tail: return "Tail Grab";
+                default: return "Indy";
+            }
         }
     }
 }

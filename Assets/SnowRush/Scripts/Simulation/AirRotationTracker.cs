@@ -25,6 +25,10 @@ namespace SnowRush.Simulation
         public float GrabTime { get; private set; }
         /// <summary>Nombre de grabs distincts pendant ce vol.</summary>
         public int GrabCount { get; private set; }
+        /// <summary>Grab en cours (None si les mains sont libres).</summary>
+        public GrabKind CurrentGrab { get; private set; }
+        /// <summary>Grab tenu le plus longtemps pendant ce vol : c'est lui qui donne son nom à la figure.</summary>
+        public GrabKind MainGrab { get; private set; }
 
         /// <summary>Spin (°) le plus grand atteint en valeur absolue, utile pour le score.</summary>
         public float MaxAbsSpin { get; private set; }
@@ -42,12 +46,15 @@ namespace SnowRush.Simulation
 
         private float _flipTarget;
         private bool _flipArmed;
+        private float _currentGrabTime, _mainGrabTime;
 
         public void Reset()
         {
             SpinAngle = FlipAngle = SpinRate = FlipRate = GrabTime = MaxAbsSpin = MaxAbsFlip = 0f;
             GrabCount = 0;
             IsGrabbing = false;
+            CurrentGrab = MainGrab = GrabKind.None;
+            _currentGrabTime = _mainGrabTime = 0f;
             _flipTarget = 0f;
             // Un geste déjà maintenu au décollage (touche gardée enfoncée pour freiner, par exemple) ne lance
             // pas de flip : il faut un nouvel appui en l'air.
@@ -66,14 +73,42 @@ namespace SnowRush.Simulation
 
             if (input.Grab)
             {
-                if (!IsGrabbing) GrabCount++;
+                if (!IsGrabbing)
+                {
+                    GrabCount++;
+                    CurrentGrab = ChooseGrab(input.Spin, input.Flip, FlipRate);
+                    _currentGrabTime = 0f;
+                }
                 IsGrabbing = true;
                 GrabTime += dt;
+                _currentGrabTime += dt;
+                if (MainGrab == GrabKind.None || _currentGrabTime > _mainGrabTime)
+                {
+                    MainGrab = CurrentGrab;
+                    _mainGrabTime = _currentGrabTime;
+                }
             }
             else
             {
                 IsGrabbing = false;
+                CurrentGrab = GrabKind.None;
             }
+        }
+
+        /// <summary>
+        /// Choix du grab au moment où les mains vont chercher la planche :
+        /// pendant un flip, Tail (backflip) ou Nose (frontflip) ; sinon selon le geste horizontal :
+        /// vers la droite = Mute, vers la gauche = Method, neutre = Indy.
+        /// </summary>
+        public static GrabKind ChooseGrab(float spinInput, float flipInput, float flipRate)
+        {
+            float flip = MathF.Abs(flipRate) > 60f ? MathF.Sign(flipRate)
+                       : (MathF.Abs(flipInput) >= FlipTriggerThreshold ? MathF.Sign(flipInput) : 0f);
+            if (flip > 0f) return GrabKind.Tail;
+            if (flip < 0f) return GrabKind.Nose;
+            if (spinInput > 0.3f) return GrabKind.Mute;
+            if (spinInput < -0.3f) return GrabKind.Method;
+            return GrabKind.Indy;
         }
 
         /// <summary>
@@ -170,6 +205,8 @@ namespace SnowRush.Simulation
             FlipAngle = flipAngle;
             _flipTarget = flipAngle;
             IsGrabbing = grabbing;
+            CurrentGrab = grabbing ? GrabKind.Indy : GrabKind.None;
+            if (grabbing && MainGrab == GrabKind.None) MainGrab = GrabKind.Indy;
         }
 
         /// <summary>Arrête net les rotations (une fois la position de réception atteinte par l'assistance).</summary>
@@ -178,5 +215,21 @@ namespace SnowRush.Simulation
             if (SimMath.DeviationFromMultiple(SpinAngle, 180f) < 0.01f && MathF.Abs(SpinRate) > 0f) SpinRate = 0f;
             // Les flips engagés s'arrêtent d'eux-mêmes sur leur cible (voir StepFlip).
         }
+    }
+
+    /// <summary>Prises de planche en l'air (nommées comme en snowboard).</summary>
+    public enum GrabKind
+    {
+        None = 0,
+        /// <summary>Main arrière sur la carre côté pointes, entre les fixations.</summary>
+        Indy = 1,
+        /// <summary>Main avant sur la carre côté pointes.</summary>
+        Mute = 2,
+        /// <summary>Main avant sur la carre côté talons, planche relevée derrière le dos.</summary>
+        Method = 3,
+        /// <summary>Main avant sur le nez de la planche.</summary>
+        Nose = 4,
+        /// <summary>Main arrière sur la queue de la planche.</summary>
+        Tail = 5,
     }
 }

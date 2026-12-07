@@ -8,7 +8,8 @@ namespace SnowRush.Controls
     /// <summary>
     /// Contrôles clavier pour tester dans l'éditeur (et futur support PC/manette) :
     /// Q/D ou A/D ou flèches = diriger (Maj = virage serré), Espace = saut, bas (S) = freiner,
-    /// en l'air : gauche/droite = spin, haut/bas (Z/W, S) = backflip/frontflip (un appui = un tour), J ou E = grab.
+    /// en l'air : gauche/droite = spin, haut/bas (Z/W, S) = backflip/frontflip (un appui = un tour), J ou E = grab
+    /// (seul = Indy ; avec droite = Mute, gauche = Method ; pendant un flip = Tail ou Nose).
     /// </summary>
     public sealed class KeyboardRiderInput
     {

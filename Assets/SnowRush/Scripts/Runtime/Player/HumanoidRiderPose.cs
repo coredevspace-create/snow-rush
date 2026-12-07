@@ -201,8 +201,11 @@ namespace SnowRush.Player
             Vector3 lift = Vector3.up * _ankleLift;
             Solve(leftFront ? _leftLeg : _rightLeg, body.TransformPoint(T.frontFoot + lift), kneeHint);
             Solve(leftFront ? _rightLeg : _leftLeg, body.TransformPoint(T.backFoot + lift), kneeHint);
-            OrientFoot(_leftLeg, leftFront ? frontFootAngle : backFootAngle, _leftFootRel, bodyRot, sideways);
-            OrientFoot(_rightLeg, leftFront ? backFootAngle : frontFootAngle, _rightFootRel, bodyRot, sideways);
+            // Les pieds suivent la planche, y compris quand un grab la fait tourner (« tweak »).
+            Quaternion boardRot = bodyRot * (T.boardTweak.w == 0f && T.boardTweak.x == 0f && T.boardTweak.y == 0f && T.boardTweak.z == 0f
+                ? Quaternion.identity : T.boardTweak);
+            OrientFoot(_leftLeg, leftFront ? frontFootAngle : backFootAngle, _leftFootRel, boardRot, sideways);
+            OrientFoot(_rightLeg, leftFront ? backFootAngle : frontFootAngle, _rightFootRel, boardRot, sideways);
 
             // --- Bras : main avant du côté du nez.
             Vector3 elbowHint = body.TransformDirection(T.elbowDir);

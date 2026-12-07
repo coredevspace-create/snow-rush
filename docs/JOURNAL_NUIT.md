@@ -38,6 +38,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 1 | Caméra proche et basse, caméra de chute, vitesse plafonnée vers 85 km/h | Étape A1-A3 ci-dessous | « À tester » 1 à 4 |
 | 2 | Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
 | 3 | Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
+| 4 | Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -105,6 +106,23 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 - Brouillard et ciel : inchangés (brouillard linéaire 120 → 3400 m couleur de l'horizon, ciel HDRI aligné sur le
   soleil) ; ils étaient déjà en place. Réglage : `RealisticEnvironment.BuildLighting`.
 
+### Étape C1 : animations du rider
+
+Le rider reste animé par code (pas d'Animator) : glisse, virages, saut, réception et chute existaient déjà ;
+ajouts de cette nuit :
+- **Cinq grabs** au lieu d'un : la simulation choisit le grab au moment où on attrape la planche
+  (`AirRotationTracker.ChooseGrab`) : bouton GRAB seul = **Indy** (main arrière, carre côté pointes),
+  GRAB + glisser à droite = **Mute** (main avant), GRAB + glisser à gauche = **Method** (main avant côté talons,
+  planche relevée de côté), GRAB pendant un backflip = **Tail Grab**, pendant un frontflip = **Nose Grab**.
+  Le nom de la figure suit le grab tenu le plus longtemps (« 360 Method »). Mêmes points pour tous les grabs.
+  Clavier : J ou E (+ flèches). 13 nouveaux tests (65 au total).
+- **Pose de grab** : genoux ramenés vers la poitrine, buste penché vers la main qui attrape, et planche
+  « tweakée » (nez ou queue relevés de 24°, Method basculée de 45°) : les pieds suivent la planche.
+- **Chute** : à la réception ratée au-delà de ~32 km/h, culbute vers l'avant (un tour, petit rebond, corps
+  groupé) puis bascule sur le côté ; contre un obstacle, le rider est renvoyé en arrière puis tombe ; lentement,
+  il bascule simplement sur le côté. Réglages : `RiderPoseAnimator` → section « Chute ».
+- **Réception ratée** (« RÉCEPTION RATÉE ») : moulinets des bras et déséquilibre de côté pendant ~0,7 s.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -146,6 +164,12 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    composant `BoardTrails` du rider (ajouté en Play) → `lift` (0,015 → 0,03). Trop marquée →
    `Art/Placeholder/Materials/BoardTrail.mat` → `Force du creux`. Gerbes trop/pas assez fournies →
    `RiderEffects` : `sprayRatePerSpeed`, `cloudRatePerSpeed`, `brakeSprayRate`.
+
+10. **Grabs et chutes** : sauter sur un gros tremplin, tenir GRAB (ou J) seul, puis avec droite, puis avec
+    gauche, puis pendant un flip : la main doit toucher la planche au bon endroit et le nom affiché changer.
+    Si la main n'atteint pas la planche : `RiderPoseAnimator` → `grabHipHeight` (0,34 → 0,28). Rater exprès une
+    réception à pleine vitesse (flip incomplet) : culbute puis glissade sur le côté ; la caméra ne doit pas
+    traverser le sol. Culbute trop longue/haute → `tumbleDuration`, `tumbleBounce`.
 
 ## Bloqué / à faire de votre côté
 

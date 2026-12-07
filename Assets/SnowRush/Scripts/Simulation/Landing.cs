@@ -26,6 +26,8 @@ namespace SnowRush.Simulation
         public int Flips;
         public int GrabCount;
         public float GrabTime;
+        /// <summary>Grab principal du vol (le plus long), qui donne son nom à la figure.</summary>
+        public GrabKind Grab;
         public float SpinDeviation;
         public float FlipDeviation;
         /// <summary>Vitesse d'impact perpendiculaire au sol (m/s).</summary>
@@ -55,6 +57,7 @@ namespace SnowRush.Simulation
                 Flips = (int)MathF.Round(air.FlipAngle / 360f),
                 GrabCount = air.GrabCount,
                 GrabTime = air.GrabTime,
+                Grab = air.MainGrab,
                 SpinDeviation = spinDev,
                 FlipDeviation = flipDev,
                 ImpactSpeed = impact,

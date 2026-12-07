@@ -27,6 +27,47 @@ namespace SnowRush.Simulation.Tests
             Assert.AreEqual(expected, ScoreTracker.NameTrick(Jump(airTime, spin, flips, grabs), fromSwitch));
         }
 
+        [TestCase(GrabKind.Indy, "360 Indy")]
+        [TestCase(GrabKind.Mute, "360 Mute")]
+        [TestCase(GrabKind.Method, "360 Method")]
+        [TestCase(GrabKind.Nose, "360 Nose Grab")]
+        [TestCase(GrabKind.Tail, "360 Tail Grab")]
+        public void NameTrick_UsesTheMainGrab(GrabKind grab, string expected)
+        {
+            var jump = Jump(spin: 360, grabs: 1, grabTime: 0.5f);
+            jump.Grab = grab;
+            Assert.AreEqual(expected, ScoreTracker.NameTrick(jump, false));
+        }
+
+        [TestCase(0f, 0f, 0f, GrabKind.Indy)]
+        [TestCase(0.8f, 0f, 0f, GrabKind.Mute)]
+        [TestCase(-0.8f, 0f, 0f, GrabKind.Method)]
+        [TestCase(0f, 1f, 0f, GrabKind.Tail)]
+        [TestCase(0f, -1f, 0f, GrabKind.Nose)]
+        [TestCase(0.8f, 0f, 300f, GrabKind.Tail)]
+        [TestCase(-0.8f, 0f, -300f, GrabKind.Nose)]
+        public void ChooseGrab_DependsOnTheGesture(float spin, float flip, float flipRate, GrabKind expected)
+        {
+            Assert.AreEqual(expected, AirRotationTracker.ChooseGrab(spin, flip, flipRate));
+        }
+
+        [Test]
+        public void MainGrab_IsTheLongestHeld()
+        {
+            var cfg = new SnowboardPhysicsConfig();
+            var air = new AirRotationTracker();
+            air.Reset();
+            const float dt = 1f / 120f;
+            for (int i = 0; i < 24; i++) air.Step(new RiderInput { Grab = true }, cfg, dt);               // Indy 0,2 s
+            for (int i = 0; i < 12; i++) air.Step(new RiderInput(), cfg, dt);                            // mains libres
+            for (int i = 0; i < 60; i++) air.Step(new RiderInput { Grab = true, Spin = 0.8f }, cfg, dt); // Mute 0,5 s
+            Assert.AreEqual(2, air.GrabCount);
+            Assert.AreEqual(GrabKind.Mute, air.MainGrab);
+            air.Step(new RiderInput(), cfg, dt);
+            Assert.AreEqual(GrabKind.None, air.CurrentGrab);
+            Assert.AreEqual(GrabKind.Mute, air.MainGrab, "le grab principal reste connu jusqu'à la réception");
+        }
+
         [Test]
         public void HarderTricks_ScoreMore()
         {
