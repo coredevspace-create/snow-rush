@@ -3,6 +3,67 @@
 Branche de travail : **`nuit/2026-12-08`**, créée depuis `claude/admiring-cerf-g1crs1` (commit `7742ce1`).
 La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 
+## Bilan de la nuit (fin de mission)
+
+Les étapes demandées, de A à G, sont faites : 18 commits poussés sur `nuit/2026-12-08`, plus ce bilan. Chaque commit
+compile (`Tools/RuntimeCompileCheck` : 0 erreur, 0 avertissement) et passe les tests (aujourd'hui 115 tests de la
+simulation et 18 de l'interface). Rien n'a pu être lancé dans Unity : tout ce qui se voit ou se ressent est à
+vérifier de votre côté, avec la liste ci-dessous.
+
+### 1. Ce qui a été fait
+
+| Étape | Commits | En bref |
+|---|---|---|
+| A — caméra, vitesse, décor | `6ac5a03`, `7157c90` | caméra proche et basse sans retard à haute vitesse, caméra de chute qui ne traverse plus le décor, vitesse plafonnée vers 85 km/h ; filets, balises, banderoles, arche de départ, tremplins marqués |
+| B — rendu | `6691c73`, `c6be003` | qualité BASSE / MOYENNE / HAUTE, ombres, post-traitement, neige scintillante, traces qui restent, poudreuse |
+| C — rider | `d4c5e73`, `5167af7` | cinq grabs, culbute à la chute, déséquilibre après une réception ratée ; quatre riders (tenues, bonnet, sac à dos) à débloquer avec les pièces |
+| D — interface | `376833f` | rendu uGUI (Canvas maillé, peu d'appels de dessin) à la place de l'IMGUI, gardé en secours |
+| E — mode Sans fin | `7a28af5`, `1b7d68d`, `b417618`, `25c28c9` | piste générée par segments recyclés, difficulté croissante, combo x1/x2/x3/x5/x10, trois vies, records |
+| F — cartes, jour/nuit | `f94f2ee`, `7b35ce1`, `ab58aaa`, `a74dc7f` | jour/nuit selon l'heure du téléphone (ou forcé), ciel étoilé, projecteurs ; cartes FORÊT et NUIT jouables en Descente (avec arrivée) et en Sans fin, records par carte |
+| G — sons, optimisation, nettoyage | `e565e5f`, `86513f9`, `850955d` | sons provisoires calculés par code, volume réglable ; HUD sans déchets à chaque image, pièces lointaines non animées ; code mort retiré, documentation à jour |
+
+Le détail est dans « Fait, commit par commit » (un numéro de commit par ligne) puis dans la partie de chaque étape
+(ce qui a été fait et les décisions prises).
+
+### 2. À tester en premier, dans cet ordre
+
+Avant tout : `git pull`, ouvrir le projet dans Unity, puis **Snow Rush → Setup → 2. Générer la scène d'essai** (la
+scène n'est pas versionnée : sans cette commande, rien de nouveau n'apparaît). Ensuite :
+
+1. **Sensation de jeu** : Play → JOUER en Descente sur ALPES. Caméra, vitesse vers 80-88 km/h, chute dans un sapin
+   (« À tester » 1 à 4). C'est ce qui change le plus le ressenti.
+2. **Mode Sans fin** : carte MODE de l'accueil → SANS FIN. La piste se construit sans à-coup, de plus en plus
+   rapide, trois vies, écran de fin (« À tester » 13 et 14).
+3. **Cartes et nuit** : MAPS → FORÊT puis NUIT, en Descente et en Sans fin ; PARAMÈTRES → Jour / nuit
+   (« À tester » 15 à 17).
+4. **Sons**, avec un casque : glisse, carre, saut, réception, pièces ; PARAMÈTRES → Volume des sons (« À tester » 18).
+5. **Sur téléphone** (build Android ou Unity Remote) : fluidité, qualité MOYENNE par défaut, lisibilité du HUD,
+   Profiler si possible (« À tester » 6 et 19).
+
+Puis le reste de « À tester en priorité dans Unity » (rendu, grabs, riders, interface). Chaque point dit quoi
+regarder, quels réglages changer et quoi me signaler.
+
+### 3. Blocages et ce que vous devez faire
+
+- **Unity** : je ne peux pas le lancer. Les scripts du jeu sont compilés contre les assemblies de référence de Unity,
+  et les scripts de l'éditeur avec les DLL de Unity 2021.3 (deux API plus récentes y sont signalées à tort), mais ni
+  la scène ni le rendu n'ont été vus pour de vrai. En cas de souci, la console Unity l'indique souvent (messages
+  « [SnowRush] ») : copiez-la-moi.
+- **Réseau** : seul Poly Haven était joignable. Kenney, Quaternius, ambientCG, Freesound, OpenGameArt et poly.pizza
+  étaient bloqués : décor, accessoires et sons ont été faits par code. Ce que vous pouvez télécharger vous-même
+  (CC0 uniquement) est listé dans « Bloqué / à faire de votre côté », en bas.
+- **Aucune tâche abandonnée** cette nuit : aucune n'a échoué trois fois.
+- Rien de payant, de publicitaire ni de multijoueur n'a été ajouté ; ce qui n'existe pas reste « BIENTÔT ».
+
+### 4. Prochaines étapes conseillées
+
+1. Vos retours sur la sensation (caméra, vitesse, difficulté de FORÊT, nuit) : les réglages sont dans « À tester ».
+2. Mesures sur téléphone (Profiler) et ajustement des niveaux de qualité selon les appareils.
+3. Sons définitifs et musique (enregistrements CC0), retour haptique.
+4. Arche d'arrivée et tremplins définitifs, décor propre à chaque carte (chalets, remontées mécaniques).
+5. Carte GRAND SOMMET (pente raide, poudreuse), puis missions renouvelables et autres catégories de
+   personnalisation (Phase 3 de la feuille de route).
+
 ## Pour reprendre (autre session)
 
 1. `git fetch origin nuit/2026-12-08 && git checkout nuit/2026-12-08`
@@ -14,7 +75,8 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    - `dotnet run --project Tools/CoursePreview -- carte.png 0 1500 2 foret descente` (piste générée d'une carte vue de
      dessus, à regarder ; `alpes`, `foret` ou `nuit` ; `descente` ajoute la ligne d'arrivée) ;
    - les scripts Editor ne sont compilables qu'avec les DLL de Unity (vérification faite dans le bac à sable de la session).
-3. Reprendre à la première ligne non cochée de « Suite prévue », en bas de ce fichier.
+3. La mission de nuit est terminée (tout est coché dans « Suite prévue », en bas) : continuer avec les « Prochaines
+   étapes conseillées » du bilan ci-dessus, ou avec les retours de tests.
 4. Règles : petits commits poussés sur `nuit/2026-12-08`, ce journal mis à jour à chaque commit, rien de faux
    présenté comme réel (« BIENTÔT »), pas de paiement, pas de pub, ressources CC0 notées dans `CREDITS.md`.
 
@@ -39,24 +101,25 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 
 | # | Commit | Contenu | Comment le vérifier dans Unity |
 |---|---|---|---|
-| 1 | Caméra proche et basse, caméra de chute, vitesse plafonnée vers 85 km/h | Étape A1-A3 ci-dessous | « À tester » 1 à 4 |
-| 2 | Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
-| 3 | Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
-| 4 | Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
-| 5 | Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
-| 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
-| 7 | Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
-| 8 | Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
-| 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | « À tester » 13 |
-| 10 | Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
-| 11 | Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
-| 12 | Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
-| 13 | Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
-| 14 | Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
-| 15 | Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
-| 16 | Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, départ, arrivée, boutons), volume réglable | Étape G1 ci-dessous | « À tester » 18 |
-| 17 | Optimisation mobile : textes de l'interface gardés en cache (plus de déchets à chaque image), paragraphes découpés une fois, pièces lointaines non animées | Étape G2 ci-dessous | « À tester » 19 |
-| 18 | Nettoyage : départ de la piste défini à un seul endroit, code mort retiré, ligne « Sons » dans les crédits du jeu ; README, architecture (performances mobiles), feuille de route | Étape G3 ci-dessous | « À tester » 19 (écran CRÉDITS) |
+| 1 | `6ac5a03` Caméra proche et basse, caméra de chute, vitesse plafonnée vers 85 km/h | Étape A1-A3 ci-dessous | « À tester » 1 à 4 |
+| 2 | `7157c90` Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
+| 3 | `6691c73` Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
+| 4 | `d4c5e73` Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
+| 5 | `5167af7` Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
+| 6 | `376833f` Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
+| 7 | `7a28af5` Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
+| 8 | `1b7d68d` Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
+| 9 | `b417618` Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | « À tester » 13 |
+| 10 | `25c28c9` Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
+| 11 | `c6be003` Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
+| 12 | `f94f2ee` Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
+| 13 | `7b35ce1` Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
+| 14 | `ab58aaa` Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
+| 15 | `a74dc7f` Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
+| 16 | `e565e5f` Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, départ, arrivée, boutons), volume réglable | Étape G1 ci-dessous | « À tester » 18 |
+| 17 | `86513f9` Optimisation mobile : textes de l'interface gardés en cache (plus de déchets à chaque image), paragraphes découpés une fois, pièces lointaines non animées | Étape G2 ci-dessous | « À tester » 19 |
+| 18 | `850955d` Nettoyage : départ de la piste défini à un seul endroit, code mort retiré, ligne « Sons » dans les crédits du jeu ; README, architecture (performances mobiles), feuille de route | Étape G3 ci-dessous | « À tester » 19 (écran CRÉDITS) |
+| 19 | (dernier commit) Bilan de fin de mission en tête de ce journal | « Bilan de la nuit » | — |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -637,6 +700,14 @@ ajouts de cette nuit :
 
 ## Bloqué / à faire de votre côté
 
+- **À chaque mise à jour** (`git pull`) : Snow Rush → Setup → 2. Générer la scène d'essai. La scène n'est pas
+  versionnée ; c'est cette commande qui ajoute les nouveaux objets (sons, projecteurs, piste générée, arche…).
+- **Tests dans Unity et sur téléphone** : rien n'a pu être lancé cette nuit ; suivre « À tester en premier » dans le
+  bilan en tête de ce journal, et me renvoyer la console Unity en cas d'erreur.
+- **Décor définitif (facultatif)** : l'arche d'arrivée et les tremplins sont encore des formes simples, et il n'y a
+  ni chalet ni remontée mécanique. Les sites de modèles CC0 (kenney.nl, quaternius.com) étaient bloqués : si vous
+  trouvez des modèles qui vous plaisent **en CC0**, déposez-les dans `Assets/SnowRush/Art/ThirdParty/<site>/` et
+  dites-moi lesquels : je les brancherai et je les noterai dans `CREDITS.md` (source et licence).
 - **Sons définitifs (facultatif)** : le réseau de la session bloque Freesound, Kenney et OpenGameArt ; les sons
   actuels sont calculés par code (provisoires, sans licence). Pour de vrais enregistrements, à télécharger de votre
   côté, en CC0 uniquement : Kenney « Impact Sounds » et « Interface Sounds » (kenney.nl, CC0), et sur freesound.org
@@ -661,8 +732,8 @@ ajouts de cette nuit :
   - [x] F2 projecteurs : `Level/Floodlights.cs`, `Level/FloodlightMast.cs`, `Level/FloodlightMeshes.cs`, `Editor/FloodlightBuilder.cs`, shaders
   - [x] F3 maps Forêt et Nuit jouables : `Simulation/MapCatalog.cs`, `DescentGame` (carte, Descente avec arrivée), records par carte, écran MAPS
   - [x] F4 génération de la scène (arche d'arrivée de la piste générée), documentation, journal
-- [ ] G Sons générés, optimisation, nettoyage, documentation
+- [x] G Sons générés, optimisation, nettoyage, documentation
   - [x] G1 sons provisoires calculés par code : `Simulation/SoundSynth.cs`, `Runtime/Audio/GameAudio.cs`, réglage du volume
   - [x] G2 optimisation mobile : `UI/UiFormat.cs`, `UI/UiTextWrap.cs` (caches des textes), `CoinField` (pièces lointaines)
   - [x] G3 nettoyage du code et documentation : départ de piste unique, code mort retiré, crédits, README, architecture
-  - [ ] Fin de mission : bilan de la nuit en tête de ce journal
+  - [x] Fin de mission : bilan de la nuit en tête de ce journal
