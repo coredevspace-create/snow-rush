@@ -41,7 +41,7 @@ namespace SnowRush.Player
         [SerializeField] private float killHeight = -2000f;
 
         private SnowboardPhysics _sim;
-        private UnityGroundProbe _probe;
+        private RiderGroundProbe _probe;
         private float _accumulator;
         private Vector3 _prevSimPos, _currSimPos;
         private readonly Collider[] _overlaps = new Collider[8];
@@ -70,6 +70,10 @@ namespace SnowRush.Player
         public bool IsGrounded => _sim.Phase == RiderPhase.Grounded;
         public bool IsAirborne => _sim.Phase == RiderPhase.Airborne;
         public bool IsCrashed => _sim.Phase == RiderPhase.Crashed;
+        /// <summary>Juste après un départ ou une réapparition : le rider ne peut pas tomber.</summary>
+        public bool IsImmune => _sim.IsImmune;
+        /// <summary>Nombre de fois où la neige calculée de la piste générée a remplacé un raycast qui ne la trouvait pas.</summary>
+        public int GroundFallbackCount => _probe.FallbackCount;
 
         public event Action<JumpInfo> Jumped;
         public event Action<LandingResult> Landed;
@@ -93,7 +97,7 @@ namespace SnowRush.Player
                 physicsSettings = ScriptableObject.CreateInstance<SnowboardPhysicsSettings>();
             }
 
-            _probe = new UnityGroundProbe(groundMask);
+            _probe = new RiderGroundProbe(groundMask);
 #if UNITY_EDITOR
             // En éditeur, on travaille directement sur l'asset : les réglages modifiés en Play Mode s'appliquent en direct.
             var cfg = physicsSettings.Config;
@@ -134,6 +138,19 @@ namespace SnowRush.Player
             Restarted?.Invoke();
             Respawned?.Invoke();
         }
+
+        /// <summary>
+        /// Neige de secours sous le rider (piste générée : <see cref="CourseGround"/>) ; null sur la piste faite à la main.
+        /// <paramref name="describe"/> décrit, pour la Console, l'état de la piste là où le raycast a manqué la neige.
+        /// </summary>
+        public void SetGroundFallback(IGroundProbe fallback, Func<Vector3, string> describe = null)
+        {
+            GroundFallback = fallback;
+            _probe.SetFallback(fallback, describe);
+        }
+
+        /// <summary>Neige de secours en cours (voir <see cref="SetGroundFallback"/>) ; null sur la piste faite à la main.</summary>
+        public IGroundProbe GroundFallback { get; private set; }
 
         /// <summary>Plafond de vitesse : utilisé par les modes de jeu pour la difficulté progressive.</summary>
         public void SetSpeedCap(float metersPerSecond) => _sim.SpeedCap = metersPerSecond;
@@ -185,7 +202,7 @@ namespace SnowRush.Player
 
         private void CheckObstacles()
         {
-            if (_sim.Phase == RiderPhase.Crashed) return;
+            if (_sim.Phase == RiderPhase.Crashed || _sim.IsImmune) return;
             Vector3 up = Vector3.up;
             Vector3 p0 = _currSimPos + up * (bodyRadius + 0.15f);
             Vector3 p1 = _currSimPos + up * Mathf.Max(bodyRadius + 0.2f, bodyHeight - bodyRadius);

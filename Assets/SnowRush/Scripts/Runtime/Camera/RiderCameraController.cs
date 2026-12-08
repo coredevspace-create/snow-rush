@@ -281,6 +281,12 @@ namespace SnowRush.CameraSystem
                 if (IsRider(hit.collider) || IsSoftDecor(hit.collider)) continue;
                 if (hit.point.y > y) { y = hit.point.y; found = true; }
             }
+            // Piste générée : la neige calculée compte aussi (la caméra ne descend jamais sous la piste).
+            if (target != null && target.GroundFallback is CourseGround snow)
+            {
+                float h = snow.HeightAt(p.x, p.z);
+                if (!found || h > y) { y = h; found = true; }
+            }
             return found;
         }
 

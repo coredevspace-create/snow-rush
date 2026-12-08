@@ -96,6 +96,13 @@ namespace SnowRush.Simulation
         public CrashReason LastCrashReason { get; private set; }
 
         /// <summary>
+        /// Temps restant (s) pendant lequel le rider ne peut pas tomber (départ, réapparition) : voir
+        /// <see cref="SnowboardPhysicsConfig.RespawnImmunity"/>.
+        /// </summary>
+        public float CrashImmunity { get; private set; }
+        public bool IsImmune => CrashImmunity > 0f;
+
+        /// <summary>
         /// Cap de l'axe de la piste (radians, 0 = +Z). Le cap du rider est limité autour de cet axe
         /// et y revient doucement sans commande. Défini par le niveau / le segment de piste courant.
         /// </summary>
@@ -126,6 +133,7 @@ namespace SnowRush.Simulation
             _timeSinceGrounded = 0f;
             LeanAngle = CarveIntensity = SkidIntensity = BrakeIntensity = 0f;
             Velocity = HeadingDirection * initialSpeed;
+            CrashImmunity = MathF.Max(0f, _cfg.RespawnImmunity);
 
             if (_probe.Cast(position + SimMath.Up * _cfg.ProbeHeight, -SimMath.Up, _cfg.ProbeHeight + 50f, out var hit))
             {
@@ -142,10 +150,13 @@ namespace SnowRush.Simulation
             }
         }
 
-        /// <summary>Provoque une chute (collision avec un obstacle, sortie de piste...).</summary>
-        public void Crash(CrashReason reason)
+        /// <summary>
+        /// Provoque une chute (collision avec un obstacle, sortie de piste...). Sans effet pendant l'immunité du départ ou
+        /// d'une réapparition. Renvoie vrai si le rider tombe.
+        /// </summary>
+        public bool Crash(CrashReason reason)
         {
-            if (Phase == RiderPhase.Crashed) return;
+            if (Phase == RiderPhase.Crashed || IsImmune) return false;
             LastCrashReason = reason;
             if (reason == CrashReason.Obstacle)
             {
@@ -154,6 +165,7 @@ namespace SnowRush.Simulation
             }
             SetPhase(RiderPhase.Crashed);
             Crashed?.Invoke(reason);
+            return true;
         }
 
         /// <summary>Mémorise une demande de saut (prise en compte au prochain pas).</summary>
@@ -164,6 +176,7 @@ namespace SnowRush.Simulation
         {
             if (dt <= 0f) return;
             TimeInPhase += dt;
+            if (CrashImmunity > 0f) CrashImmunity = MathF.Max(0f, CrashImmunity - dt);
             if (_ignoreGroundTimer > 0f) _ignoreGroundTimer -= dt;
 
             if (input.JumpPressed) _jumpBufferTimer = _cfg.JumpBufferTime;
@@ -391,6 +404,8 @@ namespace SnowRush.Simulation
             if (Vector3.Dot(Velocity, hit.Normal) >= 0f) return;       // on s'éloigne de la surface
 
             var result = LandingEvaluator.Evaluate(Air, TimeInPhase, Velocity, hit.Normal, _cfg);
+            // Juste après un départ ou une réapparition, une réception ratée ne fait pas tomber.
+            if (result.Quality == LandingQuality.Crash && IsImmune) result.Quality = LandingQuality.Sloppy;
 
             // Conversion de la vitesse : on garde la composante tangente plus une partie de l'impact
             // (une réception dans la pente "relance" le rider).

@@ -397,8 +397,9 @@ namespace SnowRush.Simulation.Tests
         public void Obstacle_Crash_SlowsRiderToStop()
         {
             var ground = HeightfieldProbe.Slope(12f);
-            var sim = Create(ground, out _, speed: 20f);
-            sim.Crash(CrashReason.Obstacle);
+            var sim = Create(ground, out var cfg, speed: 20f);
+            Run(sim, cfg.RespawnImmunity + 0.05f); // après l'immunité du départ
+            Assert.IsTrue(sim.Crash(CrashReason.Obstacle));
             Run(sim, 3f);
             Assert.AreEqual(RiderPhase.Crashed, sim.Phase);
             Assert.Less(sim.Speed, 1.5f);

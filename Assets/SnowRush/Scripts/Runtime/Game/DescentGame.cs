@@ -452,6 +452,9 @@ namespace SnowRush.Game
                 if (generated) ApplyCourse();
                 endless.Visible = generated;
                 endless.Streaming = generated;
+                // Sur la piste générée, la neige calculée reste sous le rider en secours : il ne peut pas la traverser.
+                if (generated) player.SetGroundFallback(endless.Ground, endless.DescribeGround);
+                else player.SetGroundFallback(null);
             }
             if (descenteObjects != null)
             {
@@ -535,14 +538,25 @@ namespace SnowRush.Game
             if (z - EndlessTrack.StartZ >= FinishDistance) EnterFinished();
         }
 
-        /// <summary>Trop loin de l'axe (la piste détaillée s'arrête) ou passé sous le terrain : chute, puis réapparition.</summary>
+        /// <summary>
+        /// Trop loin de l'axe (la piste détaillée s'arrête) : chute, puis réapparition. Passé sous la neige (ce que la neige
+        /// de secours empêche ; filet de sécurité) : le rider est reposé dessus, sans chute ni vie perdue.
+        /// </summary>
         private void CheckOutOfBounds(Vector3 p, float x, float z)
         {
             var course = endless.Course;
             float limit = Mathf.Min(endlessOutOfBounds, course.Config.MeshHalfWidth - 8f);
-            bool outside = Mathf.Abs(x - course.CenterX(z)) > limit;
-            bool underground = p.y < endless.SurfacePoint(x, z).y - 12f;
-            if (outside || underground) player.Simulation.Crash(CrashReason.OutOfBounds);
+            if (Mathf.Abs(x - course.CenterX(z)) > limit)
+            {
+                player.Simulation.Crash(CrashReason.OutOfBounds);
+                return;
+            }
+            Vector3 snow = endless.SurfacePoint(x, z);
+            if (p.y > snow.y - 1.5f) return;
+            Debug.LogWarning($"[SnowRush] Rider passé sous la neige de la piste générée ({p.y - snow.y:0.0} m) à z = {z:0} : " +
+                             "reposé sur la neige. " + endless.DescribeGround(p));
+            player.ResetAt(endless.GroundPoint(x, z) + Vector3.up * 0.1f, player.Simulation.Heading,
+                           Mathf.Max(player.Speed, startSpeed));
         }
 
         // ------------------------------------------------------------------ Événements du rider

@@ -76,6 +76,8 @@ namespace SnowRush.Level
         [SerializeField] private Vector2 kickerCoinSpeed = new Vector2(17f, 23f);
 
         private EndlessCourse _course;
+        private CourseGround _ground;
+        private bool _syncPending;
         private float _focusZ = StartZ;
         private bool _initialized;
         private bool _visible = true;
@@ -123,8 +125,23 @@ namespace SnowRush.Level
         /// <summary>Nombre de segments détaillés actuellement construits.</summary>
         public int SegmentCount => _segments.Count;
 
-        /// <summary>Point de départ (monde), posé sur la neige.</summary>
-        public Vector3 StartPosition => SurfacePoint(Course.CenterX(StartZ), StartZ) + Vector3.up * 0.3f;
+        /// <summary>Point de départ (monde) : sur l'axe, posé sur la neige par un raycast (<see cref="GroundPoint"/>).</summary>
+        public Vector3 StartPosition => GroundPoint(Course.CenterX(StartZ), StartZ) + Vector3.up * 0.1f;
+
+        /// <summary>
+        /// Neige de la piste calculée par sa fonction de hauteur, dans le monde : sol de secours du rider (il ne peut pas
+        /// passer à travers la piste, même si un collider de segment manque) et de la caméra.
+        /// </summary>
+        public CourseGround Ground
+        {
+            get
+            {
+                _ground ??= new CourseGround(Course, transform.position.ToNumerics());
+                _ground.Course = Course;
+                _ground.Origin = transform.position.ToNumerics();
+                return _ground;
+            }
+        }
 
         public float StartHeading => Course.Heading(StartZ);
 
@@ -144,6 +161,7 @@ namespace SnowRush.Level
                 _lightRoot.gameObject.SetActive(value);
                 _finishRoot.gameObject.SetActive(value);
                 if (coins != null) coins.gameObject.SetActive(value);
+                if (value) _syncPending = true; // colliders des segments recréés à l'activation
             }
         }
 
@@ -152,9 +170,50 @@ namespace SnowRush.Level
         public float LocalX(Vector3 world) => world.x - transform.position.x;
         public float LocalZ(Vector3 world) => world.z - transform.position.z;
 
-        /// <summary>Point du terrain en coordonnées monde.</summary>
+        /// <summary>Point du terrain en coordonnées monde (calculé, sans raycast).</summary>
         public Vector3 SurfacePoint(float localX, float localZ)
             => transform.position + new Vector3(localX, Course.Height(localX, localZ), localZ);
+
+        /// <summary>
+        /// Point de la neige (monde) à la verticale d'un point du parcours : raycast vers le bas sur le collider du segment ;
+        /// s'il ne trouve pas la neige à moins de 30 cm de la neige calculée, c'est la neige calculée.
+        /// </summary>
+        public Vector3 GroundPoint(float localX, float localZ)
+        {
+            Vector3 snow = SurfacePoint(localX, localZ);
+            SyncColliders();
+            int index = EndlessCourse.SegmentIndex(localZ, Course.SegmentLength);
+            if (_segments.TryGetValue(index, out var section) && section.Collider != null && section.Collider.sharedMesh != null
+                && section.Collider.Raycast(new Ray(snow + Vector3.up * 20f, Vector3.down), out var hit, 40f)
+                && Mathf.Abs(hit.point.y - snow.y) < 0.3f)
+                return hit.point;
+            return snow;
+        }
+
+        /// <summary>
+        /// État du segment sous un point du monde, pour la Console (quand le raycast du rider ne trouve pas la neige).
+        /// </summary>
+        public string DescribeGround(Vector3 world)
+        {
+            float z = LocalZ(world);
+            int index = EndlessCourse.SegmentIndex(z, Course.SegmentLength);
+            if (!_segments.TryGetValue(index, out var s))
+                return $"Segment {index} : pas construit ({_segments.Count} segments construits, rider à z = {FocusZ:0}).";
+            var col = s.Collider;
+            Vector3 expected = transform.position + new Vector3(0f, Course.BaseHeight(index * Course.SegmentLength), index * Course.SegmentLength);
+            string state = $"Segment {index} : objet {(s.Go.activeInHierarchy ? "actif" : "INACTIF")}, placé à " +
+                           $"{s.Go.transform.position} (attendu {expected})";
+            if (col == null) return state + ", sans collider.";
+            var mesh = col.sharedMesh;
+            state += $", collider {(col.enabled ? "activé" : "DÉSACTIVÉ")}, maillage du collider " +
+                     $"{(mesh == null ? "AUCUN" : mesh.vertexCount + " sommets")}, bornes du collider " +
+                     $"y {col.bounds.min.y:0.0}..{col.bounds.max.y:0.0}, z {col.bounds.min.z:0.0}..{col.bounds.max.z:0.0}";
+            var ray = new Ray(new Vector3(world.x, world.y + 20f, world.z), Vector3.down);
+            state += col.Raycast(ray, out var hit, 60f)
+                ? $" ; Collider.Raycast le touche à y = {hit.point.y:0.00}."
+                : " ; Collider.Raycast ne le touche pas.";
+            return state;
+        }
 
         // ------------------------------------------------------------------ Cycle de vie
 
@@ -164,6 +223,18 @@ namespace SnowRush.Level
         {
             if (!Streaming || !_visible) return;
             Stream(segmentsPerFrame, 1, 2);
+            SyncColliders();
+        }
+
+        /// <summary>
+        /// Après la construction de segments : la physique prend en compte tout de suite leur position et leur collider
+        /// (sinon un raycast pourrait ne pas les voir avant le prochain pas de physique).
+        /// </summary>
+        private void SyncColliders()
+        {
+            if (!_syncPending) return;
+            _syncPending = false;
+            Physics.SyncTransforms();
         }
 
         private void OnDestroy()
@@ -187,6 +258,7 @@ namespace SnowRush.Level
             foreach (int k in keys) ReleaseSegment(k);
             if (coins != null) coins.ReleaseAll();
             Stream(0, 1, 2);
+            SyncColliders();
             _pristine = true;
         }
 
@@ -204,6 +276,7 @@ namespace SnowRush.Level
             foreach (int k in keys) ReleaseChunk(k);
             if (coins != null) coins.ReleaseAll();
             _course = new EndlessCourse(courseSeed, config);
+            if (_ground != null) _ground.Course = _course;
             BuildGrids();
             BuildFinish();
             CoinsOnCourse = _course.CountCoins(CoinField.CoinsPerKicker);
@@ -371,6 +444,7 @@ namespace SnowRush.Level
             _segmentGrid.Fill(Course, section, z0, transform.position);
             section.Go.name = "Segment " + index;
             section.Go.SetActive(true);
+            AttachCollider(section);
             _segments[index] = section;
 
             Course.Generate(index, _content);
@@ -397,8 +471,24 @@ namespace SnowRush.Level
             foreach (var item in section.Items) item.Pool.Release(item.Go);
             section.Items.Clear();
             if (coins != null) coins.ReleaseGroup(index);
+            // Collider vidé avant de rendre le segment : recyclé, il ne garde jamais son ancienne forme, même un instant.
+            if (section.Collider != null) section.Collider.sharedMesh = null;
             section.Go.SetActive(false);
             _freeSegments.Push(section);
+        }
+
+        /// <summary>
+        /// Donne au collider du segment son maillage une fois l'objet actif et placé. Assigner le maillage d'un collider
+        /// dont l'objet est inactif, puis l'activer, est la façon de faire suspectée de la chute au départ (raycasts du rider
+        /// qui ne trouvaient plus la neige) : ce n'est plus jamais fait. La physique est synchronisée avant les raycasts
+        /// suivants (<see cref="SyncColliders"/>).
+        /// </summary>
+        private void AttachCollider(Section section)
+        {
+            if (section.Collider == null) return;
+            section.Collider.sharedMesh = null;
+            section.Collider.sharedMesh = section.Mesh;
+            _syncPending = true;
         }
 
         private void BuildChunk(int index)
@@ -434,6 +524,7 @@ namespace SnowRush.Level
             {
                 renderer.sharedMaterial = snowMaterial;
                 section.Collider = go.AddComponent<MeshCollider>();
+                section.Collider.sharedMesh = null; // maillage donné une fois le segment actif et rempli (AttachCollider)
                 go.AddComponent<SnowSurface>();
                 if (sparkleOverlay != null) go.AddComponent<SnowSparkle>().Overlay = sparkleOverlay;
             }
@@ -728,11 +819,6 @@ namespace SnowRush.Level
                 if (fresh) mesh.SetTriangles(_triangles, 0, false);
                 mesh.RecalculateBounds();
                 section.Go.transform.position = origin + new Vector3(0f, baseY, z0);
-                if (section.Collider != null)
-                {
-                    section.Collider.sharedMesh = null;
-                    section.Collider.sharedMesh = mesh;
-                }
             }
         }
     }

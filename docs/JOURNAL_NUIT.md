@@ -12,7 +12,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste. Icônes, coffres, planches et logo ont un
   vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
-- **Temps 2 commencé** (autonomie totale).
+- **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ). Suivant : P1e, puis P1b, P1c, P1d.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -104,7 +104,64 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 |---|---|---|
 | 1 | `a5b4d2e` | Temps 1 : branche créée, journal de la nuit 1 archivé, liste des 25 images et dossier de dépôt |
 | 2 | `c54a8fa` | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
-| 3 | (ce commit) | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
+| 3 | `719c271` | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
+| 4 | (ce commit) | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
+
+## P1a : chute au départ (diagnostic et correction)
+
+**Ce que montrent les captures** (FORÊT, Sans fin, de nuit) :
+
+- Au menu, le rider est posé sur la neige : Y = -0,375 à Z = 8, incliné de 4,6° (la pente du départ). Le raycast du
+  départ a donc trouvé la neige.
+- En course, à 6,4 s : Y = -4,37 à Z = 15,2, à plat (en l'air), 2 vies perdues, record de la carte 11 points pour 12 m.
+  La neige est à -1,0 m à cet endroit : le rider est 3,4 m dessous.
+- Les chiffres collent exactement à une **chute libre dès le départ, recommencée à chaque réapparition** : chute
+  d'environ 1,2 s jusqu'à 12 m sous la neige (sortie de piste), réapparition 1,6 s plus tard au point de départ, et ainsi
+  de suite. 6,4 s correspond à 0,7 s après la 2e réapparition. Le compteur (35 km/h) affiche bien la vitesse d'un rider
+  en l'air.
+- La Descente des ALPES (piste faite à la main) marche : 11 descentes terminées, 13,7 km. Seule la piste générée
+  (Sans fin de toutes les cartes, Descentes FORÊT et NUIT) est touchée, et elle ne l'a jamais été que par ce chemin.
+
+**Conclusion** : sur la piste générée, les raycasts du rider ne trouvent plus la neige après le départ, alors qu'ils la
+trouvaient au menu, dans l'image même où les segments venaient d'être construits. Ce qui distingue la piste générée de
+la piste faite à la main : ses segments sont des objets recyclés dont le collider recevait son maillage **pendant que
+l'objet était inactif**, puis l'objet était activé. C'est la cause la plus probable ; Unity n'étant pas disponible ici,
+elle n'a pas pu être observée directement.
+
+Les autres pistes ont été vérifiées et écartées : ordre des sommets (faces vers le haut, comme la piste des Alpes),
+couches et masques (« Everything »), aucun objet de la piste marqué obstacle, aucun script qui déplace ou désactive les
+segments, aucun réglage de la physique modifié par le projet, simulation sans Unity correcte (aucune chute).
+Le Player Controller désactivé au menu est voulu : le rider est tenu immobile au départ, et il est réactivé au top
+départ (la capture en course le montre coché). Kill Height = -Infinity est voulu sur la piste générée, qui descend
+sans fin ; la sortie de piste y est surveillée par le jeu.
+
+**Corrections (plusieurs protections indépendantes)** :
+
+1. Collider des segments : maillage donné une fois l'objet actif et placé, vidé quand le segment retourne à la réserve,
+   puis `Physics.SyncTransforms()` avant les raycasts suivants (`EndlessTrack.AttachCollider`, `SyncColliders`).
+2. Neige de secours : sur la piste générée, le sol du rider est le raycast Unity, plus la neige calculée par la
+   fonction de hauteur de la piste (`CourseGround`, code pur). Si le raycast passe là où la neige devrait être sans
+   rien toucher, la neige calculée le remplace (`RiderGroundProbe`) : le rider ne peut plus traverser la piste. Coût
+   mesuré : 3,5 µs par rayon (moins de 0,1 ms par image). La caméra s'en sert aussi pour ne jamais passer sous la neige.
+3. Départ posé par raycast vers le sol (`EndlessTrack.GroundPoint`), avec la neige calculée si le raycast ne la trouve
+   pas.
+4. Immunité de 1,5 s après chaque départ et chaque réapparition (`SnowboardPhysicsConfig.RespawnImmunity`) : ni choc,
+   ni obstacle, ni réception ratée ne font tomber.
+5. Filet de sécurité : un rider passé sous la neige est reposé dessus, sans chute ni vie perdue (au lieu de tomber
+   jusqu'à 12 m plus bas).
+6. Diagnostic : chaque fois que la neige de secours sert, la Console l'écrit (au plus toutes les 20 s) avec l'état du
+   segment concerné (actif ou non, collider, maillage, bornes, `Collider.Raycast`). C'est ce message qui confirmera
+   la cause dans Unity.
+
+**Tests** :
+
+- Sans Unity (`dotnet test Tools/SimulationTests`) : pour chaque carte et chaque mode joués sur la piste générée
+  (ALPES Sans fin, FORÊT Sans fin et Descente, NUIT Sans fin et Descente), le rider est posé sur la neige au départ, y
+  reste 4 s sans chute ni passage sous la neige, et de même après une réapparition. Plus : rayons contre la neige
+  calculée, immunité (choc ignoré puis de nouveau actif, réception très dure sans chute pendant l'immunité).
+- Dans Unity (Test Runner, EditMode, `SnowRush.Unity.Tests`) : pour les mêmes cartes et modes, un raycast Unity
+  trouve la neige sous le départ juste après la construction, après un pas de physique et après le recyclage des
+  segments. Ces tests ne tournent que dans Unity : c'est eux qui vérifient la cause.
 
 ## Décisions
 
@@ -126,7 +183,17 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 
 ## À tester dans Unity
 
-Rien pour l'instant : aucun changement de code.
+**P1a, chute au départ (priorité)** :
+
+1. Récupérer la branche, laisser Unity recompiler. Pas besoin de régénérer la scène pour cette correction.
+2. Window > General > Test Runner > EditMode > `SnowRush.Unity.Tests` > Run All : les 5 tests
+   `Ground_…` doivent être verts. Si l'un est rouge, son message décrit ce que Unity voit du segment : me le copier.
+3. Jouer FORÊT en Sans fin (puis NUIT, ALPES Sans fin, et les Descentes FORÊT et NUIT) : le rider part et descend
+   normalement, la Console ne doit montrer aucun message « Piste générée : neige de secours utilisée… ». Si ce message
+   apparaît, le jeu reste jouable (la neige de secours a servi), mais il faut me copier le message : il dit pourquoi
+   le collider n'a pas été trouvé.
+4. Réglage : dans `Assets/SnowRush/Settings/Gameplay/SnowboardPhysics_Default`, « Respawn Immunity » doit valoir 1,5.
+   S'il vaut 0, le mettre à 1,5.
 
 ## Bloqué
 

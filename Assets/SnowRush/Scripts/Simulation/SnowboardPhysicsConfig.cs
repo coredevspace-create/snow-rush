@@ -143,6 +143,11 @@ namespace SnowRush.Simulation
         // ---------------------------------------------------------------- Chute
         /// <summary>Décélération (1/s) pendant la glissade après une chute.</summary>
         public float CrashSlideDamping = 2.5f;
+        /// <summary>
+        /// Après un départ ou une réapparition, durée (s) pendant laquelle le rider ne peut pas tomber : une réception
+        /// ratée devient une réception approximative, les chocs (obstacle, sortie de piste) sont ignorés.
+        /// </summary>
+        public float RespawnImmunity = 1.5f;
 
         // ---------------------------------------------------------------- Surfaces
         public float PowderFrictionMultiplier = 2.2f;
