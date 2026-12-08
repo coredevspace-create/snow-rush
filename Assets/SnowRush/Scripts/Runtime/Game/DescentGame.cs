@@ -146,6 +146,8 @@ namespace SnowRush.Game
 
         public event Action<TrickAward> TrickLanded;
         public event Action Crashed;
+        /// <summary>Pièce ramassée pendant la course (son, effets).</summary>
+        public event Action CoinCollected;
 
         private Vector3 _startPosition;
         private float _startHeading;
@@ -574,7 +576,9 @@ namespace SnowRush.Game
 
         private void OnCoin()
         {
-            if (Phase == GamePhase.Running) Score.OnCoin();
+            if (Phase != GamePhase.Running) return;
+            Score.OnCoin();
+            CoinCollected?.Invoke();
         }
     }
 }

@@ -435,8 +435,10 @@ namespace SnowRush.UI
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1280f);
             var names = s.QualityNames;
             bool hasQuality = names != null && names.Length > 0;
-            float rowH = 104f;
-            float panelH = 2f * 30f + rowH * (hasQuality ? 6 : 5);
+            int rows = hasQuality ? 7 : 6;
+            // Hauteur des lignes : tout tient à l'écran avec les boutons du bas (1080 unités de haut).
+            float rowH = Mathf.Min(104f, (safe.height - 150f - 60f - 30f - 96f - 60f) / rows);
+            float panelH = 2f * 30f + rowH * rows;
             var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 150f, total, panelH);
             UiKit.Panel(ui, panel, 34f);
             float x = panel.x + 44f, labelW = 470f, cx = x + labelW, cw = panel.xMax - 44f - cx;
@@ -477,6 +479,12 @@ namespace SnowRush.UI
             if (dayPick != dayNight) { p.DayNight = (TimeOfDayMode)dayPick; changed = true; }
             y += rowH;
 
+            Label(ui, x, y, rowH, "Volume des sons");
+            int sound = Mathf.Clamp(p.SoundLevel, 0, SoundLabels.Length - 1);
+            int soundPick = Segmented(ui, "set_sound", new Rect(cx, y + 14f, cw, rowH - 28f), SoundLabels, sound);
+            if (soundPick != sound) { p.SoundLevel = soundPick; changed = true; }
+            y += rowH;
+
             Label(ui, x, y, rowH, "Caméra");
             int view = Segmented(ui, "set_camera", new Rect(cx, y + 14f, cw, rowH - 28f), new[] { "NORMALE", "PROCHE", "LARGE" }, p.CameraView);
             if (view != p.CameraView) { p.CameraView = view; changed = true; }
@@ -504,6 +512,9 @@ namespace SnowRush.UI
             ui.Text(new Rect(panel.x + 380f, by, panel.width - 860f, 96f), "Snow Rush " + s.Version, 28f, UiTheme.TextDim, UiFont.SemiBold,
                     UiAlign.Center);
         }
+
+        /// <summary>Niveaux de <see cref="PlayerProfile.SoundLevel"/>.</summary>
+        private static readonly string[] SoundLabels = { "COUPÉ", "FAIBLE", "MOYEN", "FORT" };
 
         private static void Label(UiCanvas ui, float x, float y, float h, string text, string hint = null)
         {

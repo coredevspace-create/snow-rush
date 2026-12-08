@@ -9,7 +9,8 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 > Mode **Sans fin** (carte du mode sur l'accueil → SANS FIN) : piste générée à l'infini par segments, de plus en plus
 > rapide et chargée, combo x1/x2/x3/x5/x10, trois vies, record de distance.
 > Cycle jour/nuit selon l'heure du téléphone (ou toujours jour / toujours nuit), ciel étoilé et projecteurs de piste
-> la nuit ; la carte NUIT est toujours de nuit.
+> la nuit ; la carte NUIT est toujours de nuit. Sons provisoires calculés par code (glisse, carre, vent, saut,
+> réception, chute, pièces, figures, compte à rebours), volume réglable.
 > Autour : choix du mode et de la carte, personnalisation (11 planches à débloquer avec les pièces et gemmes gagnées
 > en jeu, essayées sur le rider), records par carte, succès, paramètres, crédits.
 > Le rider (modèle 3D texturé et riggé, voir [Art/Rider](Assets/SnowRush/Art/Rider/README.md)), le ciel, la neige,
@@ -118,6 +119,8 @@ La géométrie du rendu de l'interface (`UiMeshBuilder`, code pur) a ses propres
 
 Vérification rapide de compilation des scripts runtime sans Unity : `dotnet build Tools/RuntimeCompileCheck`
 (contre les assemblies de référence UnityEngine 2021.3 ; ne couvre ni URP, ni l'Input System, ni les scripts Editor).
+
+Sons du jeu en fichiers WAV, pour les écouter sans Unity : `dotnet run --project Tools/SoundPreview -- dossier`.
 
 Carte vue de dessus de la piste générée (couloir libre, tremplins, sapins, rochers, pièces, projecteurs, arrivée),
 pour régler la génération sans Unity : `dotnet run --project Tools/CoursePreview -- carte.png 0 1500 2 foret descente`

@@ -85,6 +85,7 @@ namespace SnowRush.Game
                 Mode = old.Mode,
                 TimeOfDay = old.TimeOfDay,
                 Map = old.Map,
+                SoundLevel = old.SoundLevel,
             };
             PlayerPrefs.DeleteKey(LegacyBestScoreKey);
             PlayerPrefs.DeleteKey(LegacyBestTimeKey);

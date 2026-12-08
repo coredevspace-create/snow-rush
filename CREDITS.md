@@ -28,6 +28,11 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
   texture de micro-facettes du scintillement générée par `Tools/ArtGen/generate_snow_sparkle.py` (bruit aléatoire).
 - Personnages : le rider de base vient de Meshy (ci-dessus) ; ses tenues sont des recolorations de sa texture
   (ci-dessus) ; bonnet et sac à dos sont modélisés par code (`Player/RiderAccessoryMeshes.cs`).
+- Ciel de nuit, lune, projecteurs (mâts, halos, faisceaux, flaques de lumière) : shaders et maillages écrits pour le
+  projet (`Shaders/SkyDayNight.shader`, `LightCone.shader`, `LampGlow.shader`, `Level/FloodlightMeshes.cs`).
+- **Sons** (glisse, carre, vent, saut, réceptions, chute, pièces, figures, compte à rebours, arrivée, boutons) :
+  calculés par le code du jeu au lancement (`Scripts/Simulation/SoundSynth.cs` : bruits filtrés et notes), aucun
+  fichier audio ni enregistrement extérieur. Pour les écouter : `dotnet run --project Tools/SoundPreview -- dossier`.
 
 ## Règles
 

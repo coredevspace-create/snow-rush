@@ -1,3 +1,4 @@
+using SnowRush.Audio;
 using SnowRush.CameraSystem;
 using SnowRush.Game;
 using SnowRush.Level;
@@ -87,6 +88,7 @@ namespace SnowRush.UI
             game.TrickLanded += OnTrick;
             game.Crashed += OnCrash;
             _subscribed = true;
+            GameAudio.EnsureFor(game); // scène générée avant les sons : ils sont ajoutés ici
             ApplySettings();
             PreviewBoard(null);
             PreviewRider(null);
@@ -299,6 +301,7 @@ namespace SnowRush.UI
             if (cameraController != null) cameraController.DistanceScale = CameraScales[Mathf.Clamp(p.CameraView, 0, CameraScales.Length - 1)];
             GraphicsQuality.Apply(p.Quality);
             if (dayNight != null) dayNight.Mode = p.DayNight;
+            AudioListener.volume = p.SoundVolume;
         }
 
         public string DayMoment => dayNight != null ? dayNight.Moment : null;

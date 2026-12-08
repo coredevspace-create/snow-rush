@@ -76,7 +76,7 @@ DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → l
 | MissionManager | ⏳ Phase 3 | — |
 | InventoryManager, ShopManager, CharacterCustomization | 🟡 planches | `BoardCatalog` (11 planches, achat avec la monnaie du jeu), `CustomizeScreen`, `Runtime/Player/BoardSkin.cs` + `BoardMesh.cs` (planche 3D et son design) ; autres catégories ⏳, achats réels ⏳ Phase 6 |
 | DayNightSystem | ✅ première version | `Simulation/DayCycle.cs` (hauteur du soleil selon la date et l'heure locales ; testé) ; `Runtime/Level/DayNightCycle.cs` (lumière, ciel `SkyDayNight.shader`, brouillard, post-traitement ; Auto / Jour / Nuit, nuit imposée par la carte) ; projecteurs : `Floodlights`, `FloodlightMast`, `FloodlightMeshes`, shaders `SnowSparkleOverlay` (flaques), `LightCone`, `LampGlow` |
-| AudioManager | ⏳ | Les événements et `CarveIntensity`/`Surface` piloteront les sons de glisse |
+| AudioManager | 🟡 sons provisoires | `Simulation/SoundSynth.cs` (sons calculés par code : bruits filtrés, boucles sans raccord par FFT, notes ; testé) ; `Runtime/Audio/GameAudio.cs` (calcul en tâche de fond, boucles glisse / carre / vent selon `Speed`, `CarveIntensity`, `Surface` et le vol, sons brefs sur les événements du rider et de la partie, clics de l'interface, pause) ; volume dans les paramètres |
 | SaveManager | 🟡 local | `Runtime/Game/ProfileStore.cs` : profil en JSON dans PlayerPrefs (reprend l'ancien record) ; cloud ⏳ Phase 5 |
 | MultiplayerManager | ⏳ Phase 5 | Simulation déterministe déjà compatible |
 | AdvertisementManager, PremiumManager | ⏳ Phase 6 | — |

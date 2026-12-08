@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Écrit les sons du jeu en fichiers WAV (sans Unity), pour les écouter et les régler.
+    Commande : voir Program.cs (dotnet run, projet Tools/SoundPreview, puis : dossier).
+    Les sons sont calculés par le code du jeu (Assets/SnowRush/Scripts/Simulation/SoundSynth.cs, aucune copie).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/SnowRush/Scripts/Simulation/**/*.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

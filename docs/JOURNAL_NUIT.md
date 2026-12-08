@@ -53,6 +53,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 13 | Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
 | 14 | Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
 | 15 | Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
+| 16 | Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, départ, arrivée, boutons), volume réglable | Étape G1 ci-dessous | « À tester » 18 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -366,6 +367,37 @@ ajouts de cette nuit :
   mais blanche. README (cartes, jour / nuit, records par carte), architecture (cycle jour/nuit, projecteurs, cartes)
   et feuille de route (phase 4 commencée) à jour.
 
+### Étape G : sons, optimisation mobile, nettoyage, documentation
+
+- **G1 fait — sons provisoires** :
+  - **Aucun téléchargement** : Freesound, OpenGameArt et Kenney sont bloqués par le réseau de la session ; plutôt que
+    d'insister, les sons sont **calculés par le code du jeu** au lancement (`Simulation/SoundSynth.cs`, 7 tests) :
+    bruits filtrés pour la neige et le vent, coups sourds pour la planche, notes pour les pièces et les figures. Rien
+    à créditer (`CREDITS.md`), rien à importer.
+  - **Boucles** (sans raccord : bruit dont le spectre est tiré au hasard puis repassé en temps par FFT) :
+    - glisse (souffle de la neige damée, avec du grain), plus forte et plus aiguë avec la vitesse, étouffée dans la
+      poudreuse, plus claire sur la glace ;
+    - carre (raclement clair qui crisse), selon l'intensité du virage serré, du dérapage et du freinage ;
+    - vent (souffle grave avec rafales et un léger sifflement), selon la vitesse, plus fort en l'air, léger dans les
+      menus. La glisse et la carre se taisent en l'air.
+  - **Sons brefs** : saut (tape de la planche, gerbe, élan ; plus discret au départ d'un tremplin sans ollie),
+    réception (coup sourd et neige tassée ; plus lourde et plus longue si elle est approximative ; plus douce après
+    un petit saut), chute (culbute : quatre chocs dans la neige), pièce (« ding » si → mi, de plus en plus aigu quand
+    les pièces s'enchaînent, jusqu'à une quinte), figure (arpège do-mi-sol, un peu plus aigu quand le combo monte),
+    compte à rebours (3, 2, 1, puis départ), arrivée de la Descente (petite fanfare), fin de partie Sans fin (trois
+    notes descendantes), boutons de l'interface (clic discret ; pas le bouton des figures).
+  - **Dans le jeu** (`Runtime/Audio/GameAudio.cs`) : les sons sont calculés en tâche de fond (une centaine de
+    millisecondes sur ordinateur, sans à-coup) puis joués en 2D. En pause, tout se tait sauf les boutons.
+    **PARAMÈTRES → Volume des sons** : COUPÉ / FAIBLE / MOYEN / FORT (gardé dans le profil, même après
+    « Réinitialiser »). La scène générée a un objet `GameAudio` ; une scène générée avant l'ajoute toute seule.
+  - **Outil** : `dotnet run --project Tools/SoundPreview -- dossier` écrit tous les sons en WAV (les boucles trois
+    fois de suite) pour les écouter sans Unity.
+- **Décisions G1** :
+  - sons calculés plutôt que téléchargés : réseau bloqué, et aucun risque de licence ; ils restent **provisoires**
+    (marqués ainsi dans la feuille de route), à remplacer par des enregistrements CC0 quand vous pourrez les
+    télécharger (voir « Bloqué / à faire de votre côté ») ;
+  - pas de musique : une musique calculée de cette façon serait pauvre ; à prévoir avec de vrais morceaux.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -528,9 +560,28 @@ ajouts de cette nuit :
     - Me signaler : FORÊT trop difficile ou trop facile (passages trop étroits), la piste qui sort de l'écran dans les
       virages serrés, l'arche d'arrivée mal placée ou trop simple, une NUIT trop sombre.
 
+18. **Sons** (casque ou haut-parleurs) : Play. Au menu, un vent léger ; toucher un bouton fait un petit clic.
+    - JOUER : trois bips puis un bip plus aigu au départ. En descendant, la glisse monte avec la vitesse ; un virage
+      serré ou un freinage (glisser vers le bas) ajoute le raclement de la carre ; en l'air, seul le vent reste.
+    - Saut (ollie) : tape de la planche ; réception : coup sourd (plus lourd si elle est ratée) ; chute : culbute ;
+      pièces en ligne : « ding » qui monte à chaque pièce ; figure validée : arpège ; arrivée : petite fanfare ;
+      Sans fin, plus de vies : trois notes descendantes. Pause : tout se tait, puis reprend.
+    - PARAMÈTRES → Volume des sons : COUPÉ doit tout couper, FORT est le volume normal.
+    - Réglages (objet `GameAudio`, modifiables en Play) : un volume par son (`Glide Volume`, `Coin Volume`…),
+      réponse de la glisse et du vent à la vitesse (`Glide Speed`, `Glide Pitch`, `Wind Speed`, `Wind Pitch`), vent
+      des menus (`Wind Ambient`), série de pièces (`Coin Step`, `Coin Max Semitones`, `Coin Streak Window`).
+      Le timbre des sons se change dans `Scripts/Simulation/SoundSynth.cs` (puis `Tools/SoundPreview` pour écouter).
+    - Me signaler : un son désagréable ou trop présent (la carre et le vent surtout), un clic ou une coupure audible
+      dans les boucles, un retard du son sur téléphone.
+
 ## Bloqué / à faire de votre côté
 
-- Rien pour l'instant.
+- **Sons définitifs (facultatif)** : le réseau de la session bloque Freesound, Kenney et OpenGameArt ; les sons
+  actuels sont calculés par code (provisoires, sans licence). Pour de vrais enregistrements, à télécharger de votre
+  côté, en CC0 uniquement : Kenney « Impact Sounds » et « Interface Sounds » (kenney.nl, CC0), et sur freesound.org
+  avec le filtre de licence « Creative Commons 0 » : « snowboard carve », « snow footsteps » (réceptions), « wind
+  loop ». Les déposer dans `Assets/SnowRush/Audio/` et me le dire : je les brancherai à la place des sons calculés
+  et je les noterai dans `CREDITS.md`.
 
 ## Suite prévue
 
@@ -550,3 +601,6 @@ ajouts de cette nuit :
   - [x] F3 maps Forêt et Nuit jouables : `Simulation/MapCatalog.cs`, `DescentGame` (carte, Descente avec arrivée), records par carte, écran MAPS
   - [x] F4 génération de la scène (arche d'arrivée de la piste générée), documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation
+  - [x] G1 sons provisoires calculés par code : `Simulation/SoundSynth.cs`, `Runtime/Audio/GameAudio.cs`, réglage du volume
+  - [ ] G2 optimisation mobile
+  - [ ] G3 nettoyage du code, documentation, fin de mission du journal

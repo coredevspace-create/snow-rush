@@ -228,7 +228,7 @@ namespace SnowRush.UI
             const float d = 190f;
             var r = new Rect(safe.xMax - UiKit.Margin - 10f - d, safe.yMax - 40f - d, d, d);
             bool running = s.Phase == SessionPhase.Running && !s.Paused;
-            var b = ui.Button("hud_trick", r, running);
+            var b = ui.Button("hud_trick", r, running, silent: true);
             bool air = s.Airborne;
             if (b.Down)
             {

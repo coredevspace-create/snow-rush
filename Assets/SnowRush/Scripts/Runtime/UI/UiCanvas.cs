@@ -143,11 +143,15 @@ namespace SnowRush.UI
 
         // ------------------------------------------------------------------ Boutons
 
+        /// <summary>Un bouton vient d'être touché (son de clic). Pas pour les boutons <c>silent</c>.</summary>
+        public static event System.Action ButtonClicked;
+
         /// <summary>
         /// Bouton tactile : réagit quand le doigt se lève sur le bouton après s'y être posé (glisser hors du bouton annule).
         /// Plusieurs doigts sont gérés : on peut appuyer sur pause pendant qu'un autre doigt dirige.
+        /// <paramref name="silent"/> : pas de son de clic (bouton de jeu, comme celui des figures).
         /// </summary>
-        public UiButton Button(string id, Rect r, bool interactable = true)
+        public UiButton Button(string id, Rect r, bool interactable = true, bool silent = false)
         {
             var state = new UiButton();
             _seenButtons.Add(id);
@@ -168,6 +172,7 @@ namespace SnowRush.UI
                     {
                         state.Clicked = inside;
                         Release(id);
+                        if (inside && !silent) ButtonClicked?.Invoke();
                     }
                 }
                 else Release(id);
@@ -181,6 +186,7 @@ namespace SnowRush.UI
                 if (p.Ended)
                 {
                     state.Clicked = true; // appui et relâchement dans la même image (clic très bref)
+                    if (!silent) ButtonClicked?.Invoke();
                     break;
                 }
                 _captures[id] = p.Id;

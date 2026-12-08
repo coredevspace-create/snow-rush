@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SnowRush.Audio;
 using SnowRush.CameraSystem;
 using SnowRush.Controls;
 using SnowRush.Core;
@@ -371,8 +372,8 @@ namespace SnowRush.EditorTools
         // ------------------------------------------------------------------ Mode Descente
 
         /// <summary>
-        /// Mode Descente : arche d'arrivée, pièces, déroulement de la partie (menu, départ, pause, arrivée, profil)
-        /// et interface (menus, HUD, écran de fin, personnalisation).
+        /// Mode Descente : arche d'arrivée, pièces, déroulement de la partie (menu, départ, pause, arrivée, profil),
+        /// interface (menus, HUD, écran de fin, personnalisation) et sons (calculés par code au lancement).
         /// </summary>
         private static DescentGame BuildDescentMode(SlopeTerrain terrain, PlayerController player, PlaceholderMaterials mats,
                                                     List<GameObject> descenteDecor)
@@ -403,6 +404,10 @@ namespace SnowRush.EditorTools
             SetRef(ui, "riderOutfit", outfit);
             var cameraController = Object.FindAnyObjectByType<RiderCameraController>();
             if (cameraController != null) SetRef(ui, "cameraController", cameraController);
+
+            // Sons : glisse, carre, vent, saut, réception, chute, pièces, figures, compte à rebours, boutons.
+            var audio = new GameObject("GameAudio").AddComponent<GameAudio>();
+            SetRef(audio, "game", game);
             return game;
         }
 

@@ -241,6 +241,13 @@ namespace SnowRush.Simulation
         public int TimeOfDay;
         /// <summary>Dernière carte choisie (<see cref="MapId"/>).</summary>
         public int Map;
+        /// <summary>Volume des sons : 0 = coupé, 1 = faible, 2 = moyen, 3 = fort (<see cref="SoundVolumes"/>).</summary>
+        public int SoundLevel = 3;
+
+        /// <summary>Volume général pour chaque niveau de <see cref="SoundLevel"/>.</summary>
+        public static readonly float[] SoundVolumes = { 0f, 0.3f, 0.6f, 1f };
+
+        public float SoundVolume => SoundVolumes[Math.Clamp(SoundLevel, 0, SoundVolumes.Length - 1)];
 
         public GameMode SelectedMode
         {
@@ -357,6 +364,7 @@ namespace SnowRush.Simulation
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
             if (TimeOfDay < 0 || TimeOfDay > (int)TimeOfDayMode.Night) TimeOfDay = (int)TimeOfDayMode.Auto;
+            if (SoundLevel < 0 || SoundLevel >= SoundVolumes.Length) SoundLevel = SoundVolumes.Length - 1;
             Map = (int)MapCatalog.Playable(Map).Id;
             BestEndlessDistance = Math.Max(0f, BestEndlessDistance);
             // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
