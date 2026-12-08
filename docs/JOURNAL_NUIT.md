@@ -12,7 +12,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste. Icônes, coffres, planches et logo ont un
   vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
-- **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ). Suivant : P1e, puis P1b, P1c, P1d.
+- **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
+  pas notre code). Suivant : P1b, puis P1c, P1d.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -105,7 +106,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 1 | `a5b4d2e` | Temps 1 : branche créée, journal de la nuit 1 archivé, liste des 25 images et dossier de dépôt |
 | 2 | `c54a8fa` | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
 | 3 | `719c271` | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
-| 4 | (ce commit) | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
+| 4 | `c8040ad` | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
+| 5 | (ce commit) | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -163,6 +165,33 @@ sans fin ; la sortie de piste y est surveillée par le jeu.
   trouve la neige sous le départ juste après la construction, après un pas de physique et après le recyclage des
   segments. Ces tests ne tournent que dans Unity : c'est eux qui vérifient la cause.
 
+## P1e : erreur « BeginImportAsyncTask called while OndemandScheduler was stopped »
+
+**Verdict : bug de Unity, pas notre code. Rien à corriger de notre côté.**
+
+- Le message vient du planificateur des processus d'import de Unity (« OnDemandScheduler », celui des Asset Import
+  Workers) : une demande d'import arrive pendant que ce planificateur est arrêté, c'est-à-dire pendant un
+  rechargement des scripts.
+- Notre code éditeur ne demande aucun import à ce moment-là :
+  - les deux scripts lancés au chargement (`RiderSceneRepair`, `SettingsPresetUpgrader`) ne font que s'abonner ;
+    leur travail se fait après le rechargement, et jamais en Play Mode ;
+  - les imports (`ImportAsset`, `SaveAndReimport`, `CreateAsset`) ne se font que dans les commandes du menu
+    Snow Rush (génération de la scène, outils du rider), ou si le modèle du rider a disparu de la scène ;
+  - le réglage d'import des images (`UiTextureImporter`) ne fait que régler l'import en cours ;
+  - aucun script du jeu ne charge d'asset en mode édition (`OnValidate` et `OnEnable` ne chargent rien) ;
+  - pas de `[InitializeOnLoadMethod]`, `[DidReloadScripts]` ni `AssemblyReloadEvents`.
+- Le même message est déjà signalé à Unity : après un rechargement des scripts quand un élément est sélectionné dans
+  la fenêtre Systems (paquet Entities), et une variante après la création d'un script IComponentData, notée comme
+  régression de Unity 6.5. Notre projet n'utilise pas Entities : c'est le même défaut interne, déclenché ailleurs.
+- Sans effet constaté sur le jeu : les 10 captures le montrent en bas de la fenêtre pendant que le jeu tourne.
+  Il y reste parce que c'est le dernier message écrit (le jeu n'écrit presque rien dans la Console).
+
+**Pour le vérifier** : cliquer sur l'erreur dans la Console. La pile d'appels, en bas, ne cite aucun fichier
+`Assets/SnowRush/…`. Si elle en cite un, me copier la pile : ce verdict serait à revoir.
+
+**S'il gêne** (facultatif, non vérifié ici) : mettre Unity à jour vers le dernier correctif 6.6, ou essayer de
+décocher Edit > Project Settings > Editor > Asset Pipeline > « Parallel Import » (imports un peu plus lents).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -180,6 +209,11 @@ sans fin ; la sortie de piste y est surveillée par le jeu.
   identifiants internes (`kaki`, `glacier`…) ne changent pas, pour garder les sauvegardes ; seul le nom affiché
   change. Cela évite aussi le doublon entre le rider et la planche « Aurore ».
 - Le journal de la nuit 1 est archivé dans `docs/JOURNAL_NUIT_2026-12-08.md`, pour que celui-ci reste lisible.
+- **P1a, immunité de départ : 1,5 s** (la demande disait 1 à 2 s). C'est assez pour la première bosse, sans
+  permettre de foncer dans un obstacle juste après une réapparition.
+- **P1a, rider passé sous la neige : reposé dessus sans perdre de vie.** Ce n'est jamais la faute du joueur.
+- **P1e : laissé tel quel, noté comme bug de Unity.** Aucun code du projet n'en est la cause ; le masquer avec un
+  filtre de la Console cacherait aussi de vraies erreurs.
 
 ## À tester dans Unity
 
@@ -194,6 +228,9 @@ sans fin ; la sortie de piste y est surveillée par le jeu.
    le collider n'a pas été trouvé.
 4. Réglage : dans `Assets/SnowRush/Settings/Gameplay/SnowboardPhysics_Default`, « Respawn Immunity » doit valoir 1,5.
    S'il vaut 0, le mettre à 1,5.
+
+**P1e, erreur de la Console** : cliquer sur l'erreur « BeginImportAsyncTask… » et vérifier que sa pile d'appels ne
+cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
 
 ## Bloqué
 
