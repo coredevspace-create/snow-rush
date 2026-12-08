@@ -10,7 +10,11 @@ Usage (Python de Blender, module bpy 4.x, avec numpy, scipy et Pillow) :
     python Tools/ArtGen/generate_rider_outfits.py            # écrit les textures
     python Tools/ArtGen/generate_rider_outfits.py --preview  # + planche de contrôle (rendu Cycles, lent)
     python Tools/ArtGen/generate_rider_outfits.py --portraits  # + vignettes de l'interface (Resources/UI/Riders)
-Sortie : Assets/SnowRush/Resources/Riders/rider_<id>_albedo.jpg (le rider « kaki » garde la texture d'origine) ;
+Bandes réfléchissantes : rubans gris argent autour des avant-bras et des tibias, en travers du dos et à l'arrière du
+casque, peints sur toutes les tenues (le rider « kaki » compris). Leur masque (rider_reflective_mask.png, mêmes UV)
+les fait briller la nuit en jeu (shader SnowRush/Rider Night Glow).
+
+Sortie : Assets/SnowRush/Resources/Riders/rider_<id>_albedo.jpg (les quatre riders) et rider_reflective_mask.png ;
 aperçu : docs/images/RiderOutfits_Preview.png.
 """
 import os
@@ -42,6 +46,15 @@ BONE_ZONE = {
 BELT_HEIGHT = 0.97      # m : au-dessus, le bassin porte la veste
 HELMET_HEIGHT = 1.615   # m : au-dessus, la tête est le casque (en dessous : masque, cagoule, col)
 
+# Bandes réfléchissantes. Autour des membres : os, position le long de l'os (0 = articulation du haut, 1 = du bas),
+# largeur (m). En travers du dos et de l'arrière du casque : zone, hauteur du milieu (m), largeur (m), demi-longueur
+# en x (m) ; seulement sur les faces tournées vers l'arrière (+y dans la source Blender, le rider regarde vers -y).
+LIMB_BANDS = [("LeftForeArm", 0.55, 0.045), ("RightForeArm", 0.55, 0.045),
+              ("LeftLeg", 0.36, 0.05), ("RightLeg", 0.36, 0.05)]
+BACK_BANDS = [("jacket", 1.265, 0.045, 0.17), ("helmet", 1.675, 0.03, 0.09)]
+TAPE = (198, 204, 212)  # sRGB : gris argent du ruban (plis gardés)
+MASK_SIZE = 1024
+
 # Tenues : couleurs sRGB des zones (None = inchangé). « lens_hue » : rotation de teinte des verres (degrés).
 OUTFITS = {
     "glacier": dict(accent=(96, 168, 222), base=(230, 237, 243), pants=(30, 46, 80), helmet=(236, 240, 244),
@@ -54,18 +67,21 @@ OUTFITS = {
 
 
 def load_mesh():
+    """Sommets, zone et os dominant de chaque sommet, normales, triangles et UV ; position des os au repos."""
     bpy.ops.wm.open_mainfile(filepath=BLEND)
     obj = bpy.data.objects["RiderMesh"]
     me = obj.data
     co = np.array([v.co[:] for v in me.vertices], dtype=np.float64)
+    normals = np.array([v.normal[:] for v in me.vertices], dtype=np.float64)
     names = [g.name for g in obj.vertex_groups]
     weights = np.zeros((len(me.vertices), len(names)))
     for v in me.vertices:
         for g in v.groups:
             weights[v.index, g.group] = g.weight
-    bone = np.array([BONE_ZONE[names[i]] for i in weights.argmax(1)])
-    hips = bone == 0
-    bone[hips] = np.where(co[hips, 2] > BELT_HEIGHT, JACKET, PANTS)
+    dominant = weights.argmax(1)
+    zone = np.array([BONE_ZONE[names[i]] for i in dominant])
+    hips = zone == 0
+    zone[hips] = np.where(co[hips, 2] > BELT_HEIGHT, JACKET, PANTS)
     uv = me.uv_layers.active.data
     tris, tri_uv = [], []
     for p in me.polygons:
@@ -73,14 +89,22 @@ def load_mesh():
             continue
         tris.append(list(p.vertices))
         tri_uv.append([uv[i].uv[:] for i in p.loop_indices])
-    return co, bone, np.array(tris), np.array(tri_uv)
+    arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    bones = {b.name: (np.array((arm.matrix_world @ b.head_local)[:]), np.array((arm.matrix_world @ b.tail_local)[:]))
+             for b in arm.data.bones}
+    return dict(co=co, normals=normals, zone=zone, bone=dominant, bone_names=names,
+                tris=np.array(tris), tri_uv=np.array(tri_uv), bones=bones)
 
 
-def rasterize(co, zone, tris, tri_uv, size):
-    """Carte des zones et hauteur (m) pour chaque pixel de la texture, marges comprises."""
+def rasterize(mesh, size):
+    """Pour chaque pixel de la texture, marges comprises : zone, os dominant, position (m) et normale du point du
+    corps qu'il habille."""
+    co, zone, bone, normals = mesh["co"], mesh["zone"], mesh["bone"], mesh["normals"]
     zmap = np.zeros((size, size), np.uint8)
-    height = np.zeros((size, size), np.float32)
-    for t, uvs in zip(tris, tri_uv):
+    bmap = np.zeros((size, size), np.int16)
+    pos = np.zeros((size, size, 3), np.float32)
+    nrm = np.zeros((size, size, 3), np.float32)
+    for t, uvs in zip(mesh["tris"], mesh["tri_uv"]):
         px = uvs * size - 0.5
         px[:, 1] = size - 1 - px[:, 1]  # V vers le haut, lignes de l'image vers le bas
         x0, y0 = np.floor(px.min(0)).astype(int)
@@ -100,14 +124,18 @@ def rasterize(co, zone, tris, tri_uv, size):
         if not inside.any():
             continue
         lam = np.stack([l1, l2, l3], -1)[inside]
-        z = lam @ co[t, 2]
-        nearest = zone[t][lam.argmax(1)]
-        zmap[gy[inside], gx[inside]] = nearest
-        height[gy[inside], gx[inside]] = z
-    # Marges autour des îlots UV : zone du pixel couvert le plus proche.
+        nearest = lam.argmax(1)
+        ys, xs = gy[inside], gx[inside]
+        zmap[ys, xs] = zone[t][nearest]
+        bmap[ys, xs] = bone[t][nearest]
+        pos[ys, xs] = lam @ co[t]
+        nrm[ys, xs] = lam @ normals[t]
+    # Marges autour des îlots UV : valeurs du pixel couvert le plus proche.
     missing = zmap == 0
     _, (iy, ix) = ndimage.distance_transform_edt(missing, return_indices=True)
-    return zmap[iy, ix], height[iy, ix]
+    nrm = nrm[iy, ix]
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=-1, keepdims=True), 1e-6)
+    return dict(zone=zmap[iy, ix], bone=bmap[iy, ix], pos=pos[iy, ix], nrm=nrm)
 
 
 def to_linear(c):
@@ -137,6 +165,16 @@ def recolor(lin, mask, target, contrast):
     shade = 1.0 + contrast * (lum / max(ref, 1e-4) - 1.0)
     shade = np.clip(shade, 0.25, 1.8)
     new = to_linear(np.array(target, np.float64))[None, None, :] * shade[..., None]
+    return lin * (1 - mask[..., None]) + new * mask[..., None]
+
+
+def apply_tape(lin, mask, contrast=0.4):
+    """Ruban réfléchissant par-dessus la tenue : couleur TAPE, plis du tissu dessous gardés (relief local seulement,
+    pour qu'un ruban sur la veste sombre et un autre sur le casque clair aient la même teinte)."""
+    lum = lin @ np.array([0.2126, 0.7152, 0.0722])
+    local = ndimage.gaussian_filter(lum, 6.0)
+    shade = np.clip(1.0 + contrast * (lum / np.maximum(local, 1e-4) - 1.0), 0.65, 1.25)
+    new = to_linear(np.array(TAPE, np.float64))[None, None, :] * shade[..., None]
     return lin * (1 - mask[..., None]) + new * mask[..., None]
 
 
@@ -171,6 +209,31 @@ def fill_small_holes(mask, max_area):
     return mask | small[labels]
 
 
+def band(distance, half_width, feather=0.004):
+    """1 au milieu d'une bande de demi-largeur donnée (m), 0 au-delà, bords adoucis (anti-crénelage)."""
+    return np.clip((half_width - np.abs(distance)) / feather + 0.5, 0.0, 1.0)
+
+
+def reflective_mask(mesh, raster):
+    """Bandes réfléchissantes : 1 sur le ruban, 0 ailleurs (voir LIMB_BANDS et BACK_BANDS)."""
+    pos, nrm, zone, bone = raster["pos"], raster["nrm"], raster["zone"], raster["bone"]
+    mask = np.zeros(zone.shape, np.float32)
+    for name, t, width in LIMB_BANDS:
+        head, tail = mesh["bones"][name]
+        axis = tail - head
+        length = np.linalg.norm(axis)
+        along = (pos - head) @ (axis / length) - t * length
+        sel = bone == mesh["bone_names"].index(name)
+        mask = np.maximum(mask, band(along, width / 2) * sel)
+    helmet = (zone == HEAD) & (pos[..., 2] > HELMET_HEIGHT)
+    areas = {"jacket": zone == JACKET, "helmet": helmet}
+    for area, z, width, half_x in BACK_BANDS:
+        back = np.clip((nrm[..., 1] - 0.15) / 0.2, 0.0, 1.0)  # faces tournées vers l'arrière
+        across = band(pos[..., 0], half_x, feather=0.03)
+        mask = np.maximum(mask, band(pos[..., 2] - z, width / 2) * across * back * areas[area])
+    return mask
+
+
 def build_masks(img, zmap, height):
     hue, sat, val = hsv(img)
     # Couleurs lissées (bruit JPEG et plis) pour séparer le kaki du noir : le kaki dans l'ombre reste kaki.
@@ -198,13 +261,19 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     img = np.asarray(Image.open(ALBEDO).convert("RGB"), dtype=np.float64)
     size = img.shape[0]
-    co, zone, tris, tri_uv = load_mesh()
-    zmap, height = rasterize(co, zone, tris, tri_uv, size)
+    mesh = load_mesh()
+    raster = rasterize(mesh, size)
+    zmap, height = raster["zone"], raster["pos"][..., 2]
     masks = build_masks(img, zmap, height)
     for name, m in masks.items():
         print(f"zone {name:7s}: {100.0 * (m > 0.5).mean():5.1f} % de la texture")
+    tape = reflective_mask(mesh, raster)
+    print(f"bandes réfléchissantes : {100.0 * (tape > 0.5).mean():5.2f} % de la texture")
+    small = Image.fromarray((tape * 255).round().astype(np.uint8)).resize((MASK_SIZE, MASK_SIZE), Image.LANCZOS)
+    small.convert("RGB").save(os.path.join(OUT_DIR, "rider_reflective_mask.png"), optimize=True)
+    print("écrit :", os.path.join(OUT_DIR, "rider_reflective_mask.png"))
 
-    for outfit_id, spec in OUTFITS.items():
+    for outfit_id, spec in [("kaki", {})] + list(OUTFITS.items()):
         lin = to_linear(img)
         # Les parties sombres passées en clair gardent moins de contraste (sinon le moindre pli devient une tache).
         for zone_name in ("accent", "base", "pants", "helmet", "gloves"):
@@ -213,6 +282,7 @@ def main():
                 continue
             bright = sum(target) / 3 > 140
             lin = recolor(lin, masks[zone_name], target, contrast=0.55 if bright else 0.85)
+        lin = apply_tape(lin, tape)
         out = to_srgb(lin)
         if spec.get("lens_hue"):
             out = rotate_hue(out, masks["lens"], spec["lens_hue"])
@@ -314,7 +384,7 @@ def build_accessories():
 
 
 def show_outfit(outfit_id, accessories, tex):
-    path = ALBEDO if outfit_id == "kaki" else os.path.join(OUT_DIR, f"rider_{outfit_id}_albedo.jpg")
+    path = os.path.join(OUT_DIR, f"rider_{outfit_id}_albedo.jpg")
     tex.image = bpy.data.images.load(path)
     for other, parts in accessories.items():
         for o in parts:

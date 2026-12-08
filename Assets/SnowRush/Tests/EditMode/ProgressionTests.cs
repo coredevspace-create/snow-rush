@@ -227,13 +227,13 @@ namespace SnowRush.Simulation.Tests
             foreach (var rider in RiderCatalog.All)
             {
                 Assert.IsTrue(ids.Add(rider.Id), rider.Id);
+                // Tous ont leur texture (bandes réfléchissantes comprises), le rider du départ aussi.
+                Assert.AreEqual("Riders/rider_" + rider.Id + "_albedo", rider.TextureResource);
                 if (rider.Id == RiderCatalog.DefaultRider) continue;
                 Assert.Greater(rider.PriceCoins, 0, rider.Id + " se débloque avec des pièces");
-                Assert.AreEqual("Riders/rider_" + rider.Id + "_albedo", rider.TextureResource);
             }
             var first = RiderCatalog.Get(RiderCatalog.DefaultRider);
             Assert.AreEqual(0, first.PriceCoins);
-            Assert.IsNull(first.TextureResource, "le rider de départ garde la texture du modèle");
             Assert.AreSame(RiderCatalog.All[0], RiderCatalog.Get("inconnu"));
         }
 

@@ -8,7 +8,8 @@ namespace SnowRush.Player
     /// Accessoires des riders modélisés par code, en mètres, dans le repère du personnage :
     /// x = sa droite, y = le haut, z = devant lui.
     ///   - bonnet tricoté posé sur le casque : calotte (sous-maillage 0), revers côtelé (1), pompon (2) ;
-    ///   - sac à dos de freeride : corps (0), rabat et poche (1), sangles de compression (2).
+    ///   - sac à dos de freeride : corps (0), rabat et poche (1), sangles de compression (2) ;
+    ///   - lampe frontale : boîtier (0), vitre (1).
     /// Les tailles sont prises sur le casque et le dos de notre rider (Tools/ArtGen/RiderSource).
     /// </summary>
     public static class RiderAccessoryMeshes
@@ -87,6 +88,18 @@ namespace SnowRush.Player
             b.RoundedBox(2, new Vector3(0.118f, -0.01f, outer - 0.004f), new Vector3(0.026f, 0.36f, 0.014f), 0.006f);
             b.RoundedBox(2, new Vector3(0f, PackSize.y * 0.5f - 0.04f, outer - 0.017f), new Vector3(0.03f, 0.075f, 0.012f), 0.005f);
             return b.ToMesh("Sac à dos");
+        }
+
+        /// <summary>
+        /// Lampe frontale clipsée à l'avant du casque : boîtier (sous-maillage 0) et vitre (1), origine au centre du
+        /// boîtier, vitre vers +z.
+        /// </summary>
+        public static Mesh Headlamp()
+        {
+            var b = new Builder(2);
+            b.RoundedBox(0, Vector3.zero, new Vector3(0.058f, 0.034f, 0.026f), 0.009f);
+            b.RoundedBox(1, new Vector3(0f, 0f, 0.0125f), new Vector3(0.04f, 0.022f, 0.005f), 0.002f);
+            return b.ToMesh("Lampe frontale");
         }
 
         // ------------------------------------------------------------------ Bonnet : géométrie

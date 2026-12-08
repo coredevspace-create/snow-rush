@@ -243,6 +243,8 @@ namespace SnowRush.Simulation
         public int Map;
         /// <summary>Volume des sons : 0 = coupé, 1 = faible, 2 = moyen, 3 = fort (<see cref="SoundVolumes"/>).</summary>
         public int SoundLevel = 3;
+        /// <summary>Lampe frontale du rider la nuit (faisceau sur la neige devant lui).</summary>
+        public bool Headlamp = true;
 
         /// <summary>Volume général pour chaque niveau de <see cref="SoundLevel"/>.</summary>
         public static readonly float[] SoundVolumes = { 0f, 0.3f, 0.6f, 1f };

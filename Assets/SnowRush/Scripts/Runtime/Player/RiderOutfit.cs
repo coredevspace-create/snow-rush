@@ -7,7 +7,8 @@ namespace SnowRush.Player
     /// <summary>
     /// Tenue du rider choisie en personnalisation (<see cref="RiderCatalog"/>) :
     ///   - texture de la tenue sur le corps 3D (même modèle, autres couleurs : Resources/Riders) ;
-    ///   - accessoires modélisés en jeu (<see cref="RiderAccessoryMeshes"/>) : bonnet sur le casque, sac à dos.
+    ///   - accessoires modélisés en jeu (<see cref="RiderAccessoryMeshes"/>) : bonnet sur le casque, sac à dos ;
+    ///   - lampe frontale à l'avant du casque (créée à la demande de <see cref="RiderLighting"/>, la nuit).
     /// Les accessoires sont placés d'après la pose de liaison du squelette (bind pose), donc au bon endroit quelle que
     /// soit la pose du moment, puis suivent les os : la tête pour le bonnet, le haut du dos pour le sac.
     /// Les tenues sont faites pour notre rider : un personnage d'essai (Art/Characters) ou le corps provisoire
@@ -32,6 +33,12 @@ namespace SnowRush.Player
         [Tooltip("Inclinaison (degrés) : le haut du sac vient vers les omoplates, comme le dos.")]
         [SerializeField] private float backpackTilt = 5.3f;
         [SerializeField] private float backpackScale = 1f;
+        [Header("Lampe frontale (m depuis le bassin : x droite, y haut, z devant)")]
+        [SerializeField] private Vector3 headlampOffset = new Vector3(0f, 0.785f, 0.152f);
+        [Tooltip("Avec le bonnet, la lampe est posée sur son revers : un peu plus en avant (m).")]
+        [SerializeField] private float headlampBeanieForward = 0.016f;
+        [Tooltip("Inclinaison du boîtier vers le haut (degrés) : il épouse l'avant du casque.")]
+        [SerializeField] private float headlampTilt = 18f;
 
         private HumanoidRiderPose _model;
         private SkinnedMeshRenderer _body;
@@ -41,7 +48,8 @@ namespace SnowRush.Player
         private string _current;
         private bool _warned;
 
-        private GameObject _beanie, _backpack;
+        private GameObject _beanie, _backpack, _headlamp;
+        private bool _beanieOn;
         private Material[] _beanieMaterials, _backpackMaterials;
         private Transform _head, _packLower, _packUpper;
         private Matrix4x4 _packInLower, _packInUpper;
@@ -51,6 +59,21 @@ namespace SnowRush.Player
         /// <summary>Rider actuellement affiché.</summary>
         public string Current => _current;
 
+        /// <summary>Corps 3D de notre rider (null : corps provisoire ou personnage d'essai, que les tenues n'habillent pas).</summary>
+        public SkinnedMeshRenderer Body => _body;
+
+        /// <summary>Sac à dos affiché (null si le rider n'en porte pas).</summary>
+        public Renderer BackpackRenderer => _backpack != null && _backpack.activeSelf ? _backpack.GetComponent<Renderer>() : null;
+
+        /// <summary>Lampe frontale déjà créée (null sinon), allumée ou non.</summary>
+        public GameObject HeadlampObject => _headlamp;
+
+        /// <summary>Inclinaison du boîtier de la lampe frontale vers le haut (degrés).</summary>
+        public float HeadlampTilt => headlampTilt;
+
+        /// <summary>Appelé après un changement de tenue : matériaux du corps et accessoires ont pu être remplacés.</summary>
+        public event System.Action Changed;
+
         public void Apply(string riderId)
         {
             var rider = RiderCatalog.Get(riderId);
@@ -58,6 +81,8 @@ namespace SnowRush.Player
             ApplyTexture(rider);
             ApplyAccessories(rider);
             _current = rider.Id;
+            PlaceHeadlamp();
+            Changed?.Invoke();
         }
 
         // ------------------------------------------------------------------ Corps
@@ -132,6 +157,7 @@ namespace SnowRush.Player
                 SetColor(_beanieMaterials[2], rider.BeaniePompomColor);
             }
             if (_beanie != null) _beanie.SetActive(rider.Beanie);
+            _beanieOn = rider.Beanie && _beanie != null;
 
             if (rider.Backpack && EnsureBackpack())
             {
@@ -174,6 +200,34 @@ namespace SnowRush.Player
             return true;
         }
 
+        /// <summary>
+        /// Lampe frontale (boîtier et vitre), créée au premier appel et attachée à la tête. Null si le personnage n'est
+        /// pas notre rider (sa place est mesurée sur notre casque).
+        /// </summary>
+        public GameObject EnsureHeadlamp()
+        {
+            if (_headlamp != null) return _headlamp;
+            if (!EnsureModel()) return null;
+            if (_head == null) _head = _model.GetBone(HumanBodyBones.Head);
+            if (_head == null || !BindFrame(out _)) return null;
+            var materials = new[] { NewMaterial("Lampe_Boitier", 0.45f, null), NewMaterial("Lampe_Vitre", 0.9f, null) };
+            SetColor(materials[0], 0x1E2024);
+            SetColor(materials[1], 0xD4D8DE);
+            var mesh = RiderAccessoryMeshes.Headlamp();
+            _owned.Add(mesh);
+            _headlamp = NewAccessory("Lampe frontale", mesh, materials, _head);
+            PlaceHeadlamp();
+            return _headlamp;
+        }
+
+        private void PlaceHeadlamp()
+        {
+            if (_headlamp == null || !BindFrame(out var frame)) return;
+            Vector3 offset = headlampOffset + (_beanieOn ? new Vector3(0f, 0f, headlampBeanieForward) : Vector3.zero);
+            var tilt = Quaternion.Euler(-headlampTilt, 0f, 0f); // vers le haut : le boîtier suit la courbe du casque
+            SetLocal(_headlamp.transform, BindMatrix(_head).inverse * frame.World(offset, tilt, 1f));
+        }
+
         private void PlaceBeanie()
         {
             if (_beanie == null || !BindFrame(out var frame)) return;
@@ -195,6 +249,7 @@ namespace SnowRush.Player
             if (!Application.isPlaying || _body == null) return;
             PlaceBeanie();
             PlaceBackpack();
+            PlaceHeadlamp();
         }
 
         private void LateUpdate()

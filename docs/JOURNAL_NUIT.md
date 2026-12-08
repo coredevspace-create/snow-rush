@@ -13,8 +13,9 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
 - **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
-  pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée). Suivant : P1b (rider visible la nuit,
-  qui éclairera aussi l'aperçu de nuit), puis P1d.
+  pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
+  qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus). Suivant : P1d
+  (BOUTIQUE et PERSONNALISATION séparées), puis les images.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -109,7 +110,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 3 | `719c271` | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
 | 4 | `c8040ad` | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
 | 5 | `2da0a00` | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
-| 6 | (ce commit) | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
+| 6 | `606e75f` | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
+| 7 | (ce commit) | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -213,6 +215,51 @@ sac à dos n'ont que des normales unitaires).
 L'éclairage de l'aperçu de nuit (rider sombre sur fond sombre) est traité avec P1b : la lumière qui suit le rider
 sert aussi dans les menus.
 
+## P1b : rider visible la nuit
+
+**Cause** : la nuit, les projecteurs de piste ne sont pas de vraies lumières. Leurs flaques de lumière sont calculées
+dans le shader de la neige (variables globales `_FloodLights`…), pour ne rien coûter sur mobile. Le rider ne reçoit
+donc que la lune (intensité 0,4) et une ambiance très sombre : silhouette noire sur une neige éclairée, en course comme
+dans l'aperçu des menus.
+
+**Correction** : nouveau composant `RiderLighting`, ajouté au rider au lancement (comme les tenues, donc sans
+régénérer la scène). Quatre aides, qui s'allument progressivement avec la nuit (entre 35 % et 70 % de nuit, réglage
+« Night Ramp ») :
+
+1. **Lumière qui suit le rider** : lumière ponctuelle douce placée entre la caméra et lui (1,8 m vers la caméra,
+   0,9 m au-dessus du buste, 0,5 m sur le côté) : la face que voit le joueur est toujours éclairée. Elle n'éclaire que
+   le rider (masque de calque : rider, planche et accessoires passent sur le calque « Rider » s'il existe, sinon sur
+   le calque 30). Intensité 5 la nuit. Dans les menus, elle sert aussi de jour, faiblement (0,6), pour un aperçu
+   lisible ; en course de jour, elle est éteinte.
+2. **Contour lumineux** bleuté sur le bord de la silhouette, vu depuis la caméra : il détache le rider du fond, de dos
+   en course comme de face dans les menus.
+3. **Bandes réfléchissantes** : peintes sur les 4 tenues (gris clair : avant-bras, bas des jambes, dos de la veste,
+   arrière du casque) et allumées la nuit, plus vives quand elles font face à la caméra, comme un catadioptre. Les
+   sangles du sac à dos s'allument aussi. Contour et bandes viennent d'un petit shader additif
+   (`Resources/Shaders/RiderNightGlow.shader`, « SnowRush/Rider Night Glow ») ajouté comme deuxième matériau du
+   corps, avec un masque (`Resources/Riders/rider_reflective_mask.png`, importé sans conversion sRGB).
+4. **Lampe frontale** (Paramètres > « Lampe frontale », activée par défaut) : boîtier sur le casque (devant le bonnet
+   pour Blaze), vitre allumée et faisceau sur la neige devant le rider (projecteur qui éclaire tout sauf le rider). Au
+   niveau BASSE, la vitre s'allume mais sans faisceau : une lumière de plus sur toute la neige coûte cher sur mobile.
+
+Coût : de jour en course, tout est éteint. La nuit, une lumière limitée au rider (portée 6 m), une passe additive sur
+son corps, et le faisceau de la lampe en MOYENNE et HAUTE. Aucune ombre ajoutée.
+
+Textures : les 4 tenues ont été régénérées avec les bandes (`Tools/ArtGen/generate_rider_outfits.py`). Kaki (Chase)
+utilisait la texture d'origine du modèle ; il a maintenant la sienne dans `Resources/Riders`, avec les bandes. Les
+vignettes des riders ont été régénérées.
+
+Aperçu hors Unity : [`docs/images/RiderNight_Preview.png`](images/RiderNight_Preview.png), un rendu Blender qui
+reproduit l'éclairage URP de nuit (en course et dans le menu, avant et après). Script :
+`Tools/ArtGen/render_night_preview.py`.
+
+**Limites connues** (non vérifiables ici, à regarder dans Unity) :
+
+- URP ne respecte le masque de calque d'une lumière qu'en rendu « Forward », celui du renderer créé par le projet.
+  En « Forward+ », la lumière qui suit le rider éclairerait aussi la neige autour de lui (un halo doux, sans gravité).
+- Le calque 30 est pris s'il n'existe pas de calque « Rider ». S'il sert déjà à autre chose, nommer un calque libre
+  « Rider » : le code le prend automatiquement.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -235,6 +282,15 @@ sert aussi dans les menus.
 - **P1a, rider passé sous la neige : reposé dessus sans perdre de vie.** Ce n'est jamais la faute du joueur.
 - **P1e : laissé tel quel, noté comme bug de Unity.** Aucun code du projet n'en est la cause ; le masquer avec un
   filtre de la Console cacherait aussi de vraies erreurs.
+- **P1b, la lumière qui suit le rider n'éclaire que lui.** Éclairer aussi la neige ferait une tache de lumière qui
+  glisse avec lui, peu naturelle, et coûterait plus cher.
+- **P1b, « de face » compris comme « face au joueur ».** En course, la caméra est derrière le rider : la lumière vient
+  du côté de la caméra pour éclairer ce que le joueur voit. Le contour est calculé par rapport au regard, donc il
+  souligne toujours la silhouette, de dos comme de face.
+- **P1b, lampe frontale activée par défaut**, désactivable dans les paramètres : elle aide à lire la piste devant soi
+  la nuit. Faisceau coupé au niveau BASSE (la vitre reste allumée).
+- **P1b, contour et bandes par un shader**, pas par de vraies lumières : une seule passe sur le corps, le même coût
+  quel que soit le nombre de projecteurs, et un rider qui se détache même hors des flaques de lumière.
 
 ## À tester dans Unity
 
@@ -252,6 +308,22 @@ sert aussi dans les menus.
 
 **P1c, aperçu de Braise** : Personnalisation > Riders > Braise, de jour puis de nuit (Paramètres > Jour / nuit) :
 le rider s'affiche normalement, avec son bonnet rouge, sans écran blanc. Test Runner : `AccessoryMeshTests` vert.
+
+**P1b, rider visible la nuit** :
+
+1. Paramètres > Jour / nuit : Nuit. Jouer NUIT en Sans fin, puis une autre carte : le rider se détache nettement
+   (dos éclairé, contour bleuté, bandes claires sur les avant-bras, le bas des jambes et le dos, flaque de lumière de
+   la lampe frontale sur la neige devant lui). Comparer avec [`RiderNight_Preview.png`](images/RiderNight_Preview.png).
+2. Paramètres > Lampe frontale : la désactiver (lampe retirée du casque, plus de faisceau), puis la réactiver.
+3. Paramètres > Qualité : BASSE → la vitre de la lampe reste allumée, sans faisceau ; MOYENNE ou HAUTE → faisceau.
+4. Personnalisation, de nuit : les 4 riders sont bien éclairés (Blaze : lampe devant le bonnet). De jour : aperçu
+   doucement éclairé, pas surexposé. Les vignettes montrent les bandes grises sur les manches.
+5. Si la neige autour du rider s'éclaire avec lui, le renderer est en « Forward+ » (voir « Limites connues » de P1b) :
+   me le signaler.
+6. Console : aucun avertissement « Shader de la lueur du rider introuvable » ni « Masque des bandes réfléchissantes
+   introuvable ».
+7. Réglages fins pendant une partie, sur le composant `RiderLighting` du joueur : `Key Night` (lumière), `Rim
+   Intensity` (contour), `Strip Intensity` (bandes), `Headlamp Intensity` (lampe).
 
 **P1e, erreur de la Console** : cliquer sur l'erreur « BeginImportAsyncTask… » et vérifier que sa pile d'appels ne
 cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).

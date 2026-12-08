@@ -435,7 +435,7 @@ namespace SnowRush.UI
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1280f);
             var names = s.QualityNames;
             bool hasQuality = names != null && names.Length > 0;
-            int rows = hasQuality ? 7 : 6;
+            int rows = hasQuality ? 8 : 7;
             // Hauteur des lignes : tout tient à l'écran avec les boutons du bas (1080 unités de haut).
             float rowH = Mathf.Min(104f, (safe.height - 150f - 60f - 30f - 96f - 60f) / rows);
             float panelH = 2f * 30f + rowH * rows;
@@ -492,6 +492,10 @@ namespace SnowRush.UI
 
             Label(ui, x, y, rowH, "Inverser les flips (avant / arrière)");
             if (Toggle(ui, "set_invert", new Rect(cx, y + 18f, 150f, rowH - 36f), p.InvertFlip)) { p.InvertFlip = !p.InvertFlip; changed = true; }
+            y += rowH;
+
+            Label(ui, x, y, rowH, "Lampe frontale", "La nuit, devant le rider");
+            if (Toggle(ui, "set_headlamp", new Rect(cx, y + 18f, 150f, rowH - 36f), p.Headlamp)) { p.Headlamp = !p.Headlamp; changed = true; }
             y += rowH;
 
             Label(ui, x, y, rowH, "Afficher les FPS");

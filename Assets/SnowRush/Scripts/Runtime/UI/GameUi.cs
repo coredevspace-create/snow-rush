@@ -85,6 +85,8 @@ namespace SnowRush.UI
                 riderOutfit = game.Player.GetComponent<RiderOutfit>();
                 if (riderOutfit == null) riderOutfit = game.Player.gameObject.AddComponent<RiderOutfit>();
             }
+            // Rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale).
+            RiderLighting.EnsureFor(game.Player);
             game.TrickLanded += OnTrick;
             game.Crashed += OnCrash;
             _subscribed = true;

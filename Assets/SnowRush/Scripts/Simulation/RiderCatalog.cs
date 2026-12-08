@@ -27,8 +27,11 @@ namespace SnowRush.Simulation
         public bool Backpack;
         public uint BackpackColor, BackpackAccentColor, BackpackStrapColor;
 
-        /// <summary>Texture de la tenue dans Resources (null = texture d'origine du modèle).</summary>
-        public string TextureResource => Id == RiderCatalog.DefaultRider ? null : "Riders/rider_" + Id + "_albedo";
+        /// <summary>
+        /// Texture de la tenue dans Resources, pour chaque rider (celui du départ compris : ses bandes réfléchissantes
+        /// ne sont pas dans la texture d'origine du modèle).
+        /// </summary>
+        public string TextureResource => "Riders/rider_" + Id + "_albedo";
 
         /// <summary>Résumé de l'équipement affiché sur la fiche du rider.</summary>
         public string Gear
