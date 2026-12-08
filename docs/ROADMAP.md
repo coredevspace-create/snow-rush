@@ -42,9 +42,10 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
       à ramasser, planche 3D à spatules relevées avec 11 designs
 - [x] Rider plus vivant : position basse à haute vitesse, angulation et main dans la neige en carving, absorption
       des bosses, rebond entre deux virages, bras d'équilibre, regard dans le virage, gestes en l'air
-- [ ] Génération procédurale par segments raccordés (sans couture), pooling
-- [ ] Mode Endless Downhill : difficulté et vitesse progressives, distance, record
-- [ ] Obstacles et tremplins générés, pièces placées sur les segments
+- [x] Génération procédurale par segments raccordés (sans couture), pooling (`EndlessCourse`, `EndlessTrack`)
+- [x] Mode Endless Downhill (« Sans fin ») : difficulté et vitesse progressives, combo x1/x2/x3/x5/x10, distance,
+      trois vies, records (à valider en main)
+- [x] Obstacles et tremplins générés, pièces placées sur les segments
 - [ ] Sons (glisse, vent, réceptions, pièces) et retour haptique
 - [x] Interface portée sur uGUI (`UguiCanvas` + `UiMeshBuilder`) : peu d'appels de dessin, rien de renvoyé quand
       l'écran ne bouge pas ; l'IMGUI reste en secours. Reste à mesurer sur téléphone (profiler : UI.Render, UGUI)
@@ -52,7 +53,7 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
 ## Phase 3 — Progression (commencée)
 - [x] Première version sur l'appareil (`Scripts/Simulation/Progression.cs`, testé : `ProgressionTests`) :
       pièces, gemmes gagnées en jeu, EXP et niveaux, 11 planches (niveau requis, prix en pièces ou gemmes),
-      13 succès, records, paramètres, sauvegarde locale (`ProfileStore`, reprend l'ancien record)
+      14 succès, records, paramètres, sauvegarde locale (`ProfileStore`, reprend l'ancien record)
 - [x] Écran Crédits : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (obligatoire), Barlow
       (SIL OFL 1.1), Material Icons (Apache 2.0), Poly Haven (CC0)
 - [ ] Missions renouvelables

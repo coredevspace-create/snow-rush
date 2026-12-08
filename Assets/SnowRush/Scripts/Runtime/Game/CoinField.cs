@@ -44,6 +44,9 @@ namespace SnowRush.Game
         [Tooltip("Les pièces plus proches que cette distance sont attirées vers le rider (m). 0 = pas d'aimant.")]
         [SerializeField] private float magnetRadius = 3.4f;
         [SerializeField] private float coinDiameter = 0.5f;
+        [Tooltip("Les pièces plus petites que cette fraction de la hauteur de l'écran ne sont pas dessinées (0 = toujours). " +
+                 "0,003 : une pièce disparaît au-delà de ~140 m (5 s d'avance à 100 km/h).")]
+        [Range(0f, 0.02f)] [SerializeField] private float cullScreenHeight = 0.003f;
 
         /// <summary>Une pièce vient d'être ramassée.</summary>
         public event Action Collected;
@@ -388,6 +391,14 @@ namespace SnowRush.Game
             renderer.sharedMaterials = _materials;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            if (cullScreenHeight > 0f)
+            {
+                // Pièces lointaines non dessinées : des centaines de pièces en mode Sans fin, deux matériaux chacune.
+                var lod = root.gameObject.AddComponent<LODGroup>();
+                lod.localReferencePoint = Vector3.zero;
+                lod.size = coinDiameter;
+                lod.SetLODs(new[] { new LOD(cullScreenHeight, new Renderer[] { renderer }) });
+            }
             return new Coin { Root = root };
         }
 

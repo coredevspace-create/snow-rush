@@ -45,7 +45,8 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
 | 7 | Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
 | 8 | Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
-| 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | après le commit suivant (scène) |
+| 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | « À tester » 13 |
+| 10 | Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -194,7 +195,7 @@ ajouts de cette nuit :
     option, elles sont converties par le code ;
   - l'IMGUI reste disponible (secours) tant que le rendu uGUI n'a pas été validé sur téléphone.
 
-### Étape E : mode Sans fin (en cours)
+### Étape E : mode Sans fin
 
 - **E1 fait — génération de la piste** (`Simulation/EndlessCourse.cs`, code pur, 17 tests dans
   `Tests/EditMode/EndlessCourseTests.cs`) :
@@ -253,7 +254,13 @@ ajouts de cette nuit :
     distance, points de distance ; page Records : record et plus longue distance du Sans fin.
   - Corrigé au passage : dans « Choisir un mode », le bouton JOUER d'une carte ne répondait jamais (la carte captait
     l'appui). La carte choisit maintenant le mode (retour à l'accueil) et JOUER lance la partie.
-- **Reste à faire** : E4 génération de la scène (piste Sans fin à x = 7 000 m) et vérifications.
+- **E4 fait — dans la scène** : `PlaygroundSceneBuilder` crée l'objet `EndlessTrack` à x = 7 000 m (neige, scintillement,
+  sapins et rochers de la Descente, rochers provisoires en sphères si les modèles Poly Haven manquent), son champ de
+  pièces (`EndlessTrack/Coins`) et la liste du décor de la Descente à cacher (`DescentGame` → `Descente Objects`).
+  - **Objets lointains non dessinés** (LODGroup à un seul niveau) : sapins de la piste Sans fin sous 1 % de la hauteur
+    de l'écran (≈ 700 m), rochers sous 0,6 %, pièces sous 0,3 % (≈ 140 m, aussi en Descente). Sans cela, la piste
+    Sans fin dessinerait plusieurs centaines de sapins et de pièces non regroupés.
+  - Documentation : README (mode Sans fin, outil `CoursePreview`), ARCHITECTURE, ROADMAP.
 
 ## À tester en priorité dans Unity
 
@@ -332,6 +339,33 @@ ajouts de cette nuit :
       l'interface. Sur téléphone : Profiler, module UI (« UGUI.Rendering ») et CPU (`GameUi.LateUpdate`).
     - Encoche / coins arrondis du téléphone : les compteurs et le bouton pause restent dans la zone visible.
 
+13. **Mode Sans fin** : régénérer la scène (Snow Rush → Setup → 2), Play. Toucher la carte « MODE » de l'accueil →
+    SANS FIN (la carte reprend la place de DESCENTE sur l'accueil) → JOUER. Vérifier :
+    - **aucun trou ni marche** entre les segments (tous les 50 m), y compris au loin ; pas de raccord de lumière ;
+      la neige a la même texture que la Descente (sans flou au bout de quelques kilomètres) ;
+    - les sapins et rochers sont posés sur la neige (ni en l'air ni enfouis) ; les tremplins tiennent sur la pente,
+      leur « jupe » cache le dessous ; les pièces flottent à hauteur de planche et sont dans l'axe des tremplins ;
+    - **la piste ne s'arrête jamais** devant soi (construction autour du rider), et rien n'apparaît brusquement à
+      moins de 300 m ; au loin, vallée, collines puis montagnes ;
+    - la vitesse plafond monte doucement (72 km/h au départ, ~83 km/h vers 1,3 km, ~92 km/h vers 3 km) et le HUD affiche
+      « NIVEAU 2 » vers 260 m, « NIVEAU 5 » vers 1,3 km, avec une bannière à chaque niveau ;
+    - combo : x1 → x2 → x3 → x5 → x10 au fil des figures ; le score monte aussi avec la distance (plus vite avec
+      un combo) ;
+    - **trois chutes** (foncer dans des sapins) : cœurs qui se brisent, « ENCORE 2 VIES », « DERNIÈRE VIE ! », puis
+      « FIN DE PARTIE » et l'écran de fin (« SANS FIN : x KM », record de distance). REJOUER repart du départ.
+    - En remontant sur une berge et en sautant par-dessus : chute « hors piste » puis réapparition sur la piste.
+    - Revenir au mode DESCENTE (carte du mode) : le rider revient en haut de la Descente, le décor est là.
+    Réglages (composant `EndlessTrack`, modifiables en Play) : piste construite trop loin / pas assez →
+    `aheadDistance` (1 200 m) ; à-coups quand un segment se construit → laisser `segmentsPerFrame` à 1 ;
+    sapins qui disparaissent trop tôt → `treeCullScreenHeight` (0,01 → 0,005). Difficulté, vitesses, densité
+    d'obstacles, hauteur des tremplins : `EndlessCourseConfig` dans `Simulation/EndlessCourse.cs` (valeurs par
+    défaut commentées) ; la carte `Tools/CoursePreview` montre le résultat sans Unity. Vies, délai de fin, limite
+    hors piste : composant `DescentGame` (section « Mode Sans fin »).
+    Me signaler : un trou ou une marche (avec la distance affichée), un sapin au milieu du couloir sans échappatoire,
+    un tremplin qui flotte, et les FPS au bout de 3 km sur téléphone.
+14. **Pièces au loin** : en Descente comme en Sans fin, les pièces apparaissent maintenant vers 140 m (avant : toutes
+    visibles). Trop tard → composant `CoinField` → `cullScreenHeight` (0,003 → 0,002 ; 0 = toujours visibles).
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -343,10 +377,10 @@ ajouts de cette nuit :
 - [x] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
 - [x] C Rider : animations (chute, réception, grabs), 4 riders sélectionnables (tenues, bonnet, sac à dos)
 - [x] D Interface uGUI : Canvas maillé à la place de l'IMGUI (IMGUI en secours), logique et affichage séparés
-- [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
+- [x] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
   - [x] E1 génération pure de la piste, combo x1/x2/x3/x5/x10, records (tests)
   - [x] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
   - [x] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
-  - [ ] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
+  - [x] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
 - [ ] G Sons générés, optimisation, nettoyage, documentation

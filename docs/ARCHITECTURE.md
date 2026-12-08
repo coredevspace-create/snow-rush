@@ -36,8 +36,9 @@ Touches / clavier
                   ├─ RiderPoseAnimator  (posture, inclinaison, IK, spins/flips, amorti)
                   ├─ RiderEffects       (gerbes de neige, traces, nuage de réception)
                   ├─ RiderCameraController (inertie, FOV, roulis, secousses)
-                  └─ DescentGame (mode Descente) → ScoreTracker (figures, combo, pièces)
-                       ├─ à l'arrivée : PlayerProfile.ApplyRun (EXP, pièces, gemmes, records, succès) → ProfileStore
+                  └─ DescentGame (modes Descente et Sans fin) → ScoreTracker (figures, combo, pièces, distance)
+                       ├─ Sans fin : EndlessTrack (segments autour du rider, pooling) ← EndlessCourse (génération pure)
+                       ├─ en fin de partie : PlayerProfile.ApplyRun (EXP, pièces, gemmes, records, succès) → ProfileStore
                        └─ GameUi (IGameSession) → FrontEnd : menus, HUD, pause, écran de fin
 ```
 
@@ -64,9 +65,9 @@ Touches / clavier
 | SnowboardPhysics | ✅ Phase 1 | `Simulation/SnowboardPhysics.cs` (+ config, réception, rotations) |
 | CameraController | ✅ Phase 1 | `Runtime/Camera/RiderCameraController.cs` |
 | TrickSystem, ComboSystem, ScoreManager | ✅ première version | `Simulation/TrickScoring.cs` (`ScoreTracker` : nom des figures, points, combo x1 → x10, pièces ; C# pur, testé) |
-| ProceduralTrackGenerator, ObstacleManager | ⏳ Phase 2 | `SlopeTerrain` sert de base pour la fonction de hauteur |
-| CollectibleManager | 🟡 piste d'essai | `Runtime/Game/CoinField.cs` : pièces placées sur la piste fixe ; à brancher sur les segments générés |
-| GameModeManager, MapManager | 🟡 mode Descente / ⏳ Phase 4 | `Runtime/Game/DescentGame.cs` (titre, départ, arrivée, record) ; `PlayerController.SetSpeedCap` pour la difficulté progressive |
+| ProceduralTrackGenerator, ObstacleManager | ✅ mode Sans fin | `Simulation/EndlessCourse.cs` (fonction de hauteur continue, segments de 50 m, difficulté, obstacles, tremplins, pièces ; C# pur, testé) ; `Runtime/Level/EndlessTrack.cs` (segments recyclés autour du rider, pooling des sapins, rochers et tremplins, relief lointain) |
+| CollectibleManager | ✅ | `Runtime/Game/CoinField.cs` : pièces de la piste fixe (Descente) ou ajoutées et retirées par segment (Sans fin), objets réutilisés |
+| GameModeManager, MapManager | 🟡 Descente et Sans fin / ⏳ cartes | `Runtime/Game/DescentGame.cs` (mode choisi, départ, arrivée ou vies, records) ; `PlayerController.SetSpeedCap` pour la vitesse croissante du Sans fin |
 | CurrencyManager, ProgressionManager | 🟡 sur l'appareil | `Simulation/Progression.cs` : `PlayerProfile` (pièces, gemmes, EXP/niveaux, records, succès, réglages), `Levels`, `Achievements` ; C# pur, testé |
 | MissionManager | ⏳ Phase 3 | — |
 | InventoryManager, ShopManager, CharacterCustomization | 🟡 planches | `BoardCatalog` (11 planches, achat avec la monnaie du jeu), `CustomizeScreen`, `Runtime/Player/BoardSkin.cs` + `BoardMesh.cs` (planche 3D et son design) ; autres catégories ⏳, achats réels ⏳ Phase 6 |

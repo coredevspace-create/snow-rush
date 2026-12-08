@@ -20,8 +20,9 @@ namespace SnowRush.EditorTools
 {
     /// <summary>
     /// Génère la scène "Phase1_Playground" : une longue pente enneigée avec tremplins, sapins,
-    /// rochers, montagnes en arrière-plan, le rider provisoire, la caméra de poursuite et l'éclairage.
-    /// Objectif : régler la sensation de glisse (Phase 1). La scène peut être régénérée à tout moment.
+    /// rochers, montagnes en arrière-plan, le rider, la caméra de poursuite et l'éclairage (mode Descente),
+    /// et la piste du mode Sans fin, construite en jeu autour du rider, loin de la Descente (x = 7 000 m).
+    /// La scène peut être régénérée à tout moment.
     /// </summary>
     public static class PlaygroundSceneBuilder
     {
@@ -30,6 +31,11 @@ namespace SnowRush.EditorTools
         private const string MeshFolder = SnowRushProjectSetup.Root + "/Art/Placeholder/Meshes";
         /// <summary>Ligne d'arrivée du mode Descente (m depuis le haut de la piste) : après le dernier tremplin.</summary>
         private const float FinishDistance = 1240f;
+        /// <summary>
+        /// Origine de la piste Sans fin : assez loin de la Descente pour que les deux décors ne se voient jamais
+        /// (brouillard opaque à 3,4 km, relief de la Descente jusqu'à x = ±2,2 km, relief Sans fin à ±3 km de son axe).
+        /// </summary>
+        private static readonly Vector3 EndlessOrigin = new Vector3(7000f, 0f, 0f);
 
         [MenuItem("Snow Rush/Setup/2. Générer la scène d'essai (Phase 1)", priority = 2)]
         public static void BuildPlayground()
@@ -54,6 +60,7 @@ namespace SnowRush.EditorTools
             var rnd = new System.Random(1234);
 
             var sun = RealisticEnvironment.BuildLighting(art, mats.Skybox);
+            var rootsBeforeLevel = new HashSet<GameObject>(scene.GetRootGameObjects());
             var terrain = BuildTerrain(art.Snow != null ? art.Snow : mats.Snow);
             var sparkle = EffectMaterials.SnowSparkle();
             if (sparkle != null) terrain.gameObject.AddComponent<SnowSparkle>().Overlay = sparkle;
@@ -64,6 +71,7 @@ namespace SnowRush.EditorTools
             TrackDecor.Build(terrain, FinishDistance, rnd);
             if (art.SnowLayer != null) RealisticEnvironment.BuildBackdropTerrain(terrain, art, firs.prefabs, 7);
             else BuildBackdrop(terrain, mats);
+            var descenteDecor = DescenteDecorRoots(scene, rootsBeforeLevel);
 
             var player = BuildPlayer(terrain, mats, physicsSettings, controlSettings);
             var character = RiderCharacterTools.FindCharacterModel();
@@ -74,7 +82,8 @@ namespace SnowRush.EditorTools
             }
             var cam = BuildCamera(player, cameraSettings, mats);
             PostProcessLooks.Build(PostProcessLooks.Day);
-            BuildDescentMode(terrain, player, mats);
+            var game = BuildDescentMode(terrain, player, mats, descenteDecor);
+            BuildEndlessMode(game, player, art, mats, sparkle, firs.meshes, firs.materials, descenteDecor);
 
             var systems = new GameObject("Systems");
             systems.AddComponent<GameBootstrap>();
@@ -87,7 +96,8 @@ namespace SnowRush.EditorTools
             ValidateReferences(player, physicsSettings, controlSettings, cameraSettings);
             BakeEnvironmentLighting();
             Selection.activeGameObject = player.gameObject;
-            Debug.Log("[SnowRush] Scène de jeu générée (mode Descente) : " + ScenePath + ". Appuyez sur Play, puis JOUER dans le menu. " +
+            Debug.Log("[SnowRush] Scène de jeu générée (modes Descente et Sans fin) : " + ScenePath + ". Appuyez sur Play, puis JOUER dans le menu " +
+                      "(le mode se change en touchant la carte du mode sur l'accueil). " +
                       "Souris : maintenir le clic et glisser = diriger, glisser vite vers le haut = sauter, vers le bas = freiner. " +
                       "Clavier : flèches/QD, Espace, bas = freiner, Échap = pause. F1 : affichage de réglage.");
         }
@@ -349,9 +359,10 @@ namespace SnowRush.EditorTools
         /// Mode Descente : arche d'arrivée, pièces, déroulement de la partie (menu, départ, pause, arrivée, profil)
         /// et interface (menus, HUD, écran de fin, personnalisation).
         /// </summary>
-        private static void BuildDescentMode(SlopeTerrain terrain, PlayerController player, PlaceholderMaterials mats)
+        private static DescentGame BuildDescentMode(SlopeTerrain terrain, PlayerController player, PlaceholderMaterials mats,
+                                                    List<GameObject> descenteDecor)
         {
-            BuildFinishArch(terrain, mats, FinishDistance);
+            descenteDecor.Add(BuildFinishArch(terrain, mats, FinishDistance));
 
             var go = new GameObject("Game");
             var coins = go.AddComponent<CoinField>();
@@ -377,10 +388,76 @@ namespace SnowRush.EditorTools
             SetRef(ui, "riderOutfit", outfit);
             var cameraController = Object.FindAnyObjectByType<RiderCameraController>();
             if (cameraController != null) SetRef(ui, "cameraController", cameraController);
+            return game;
+        }
+
+        /// <summary>
+        /// Objets de décor de la Descente créés depuis <paramref name="before"/> (sapins, rochers, décor de piste, relief) :
+        /// le jeu les cache pendant le mode Sans fin. La piste et les tremplins restent : ils recalculent leur maillage à
+        /// chaque réactivation.
+        /// </summary>
+        private static List<GameObject> DescenteDecorRoots(Scene scene, HashSet<GameObject> before)
+        {
+            var roots = new List<GameObject>();
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (before.Contains(root)) continue;
+                if (root.GetComponentInChildren<SlopeTerrain>(true) != null || root.GetComponentInChildren<KickerRamp>(true) != null) continue;
+                roots.Add(root);
+            }
+            return roots;
+        }
+
+        // ------------------------------------------------------------------ Mode Sans fin
+
+        /// <summary>
+        /// Piste du mode Sans fin (<see cref="EndlessTrack"/>) : mêmes matériaux de neige, sapins et rochers que la Descente,
+        /// pièces à part (ajoutées et retirées avec les segments). Reliée à la partie (<see cref="DescentGame"/>).
+        /// </summary>
+        private static void BuildEndlessMode(DescentGame game, PlayerController player, RealisticArt art, PlaceholderMaterials mats,
+                                             Material sparkle, Mesh[] treeMeshes, Material[] treeMaterials, List<GameObject> descenteDecor)
+        {
+            var go = new GameObject("EndlessTrack");
+            go.transform.position = EndlessOrigin;
+            var track = go.AddComponent<EndlessTrack>();
+            var snow = art.Snow != null ? art.Snow : mats.Snow;
+            SetRef(track, "snowMaterial", snow);
+            SetRef(track, "backdropMaterial", snow);
+            if (sparkle != null) SetRef(track, "sparkleOverlay", sparkle);
+            SetRef(track, "kickerMaterial", art.SnowPacked != null ? art.SnowPacked : mats.SnowPacked);
+            SetRefs(track, "treeMeshes", treeMeshes);
+            SetRefs(track, "treeMaterials", treeMaterials);
+
+            // Rochers Poly Haven si présents, sinon sphères écrasées (comme les rochers provisoires de la Descente).
+            var rockMeshes = new List<Object>();
+            var rockMaterials = new List<Object>();
+            if (art.Rock07Mesh != null && art.Rock07 != null) { rockMeshes.Add(art.Rock07Mesh); rockMaterials.Add(art.Rock07); }
+            if (art.Rock09Mesh != null && art.Rock09 != null) { rockMeshes.Add(art.Rock09Mesh); rockMaterials.Add(art.Rock09); }
+            if (rockMeshes.Count == 0)
+            {
+                var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                rockMeshes.Add(sphere.GetComponent<MeshFilter>().sharedMesh);
+                rockMaterials.Add(mats.Rock);
+                Object.DestroyImmediate(sphere);
+            }
+            SetRefs(track, "rockMeshes", rockMeshes);
+            SetRefs(track, "rockMaterials", rockMaterials);
+
+            // Pièces : un champ à part, enfant de la piste (caché avec elle en mode Descente).
+            var coinsGo = new GameObject("Coins");
+            coinsGo.transform.SetParent(go.transform, false);
+            var coins = coinsGo.AddComponent<CoinField>();
+            SetRef(coins, "player", player);
+            SetRef(coins, "coinMaterial", mats.Coin);
+            SetRef(coins, "coinFaceMaterial", mats.CoinFace);
+            SetRef(track, "coins", coins);
+
+            SetRef(game, "endless", track);
+            SetRefs(game, "descenteObjects", descenteDecor);
         }
 
         /// <summary>Arche d'arrivée : deux mâts rouges et une banderole à damier sur toute la largeur de la piste.</summary>
-        private static void BuildFinishArch(SlopeTerrain terrain, PlaceholderMaterials mats, float z)
+        private static GameObject BuildFinishArch(SlopeTerrain terrain, PlaceholderMaterials mats, float z)
         {
             var parent = new GameObject("FinishLine").transform;
             float half = terrain.rideableWidth * 0.5f + 3f;
@@ -405,6 +482,7 @@ namespace SnowRush.EditorTools
             banner.transform.localScale = new Vector3(Vector3.Distance(left, right), 2.2f, 0.25f);
             banner.GetComponent<Renderer>().sharedMaterial = mats.FinishBanner;
             Object.DestroyImmediate(banner.GetComponent<Collider>());
+            return parent.gameObject;
         }
 
         // ------------------------------------------------------------------ Utilitaires
@@ -506,6 +584,21 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>Renseigne un champ [SerializeField] privé d'un composant.</summary>
+        /// <summary>Renseigne un champ tableau [SerializeField] (références) d'un composant.</summary>
+        private static void SetRefs<T>(Object target, string field, IList<T> values) where T : Object
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            if (prop == null || !prop.isArray)
+            {
+                Debug.LogError($"[SnowRush] Tableau '{field}' introuvable sur {target.GetType().Name}.");
+                return;
+            }
+            prop.arraySize = values != null ? values.Count : 0;
+            for (int i = 0; i < prop.arraySize; i++) prop.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void SetRef(Object target, string field, Object value)
         {
             var so = new SerializedObject(target);

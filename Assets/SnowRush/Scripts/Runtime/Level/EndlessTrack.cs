@@ -54,6 +54,13 @@ namespace SnowRush.Level
         [Tooltip("Un matériau par modèle de rocher (le dernier sert pour les suivants).")]
         [SerializeField] private Material[] rockMaterials;
 
+        [Header("Performances")]
+        [Tooltip("Les sapins plus petits que cette fraction de la hauteur de l'écran ne sont pas dessinés (0 = toujours). " +
+                 "0,01 : un sapin de 8 m disparaît vers 700 m, où le brouillard le cache déjà en partie.")]
+        [Range(0f, 0.05f)] [SerializeField] private float treeCullScreenHeight = 0.01f;
+        [Tooltip("Idem pour les rochers.")]
+        [Range(0f, 0.05f)] [SerializeField] private float rockCullScreenHeight = 0.006f;
+
         [Header("Pièces")]
         [SerializeField] private CoinField coins;
         [Tooltip("Vitesse de décollage utilisée pour poser les pièces en l'air au-dessus des tremplins (m/s), au départ puis au maximum de difficulté.")]
@@ -416,7 +423,9 @@ namespace SnowRush.Level
             go.SetActive(false);
             go.transform.SetParent(_treeRoot, false);
             go.AddComponent<MeshFilter>().sharedMesh = treeMeshes[variant];
-            go.AddComponent<MeshRenderer>().sharedMaterials = treeMaterials;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = treeMaterials;
+            AddDistanceCulling(go, renderer, treeMeshes[variant], treeCullScreenHeight);
             // Collider : tronc + base du feuillage (comme les sapins de la Descente).
             var col = go.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0f, 0.25f, 0f);
@@ -434,8 +443,10 @@ namespace SnowRush.Level
             var mesh = rockMeshes[variant];
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var materials = rockMaterials;
-            go.AddComponent<MeshRenderer>().sharedMaterial =
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial =
                 materials != null && materials.Length > 0 ? materials[Mathf.Min(variant, materials.Length - 1)] : snowMaterial;
+            AddDistanceCulling(go, renderer, mesh, rockCullScreenHeight);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
             go.AddComponent<Obstacle>();
             return go;
@@ -450,6 +461,21 @@ namespace SnowRush.Level
             go.AddComponent<SnowSurface>();
             go.GetComponent<MeshRenderer>().sharedMaterial = kickerMaterial != null ? kickerMaterial : snowMaterial;
             return go;
+        }
+
+        /// <summary>
+        /// Les objets de la piste ne sont pas regroupés (ils bougent avec les segments) : ceux qui ne font plus que
+        /// quelques pixels ne sont pas dessinés. Taille et centre donnés à partir du maillage (les bornes d'un objet
+        /// inactif ne sont pas fiables).
+        /// </summary>
+        private static void AddDistanceCulling(GameObject go, Renderer renderer, Mesh mesh, float screenHeight)
+        {
+            if (screenHeight <= 0f || mesh == null) return;
+            var lod = go.AddComponent<LODGroup>();
+            var b = mesh.bounds;
+            lod.localReferencePoint = b.center;
+            lod.size = Mathf.Max(b.size.x, b.size.y, b.size.z);
+            lod.SetLODs(new[] { new LOD(screenHeight, new[] { renderer }) });
         }
 
         private static void DestroyMesh(Mesh mesh)
