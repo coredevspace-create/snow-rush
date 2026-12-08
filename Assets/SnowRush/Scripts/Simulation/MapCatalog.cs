@@ -40,6 +40,17 @@ namespace SnowRush.Simulation
 
         /// <summary>Vrai si la Descente se joue sur la piste générée (et non sur la piste faite à la main).</summary>
         public bool GeneratedDescente => DescenteLength > 0f;
+
+        /// <summary>
+        /// Réglages de la piste pour un mode : avec <paramref name="descente"/> (et une Descente sur la piste générée),
+        /// l'arrivée est placée <see cref="DescenteLength"/> mètres après le départ du rider.
+        /// </summary>
+        public EndlessCourseConfig CourseFor(bool descente)
+        {
+            var config = Course != null ? Course() : new EndlessCourseConfig();
+            if (descente && GeneratedDescente) config.FinishZ = EndlessCourse.RiderStartZ + DescenteLength;
+            return config;
+        }
     }
 
     /// <summary>Catalogue des cartes. GRAND SOMMET reste « BIENTÔT » : aucune piste n'existe encore pour elle.</summary>

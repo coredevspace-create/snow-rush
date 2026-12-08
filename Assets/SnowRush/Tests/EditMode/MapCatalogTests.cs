@@ -11,9 +11,7 @@ namespace SnowRush.Simulation.Tests
         private static EndlessCourse CourseOf(MapId id, bool withFinish)
         {
             var map = MapCatalog.Get(id);
-            var config = map.Course();
-            if (withFinish) config.FinishZ = 8f + map.DescenteLength;
-            return new EndlessCourse(map.Seed, config);
+            return new EndlessCourse(map.Seed, map.CourseFor(withFinish));
         }
 
         [Test]

@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Carte vue de dessus d'une portion de la piste du mode Sans fin (sans Unity), pour régler la génération.
-    Commande : voir Program.cs (dotnet run, projet Tools/CoursePreview, puis : carte.png 0 1500).
-    Arguments : fichier PNG, début et fin (m depuis le départ), [pixels par mètre = 2], [graine = 20261208].
+    Carte vue de dessus d'une portion de la piste générée (sans Unity), pour régler la génération.
+    Commande : voir Program.cs (dotnet run, projet Tools/CoursePreview, puis : carte.png 0 1500 2 foret descente).
+    Arguments : fichier PNG, début et fin (m depuis l'origine du parcours), [pixels par mètre = 2],
+    [graine = 20261208, ou carte : alpes, foret, nuit], [descente : avec la ligne d'arrivée de la carte].
     Les sources de la simulation sont celles du projet Unity (aucune copie).
   -->
   <PropertyGroup>

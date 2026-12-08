@@ -114,8 +114,8 @@ La physique de glisse est un module C# pur (sans dépendance à Unity), testé d
 - dans Unity : *Window → General → Test Runner → EditMode* ;
 - sans Unity (CI, ligne de commande) : `dotnet test Tools/SimulationTests`.
 
-La géométrie du rendu de l'interface (`UiMeshBuilder`, code pur) a ses propres tests : Test Runner de Unity, ou
-`dotnet test Tools/UiTests` sans Unity.
+L'interface a ses propres tests (géométrie du rendu `UiMeshBuilder`, formats des nombres `UiFormat`, découpage des
+paragraphes `UiTextWrap`, en code pur) : Test Runner de Unity, ou `dotnet test Tools/UiTests` sans Unity.
 
 Vérification rapide de compilation des scripts runtime sans Unity : `dotnet build Tools/RuntimeCompileCheck`
 (contre les assemblies de référence UnityEngine 2021.3 ; ne couvre ni URP, ni l'Input System, ni les scripts Editor).
@@ -133,3 +133,5 @@ d'arrivée de la carte).
 - [Choix techniques](docs/TECH_CHOICES.md) — moteur, rendu, réseau, paiements, publicités, et ce qui devra être fourni.
 - [Feuille de route](docs/ROADMAP.md) — phases, avancement, prochaines étapes.
 - [Pipeline graphique](docs/ART_PIPELINE.md) — ciel HDRI, terrain, sapins, rochers, personnage ; ressources CC0 et budget mobile.
+- [Journal de la nuit du 8 décembre 2026](docs/JOURNAL_NUIT.md) — ce qui a été fait commit par commit, ce qu'il faut
+  tester dans Unity et comment, ce qui reste à faire de votre côté.

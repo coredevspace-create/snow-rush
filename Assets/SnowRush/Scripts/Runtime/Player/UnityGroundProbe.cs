@@ -10,6 +10,8 @@ namespace SnowRush.Player
     public sealed class UnityGroundProbe : IGroundProbe
     {
         private readonly RaycastHit[] _hits = new RaycastHit[12];
+        // Ce que chaque collider représente (obstacle à ignorer, type de neige), lu une fois. Les objets recyclés de la
+        // piste générée (segments, sapins, rochers, tremplins) gardent leurs composants : le cache reste juste.
         private readonly Dictionary<Collider, (bool ignore, SurfaceKind surface)> _colliderInfo = new Dictionary<Collider, (bool, SurfaceKind)>();
 
         public LayerMask Mask { get; set; }
@@ -57,8 +59,5 @@ namespace SnowRush.Player
             _colliderInfo[c] = info;
             return info;
         }
-
-        /// <summary>À appeler quand des segments de piste sont recyclés (pooling).</summary>
-        public void ClearCache() => _colliderInfo.Clear();
     }
 }

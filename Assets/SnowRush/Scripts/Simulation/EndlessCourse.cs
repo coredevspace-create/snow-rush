@@ -219,6 +219,9 @@ namespace SnowRush.Simulation
     /// </summary>
     public sealed class EndlessCourse
     {
+        /// <summary>Distance du départ du rider depuis l'origine du parcours (m), sur le replat du premier segment.</summary>
+        public const float RiderStartZ = 8f;
+
         private const float TwoPi = 2f * MathF.PI;
         /// <summary>Distance à l'axe à partir de laquelle collines et montagnes s'ajoutent (hors du maillage détaillé).</summary>
         private const float ReliefStart = 110f;

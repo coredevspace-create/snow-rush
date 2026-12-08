@@ -199,23 +199,6 @@ namespace SnowRush.UI
             return state;
         }
 
-        /// <summary>Vrai si un doigt actif (non capturé par un bouton) se trouve dans <paramref name="r"/>.</summary>
-        public bool AnyFreePointerIn(Rect r)
-        {
-            foreach (var p in Pointers)
-                if (!p.Ended && !_capturedPointers.Contains(p.Id) && r.Contains(p.Position)) return true;
-            return false;
-        }
-
-        /// <summary>Un doigt vient de se poser hors de tout bouton (ex. : toucher l'écran pour continuer).</summary>
-        public bool TappedAnywhere()
-        {
-            if (!InputEnabled) return false;
-            foreach (var p in Pointers)
-                if (p.Began && !_capturedPointers.Contains(p.Id)) return true;
-            return false;
-        }
-
         private void Release(string id)
         {
             if (_captures.TryGetValue(id, out int pointerId)) _capturedPointers.Remove(pointerId);

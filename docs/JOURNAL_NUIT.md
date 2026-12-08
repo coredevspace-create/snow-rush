@@ -56,6 +56,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 15 | Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
 | 16 | Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, départ, arrivée, boutons), volume réglable | Étape G1 ci-dessous | « À tester » 18 |
 | 17 | Optimisation mobile : textes de l'interface gardés en cache (plus de déchets à chaque image), paragraphes découpés une fois, pièces lointaines non animées | Étape G2 ci-dessous | « À tester » 19 |
+| 18 | Nettoyage : départ de la piste défini à un seul endroit, code mort retiré, ligne « Sons » dans les crédits du jeu ; README, architecture (performances mobiles), feuille de route | Étape G3 ci-dessous | « À tester » 19 (écran CRÉDITS) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -432,6 +433,18 @@ ajouts de cette nuit :
     au-dessus d'une milliseconde par image ;
   - pas de réglage graphique imposé selon l'appareil au-delà du niveau par défaut : le choix BASSE / MOYENNE / HAUTE
     reste au joueur dans les paramètres.
+- **G3 fait — nettoyage et documentation** :
+  - la position de départ du rider sur la piste générée (8 m) était recopiée à trois endroits (jeu, tests, outil
+    `CoursePreview`) : elle est définie une fois (`EndlessCourse.RiderStartZ`), et `MapDef.CourseFor(descente)` donne
+    le profil de piste d'une carte avec ou sans arrivée ;
+  - code mort retiré : deux fonctions de doigts de `UiCanvas`, `EndlessTrack.CenterHeight` et `FocusOn`,
+    `UnityGroundProbe.ClearCache` (son commentaire demandait de l'appeler au recyclage des segments, ce qui est
+    inutile : les objets recyclés gardent leurs composants ; c'est maintenant expliqué dans le code) ;
+  - écran CRÉDITS du jeu : nouvelle ligne « Sons : calculés par le jeu au lancement, aucun enregistrement extérieur »,
+    liste construite une fois au lieu de chaque image ;
+  - documentation : `README.md` (tests de l'interface, lien vers ce journal), `docs/ARCHITECTURE.md` (nombre de tests,
+    assemblies, nouvelle partie « Performances mobiles »), `docs/ROADMAP.md` (première passe d'optimisation cochée,
+    mesures sur téléphone à faire), commentaire de `Tools/CoursePreview`.
 
 ## À tester en priorité dans Unity
 
@@ -620,6 +633,7 @@ ajouts de cette nuit :
       défile ou que la distance change). Sur téléphone : Build Settings → Development Build + Autoconnect Profiler.
     - Me signaler : un chiffre du HUD qui reste figé (ce serait un cache mal remis à jour), des à-coups réguliers sur
       téléphone, le temps de `UiMeshBuilder.Build` s'il dépasse 1 ms.
+    - PARAMÈTRES → CRÉDITS : six rubriques, la dernière « Sons », sans débordement du cadre.
 
 ## Bloqué / à faire de votre côté
 
@@ -650,4 +664,5 @@ ajouts de cette nuit :
 - [ ] G Sons générés, optimisation, nettoyage, documentation
   - [x] G1 sons provisoires calculés par code : `Simulation/SoundSynth.cs`, `Runtime/Audio/GameAudio.cs`, réglage du volume
   - [x] G2 optimisation mobile : `UI/UiFormat.cs`, `UI/UiTextWrap.cs` (caches des textes), `CoinField` (pièces lointaines)
-  - [ ] G3 nettoyage du code, documentation, fin de mission du journal
+  - [x] G3 nettoyage du code et documentation : départ de piste unique, code mort retiré, crédits, README, architecture
+  - [ ] Fin de mission : bilan de la nuit en tête de ce journal

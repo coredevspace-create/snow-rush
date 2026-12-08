@@ -470,8 +470,7 @@ namespace SnowRush.Game
         {
             bool finite = Mode == GameMode.Descente && Map.GeneratedDescente;
             if (_courseSet && _courseMap == Map.Id && _courseFinite == finite) return;
-            var config = Map.Course != null ? Map.Course() : new EndlessCourseConfig();
-            if (finite) config.FinishZ = EndlessTrack.StartZ + Map.DescenteLength;
+            var config = Map.CourseFor(finite);
             // ALPES : la graine réglée sur la piste (celle de la piste Sans fin d'origine).
             endless.SetCourse(Map.Id == MapId.Alpes ? endless.DefaultSeed : Map.Seed, config);
             _courseSet = true;

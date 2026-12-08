@@ -4,7 +4,8 @@
 
 1. **La simulation est séparée du moteur.** Toute la physique de glisse (`SnowRush.Simulation`) est du C# pur,
    déterministe, à pas fixe, sans `UnityEngine`. Avantages :
-   - testable automatiquement en quelques millisecondes (22 tests de comportement) ;
+   - testable automatiquement en quelques secondes (115 tests : glisse, figures et combo, progression, pistes
+     générées, cartes, cycle jour/nuit, sons ; plus 18 tests de l'interface) ;
    - réglable sans toucher au code (ScriptableObject `SnowboardPhysicsSettings`, modifiable en Play Mode) ;
    - **déterministe** : base pour les rejeux, le "ghost" d'un ami, la vérification serveur des scores
      et la prédiction côté client en multijoueur (Phase 5).
@@ -18,10 +19,11 @@
 
 | Assembly | Dossier | Rôle |
 |---|---|---|
-| `SnowRush.Simulation` | `Assets/SnowRush/Scripts/Simulation` | Physique de glisse, rotations aériennes, évaluation des réceptions. `noEngineReferences`. |
+| `SnowRush.Simulation` | `Assets/SnowRush/Scripts/Simulation` | Physique de glisse, rotations aériennes, réceptions, score et combo, progression, génération des pistes, cartes, heure du soleil, sons calculés. `noEngineReferences`. |
 | `SnowRush.Runtime` | `Assets/SnowRush/Scripts/Runtime` | Pont Unity : contrôles, joueur, caméra, animation, effets, niveau, mode de jeu (`Game/`), interface (`UI/`). |
 | `SnowRush.Editor` | `Assets/SnowRush/Editor` | Configuration du projet, génération de la scène d'essai et des assets provisoires. |
-| `SnowRush.Simulation.Tests` | `Assets/SnowRush/Tests/EditMode` | Tests NUnit (exécutables dans Unity et via `dotnet test`). |
+| `SnowRush.Simulation.Tests` | `Assets/SnowRush/Tests/EditMode` | Tests NUnit de la simulation (dans Unity et via `dotnet test Tools/SimulationTests`). |
+| `SnowRush.Ui.Tests` | `Assets/SnowRush/Tests/EditModeUi` | Tests de l'interface : géométrie uGUI, formats, découpage des paragraphes (dans Unity et via `dotnet test Tools/UiTests`). |
 
 ## Flux d'une frame
 
@@ -110,3 +112,17 @@ DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → l
   se vérifie aussi hors de Unity.
 - Images : `Resources/UI` (police Barlow Condensed, icônes Material Icons, logo, pinceaux, cartes, designs des
   planches), générées par `Tools/UiArt/make_ui_art.py` ; réglages d'import : `Editor/UiTextureImporter.cs`.
+
+## Performances mobiles
+
+- 60 images/s visées et écran toujours allumé (`GameBootstrap`) ; trois niveaux de qualité (`GraphicsQuality` :
+  profil URP, post-traitement, densité des particules), MOYENNE par défaut sur téléphone, BASSE s'il a peu de mémoire.
+- Rien n'est créé pendant la course : piste générée par segments recyclés (tableaux de sommets réutilisés), sapins,
+  rochers, tremplins, mâts et pièces en réserve ; pièces lointaines non dessinées (LOD) et non animées au-delà de
+  90 m (`CoinField`).
+- Interface : une couche n'est renvoyée au Canvas que si elle a changé ; textes formatés (`UiFormat`), paragraphes
+  (`UiTextWrap`) et chemins des icônes gardés en cache : le HUD ne produit presque plus de déchets pour le
+  ramasse-miettes (à vérifier dans le Profiler, colonne GC Alloc).
+- Lumière : cycle jour/nuit recalculé toutes les 20 s (et seulement s'il a changé) ; projecteurs sans lumière temps
+  réel (les 16 mâts les plus proches sont transmis au shader de la neige).
+- Sons calculés une seule fois, en tâche de fond, au lancement (`GameAudio`).

@@ -27,7 +27,7 @@ namespace SnowRush.Level
     public sealed class EndlessTrack : MonoBehaviour
     {
         /// <summary>Distance du point de départ depuis l'origine du parcours (m).</summary>
-        public const float StartZ = 8f;
+        public const float StartZ = EndlessCourse.RiderStartZ;
 
         [Header("Parcours")]
         [Tooltip("Graine de la piste : la même graine donne toujours la même piste.")]
@@ -156,9 +156,6 @@ namespace SnowRush.Level
         public Vector3 SurfacePoint(float localX, float localZ)
             => transform.position + new Vector3(localX, Course.Height(localX, localZ), localZ);
 
-        /// <summary>Altitude monde de l'axe de la piste à la distance <paramref name="localZ"/>.</summary>
-        public float CenterHeight(float localZ) => transform.position.y + Course.Height(Course.CenterX(localZ), localZ);
-
         // ------------------------------------------------------------------ Cycle de vie
 
         private void Awake() => Initialize();
@@ -212,17 +209,6 @@ namespace SnowRush.Level
             CoinsOnCourse = _course.CountCoins(CoinField.CoinsPerKicker);
             _pristine = false;
             FocusZ = StartZ;
-        }
-
-        /// <summary>
-        /// Construit tout de suite la piste autour de <paramref name="localZ"/> (à appeler avant d'y téléporter le rider,
-        /// par exemple pour une réapparition loin en arrière).
-        /// </summary>
-        public void FocusOn(float localZ)
-        {
-            Initialize();
-            FocusZ = localZ;
-            Stream(0, 1, 2);
         }
 
         private void Initialize()

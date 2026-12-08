@@ -50,14 +50,15 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
       rebours, arrivée, boutons), volume réglable (`SoundSynth`, `GameAudio`)
 - [ ] Sons définitifs (enregistrements CC0 ou créés) et musique ; retour haptique
 - [x] Interface portée sur uGUI (`UguiCanvas` + `UiMeshBuilder`) : peu d'appels de dessin, rien de renvoyé quand
-      l'écran ne bouge pas ; l'IMGUI reste en secours. Reste à mesurer sur téléphone (profiler : UI.Render, UGUI)
+      l'écran ne bouge pas, textes gardés en cache ; l'IMGUI reste en secours. Reste à mesurer sur téléphone
+      (profiler : UI.Render, UGUI, `UiMeshBuilder.Build`)
 
 ## Phase 3 — Progression (commencée)
 - [x] Première version sur l'appareil (`Scripts/Simulation/Progression.cs`, testé : `ProgressionTests`) :
       pièces, gemmes gagnées en jeu, EXP et niveaux, 11 planches (niveau requis, prix en pièces ou gemmes),
       14 succès, records, paramètres, sauvegarde locale (`ProfileStore`, reprend l'ancien record)
 - [x] Écran Crédits : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (obligatoire), Barlow
-      (SIL OFL 1.1), Material Icons (Apache 2.0), Poly Haven (CC0)
+      (SIL OFL 1.1), Material Icons (Apache 2.0), Poly Haven (CC0), sons calculés par le jeu
 - [ ] Missions renouvelables
 - [ ] Autres catégories de personnalisation (vêtements, accessoires, sac à dos, effets, poses : affichées
       « bientôt », verrouillées)
@@ -84,4 +85,7 @@ Publicités récompensées facultatives, achats intégrés, abonnement Premium, 
 En attendant, les boutons « + » des monnaies et PREMIUM ouvrent un message « bientôt » : rien n'est vendu.
 
 ## Phase 7 — Polissage
-Optimisation (LOD, occlusion, budgets de particules par appareil), tests sur appareils, animations, interfaces, publication.
+- [x] Première passe d'optimisation mobile : objets recyclés, pièces lointaines non dessinées ni animées, interface
+      sans déchets à chaque image, qualité par défaut selon l'appareil (voir [Architecture](ARCHITECTURE.md#performances-mobiles))
+- [ ] Mesures sur téléphones (Profiler), occlusion, budgets de particules par appareil
+- [ ] Tests sur appareils, animations, interfaces, publication

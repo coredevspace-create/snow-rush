@@ -37,8 +37,7 @@ internal static class Program
                 return 1;
             }
             seed = map.Seed;
-            config = map.Course();
-            if (args.Length > 5 && args[5] == "descente" && map.GeneratedDescente) config.FinishZ = 8f + map.DescenteLength;
+            config = map.CourseFor(args.Length > 5 && args[5] == "descente");
         }
 
         var course = new EndlessCourse(seed, config);

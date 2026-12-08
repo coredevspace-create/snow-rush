@@ -573,22 +573,26 @@ namespace SnowRush.UI
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1400f);
             var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 160f, total, Mathf.Min(720f, safe.yMax - 40f - (safe.y + 160f)));
             UiKit.Panel(ui, panel, 34f);
-            var lines = new (string title, string text)[]
+            // Liste faite une fois (la version ne change pas pendant le jeu) : rien de recréé à chaque image.
+            _credits ??= new[]
             {
                 ("Snow Rush", "Jeu de snowboard en développement. Version " + s.Version + "."),
                 ("Rider", "Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0."),
                 ("Police", "Barlow Condensed, par Jeremy Tribby, SIL Open Font License 1.1."),
                 ("Icônes", "Material Icons, par Google, licence Apache 2.0."),
                 ("Ciel et textures", "Poly Haven (polyhaven.com), CC0."),
+                ("Sons", "Calculés par le jeu au lancement : aucun enregistrement extérieur."),
             };
-            float y = panel.y + 36f;
-            foreach (var line in lines)
+            float y = panel.y + 30f;
+            foreach (var (title, text) in _credits)
             {
-                ui.Text(new Rect(panel.x + 50f, y, panel.width - 100f, 50f), line.title, 40f, UiTheme.Yellow, UiFont.Black);
-                y += 50f;
-                y += UiKit.Paragraph(ui, new Rect(panel.x + 50f, y, panel.width - 100f, 0f), line.text, 32f, Color.white) + 22f;
+                ui.Text(new Rect(panel.x + 50f, y, panel.width - 100f, 50f), title, 40f, UiTheme.Yellow, UiFont.Black);
+                y += 48f;
+                y += UiKit.Paragraph(ui, new Rect(panel.x + 50f, y, panel.width - 100f, 0f), text, 32f, Color.white) + 18f;
             }
         }
+
+        private (string title, string text)[] _credits;
 
         private static float Ease(float t) => 1f - (1f - t) * (1f - t) * (1f - t);
     }
