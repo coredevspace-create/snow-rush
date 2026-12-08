@@ -216,11 +216,19 @@ namespace SnowRush.Simulation
         public int CameraView;
         /// <summary>Dernier mode choisi (<see cref="GameMode"/>), proposé au menu.</summary>
         public int Mode;
+        /// <summary>Jour / nuit (<see cref="TimeOfDayMode"/>) : 0 = selon l'heure du téléphone, 1 = jour, 2 = nuit.</summary>
+        public int TimeOfDay;
 
         public GameMode SelectedMode
         {
             get => Mode == (int)GameMode.Endless ? GameMode.Endless : GameMode.Descente;
             set => Mode = (int)value;
+        }
+
+        public TimeOfDayMode DayNight
+        {
+            get => TimeOfDay >= 0 && TimeOfDay <= (int)TimeOfDayMode.Night ? (TimeOfDayMode)TimeOfDay : TimeOfDayMode.Auto;
+            set => TimeOfDay = (int)value;
         }
 
         /// <summary>Record de score du mode demandé.</summary>
@@ -247,6 +255,7 @@ namespace SnowRush.Simulation
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
+            if (TimeOfDay < 0 || TimeOfDay > (int)TimeOfDayMode.Night) TimeOfDay = (int)TimeOfDayMode.Auto;
             BestEndlessDistance = Math.Max(0f, BestEndlessDistance);
             // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
             if (Quality < -1) Quality = -1;

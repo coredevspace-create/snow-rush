@@ -1,5 +1,6 @@
 using SnowRush.CameraSystem;
 using SnowRush.Game;
+using SnowRush.Level;
 using SnowRush.Player;
 using SnowRush.Simulation;
 using SnowRush.Core;
@@ -35,6 +36,8 @@ namespace SnowRush.UI
         [SerializeField] private RiderCameraController cameraController;
         [SerializeField] private BoardSkin boardSkin;
         [SerializeField] private RiderOutfit riderOutfit;
+        [Tooltip("Cycle jour/nuit du décor (réglage Jour / nuit des paramètres). Vide : cherché dans la scène.")]
+        [SerializeField] private DayNightCycle dayNight;
 
         private static readonly float[] CameraScales = { 1f, 0.8f, 1.28f };
 
@@ -64,6 +67,7 @@ namespace SnowRush.UI
         {
             if (game == null) game = FindAnyObjectByType<DescentGame>();
             if (cameraController == null) cameraController = FindAnyObjectByType<RiderCameraController>();
+            if (dayNight == null) dayNight = FindAnyObjectByType<DayNightCycle>();
             if (game == null)
             {
                 Debug.LogWarning("[SnowRush] GameUi : aucune partie (DescentGame) dans la scène.", this);
@@ -291,7 +295,10 @@ namespace SnowRush.UI
             }
             if (cameraController != null) cameraController.DistanceScale = CameraScales[Mathf.Clamp(p.CameraView, 0, CameraScales.Length - 1)];
             GraphicsQuality.Apply(p.Quality);
+            if (dayNight != null) dayNight.Mode = p.DayNight;
         }
+
+        public string DayMoment => dayNight != null ? dayNight.Moment : null;
 
         public string[] QualityNames => GraphicsQuality.Labels;
         public int QualityLevel => GraphicsQuality.Current;

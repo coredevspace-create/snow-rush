@@ -6,7 +6,8 @@ namespace SnowRush.EditorTools
     /// <summary>
     /// Matériaux des effets écrits pour le projet (dossier Assets/SnowRush/Shaders) :
     ///   - « SnowSparkle » : scintillement de la neige (SnowRush/Snow Sparkle Overlay) ;
-    ///   - « BoardTrail » : traces de planche (SnowRush/Board Trail).
+    ///   - « BoardTrail » : traces de planche (SnowRush/Board Trail) ;
+    ///   - « Sky_DayNight » : ciel du jour (HDRI), du crépuscule et de la nuit étoilée (SnowRush/Sky Day Night).
     /// Si un shader ne compile pas sur la machine (version d'URP différente), le matériau n'est pas créé :
     /// la neige reste en URP Lit sans scintillement, les traces reprennent l'ancien matériau. La console le signale.
     /// </summary>
@@ -37,6 +38,30 @@ namespace SnowRush.EditorTools
             var shader = LoadShader("BoardTrail.shader", "SnowRush/Board Trail");
             if (shader == null) return null;
             var mat = LoadOrCreate("BoardTrail", shader);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>
+        /// Ciel jour/nuit. Reprend l'HDRI, la rotation, l'exposition et la teinte du ciel du jour (Skybox/Panoramic)
+        /// pour que le jour soit identique ; sans HDRI, le jour est un dégradé. Null si le shader ne compile pas
+        /// (le ciel du jour reste alors seul : pas d'étoiles, mais la lumière et le brouillard changent quand même).
+        /// </summary>
+        public static Material DayNightSky(Material daySky)
+        {
+            var shader = LoadShader("SkyDayNight.shader", "SnowRush/Sky Day Night");
+            if (shader == null) return null;
+            var mat = LoadOrCreate("Sky_DayNight", shader);
+            var hdr = daySky != null && daySky.HasProperty("_MainTex") ? daySky.GetTexture("_MainTex") : null;
+            mat.SetTexture("_MainTex", hdr);
+            mat.SetFloat("_HasTexture", hdr != null ? 1f : 0f);
+            if (daySky != null)
+            {
+                if (daySky.HasProperty("_Rotation")) mat.SetFloat("_Rotation", daySky.GetFloat("_Rotation"));
+                if (daySky.HasProperty("_Exposure")) mat.SetFloat("_Exposure", daySky.GetFloat("_Exposure"));
+                if (daySky.HasProperty("_Tint")) mat.SetColor("_Tint", daySky.GetColor("_Tint"));
+            }
+            mat.SetFloat("_Night", 0f); // le ciel enregistré est celui du jour (reflets calculés avec lui)
             EditorUtility.SetDirty(mat);
             return mat;
         }

@@ -81,7 +81,8 @@ namespace SnowRush.EditorTools
                 Debug.Log("[SnowRush] Personnage humanoïde utilisé : " + AssetDatabase.GetAssetPath(character));
             }
             var cam = BuildCamera(player, cameraSettings, mats);
-            PostProcessLooks.Build(PostProcessLooks.Day);
+            var post = PostProcessLooks.Build(PostProcessLooks.Day, PostProcessLooks.Night);
+            BuildDayNight(sun, art, mats, post);
             var game = BuildDescentMode(terrain, player, mats, descenteDecor);
             BuildEndlessMode(game, player, art, mats, sparkle, firs.meshes, firs.materials, descenteDecor);
 
@@ -396,6 +397,26 @@ namespace SnowRush.EditorTools
         /// le jeu les cache pendant le mode Sans fin. La piste et les tremplins restent : ils recalculent leur maillage à
         /// chaque réactivation.
         /// </summary>
+        /// <summary>
+        /// Cycle jour/nuit (réglage Jour / nuit des paramètres) : ciel jour/nuit étoilé, lumière du soleil puis de la
+        /// lune, brouillard, post-traitement de nuit, particules assombries.
+        /// </summary>
+        private static DayNightCycle BuildDayNight(Light sun, RealisticArt art, PlaceholderMaterials mats, QualityVolumes post)
+        {
+            var cycle = new GameObject("DayNight").AddComponent<DayNightCycle>();
+            SetRef(cycle, "sun", sun);
+            SetRef(cycle, "postProcess", post);
+            var sky = EffectMaterials.DayNightSky(art.Sky);
+            if (sky != null)
+            {
+                // Le jour (_Night = 0) est identique au ciel HDRI : reflets de l'environnement calculés avec ce ciel.
+                RenderSettings.skybox = sky;
+                SetRef(cycle, "sky", sky);
+            }
+            if (mats.Particle != null) SetRefs(cycle, "unlitEffects", new[] { mats.Particle });
+            return cycle;
+        }
+
         private static List<GameObject> DescenteDecorRoots(Scene scene, HashSet<GameObject> before)
         {
             var roots = new List<GameObject>();

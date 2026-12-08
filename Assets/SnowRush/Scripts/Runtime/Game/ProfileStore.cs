@@ -83,6 +83,7 @@ namespace SnowRush.Game
                 ShowFps = old.ShowFps,
                 CameraView = old.CameraView,
                 Mode = old.Mode,
+                TimeOfDay = old.TimeOfDay,
             };
             PlayerPrefs.DeleteKey(LegacyBestScoreKey);
             PlayerPrefs.DeleteKey(LegacyBestTimeKey);

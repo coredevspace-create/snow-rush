@@ -43,31 +43,63 @@ namespace SnowRush.EditorTools
             MotionBlur = 0.16f,
         };
 
-        /// <summary>Crée (ou met à jour) les trois profils et l'objet « PostProcessing » de la scène.</summary>
-        public static GameObject Build(Look look)
+        /// <summary>
+        /// Nuit : image un peu éclaircie (la neige au clair de lune reste lisible), désaturée et bleutée, hautes lumières
+        /// chaudes (projecteurs), bloom plus généreux sur les lampes, vignette plus marquée.
+        /// </summary>
+        public static Look Night => new Look
+        {
+            Name = "Night",
+            Exposure = 0.35f, Contrast = 18f, Saturation = -12f,
+            Temperature = -16f, Tint = 4f,
+            SplitShadows = new Color(0.36f, 0.44f, 0.62f), SplitHighlights = new Color(0.62f, 0.54f, 0.44f), SplitBalance = -10f,
+            BloomThreshold = 0.85f, BloomIntensity = 0.9f, BloomScatter = 0.7f,
+            Vignette = 0.32f,
+            MotionBlur = 0.16f,
+        };
+
+        /// <summary>
+        /// Crée (ou met à jour) les profils et l'objet « PostProcessing » de la scène : trois volumes (un par niveau de
+        /// qualité) pour <paramref name="look"/>, et trois de plus pour la nuit si <paramref name="night"/> est donné.
+        /// </summary>
+        public static QualityVolumes Build(Look look, Look? night = null)
         {
             EditorFolders.Ensure(SnowRushProjectSetup.RenderingFolder);
             var root = new GameObject("PostProcessing");
+            var volumes = BuildVolumes(root.transform, look, "");
+            var nightVolumes = night.HasValue ? BuildVolumes(root.transform, night.Value, "_Nuit") : new GameObject[0];
+            var switcher = root.AddComponent<QualityVolumes>();
+            var so = new SerializedObject(switcher);
+            Assign(so.FindProperty("volumes"), volumes);
+            Assign(so.FindProperty("nightVolumes"), nightVolumes);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            // Dans l'éditeur (hors Play), seul le volume de jour du niveau actuel est visible.
+            for (int i = 0; i < volumes.Length; i++) volumes[i].SetActive(i == GraphicsQuality.Current);
+            foreach (var go in nightVolumes) go.SetActive(false);
+            return switcher;
+        }
+
+        private static GameObject[] BuildVolumes(Transform root, Look look, string suffix)
+        {
             var volumes = new GameObject[3];
             for (int tier = 0; tier < 3; tier++)
             {
                 var profile = BuildProfile(look, tier);
-                var go = new GameObject("PostProcess_" + GraphicsQuality.Labels[tier]);
-                go.transform.SetParent(root.transform, false);
+                var go = new GameObject("PostProcess_" + GraphicsQuality.Labels[tier] + suffix);
+                go.transform.SetParent(root, false);
                 var volume = go.AddComponent<Volume>();
                 volume.isGlobal = true;
                 volume.sharedProfile = profile;
                 volumes[tier] = go;
             }
-            var switcher = root.AddComponent<QualityVolumes>();
-            var so = new SerializedObject(switcher);
-            var list = so.FindProperty("volumes");
-            list.arraySize = volumes.Length;
-            for (int i = 0; i < volumes.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = volumes[i];
-            so.ApplyModifiedPropertiesWithoutUndo();
-            // Dans l'éditeur (hors Play), seul le volume du niveau actuel est visible.
-            for (int i = 0; i < volumes.Length; i++) volumes[i].SetActive(i == GraphicsQuality.Current);
-            return root;
+            return volumes;
+        }
+
+        private static void Assign(SerializedProperty list, GameObject[] values)
+        {
+            if (list == null) return;
+            list.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         }
 
         private static VolumeProfile BuildProfile(Look look, int tier)

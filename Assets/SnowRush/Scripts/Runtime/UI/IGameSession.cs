@@ -88,8 +88,10 @@ namespace SnowRush.UI
         /// <summary>Montre un rider (tenue et accessoires) à la place du rider équipé (essayage) ; null = rider équipé.</summary>
         void PreviewRider(string riderId);
         ShowcaseView Showcase { set; }
-        /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité...).</summary>
+        /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité, jour/nuit...).</summary>
         void ApplySettings();
+        /// <summary>Moment de la journée affiché par le décor (« jour », « crépuscule », « nuit », « aube ») ; null sans cycle.</summary>
+        string DayMoment { get; }
 
         string[] QualityNames { get; }
         /// <summary>Niveau de qualité graphique actif.</summary>

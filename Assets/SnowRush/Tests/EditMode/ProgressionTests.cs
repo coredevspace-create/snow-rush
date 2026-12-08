@@ -78,6 +78,19 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void DayNight_DefaultsToTheClockAndIsSanitized()
+        {
+            var profile = new PlayerProfile();
+            Assert.AreEqual(TimeOfDayMode.Auto, profile.DayNight);
+            profile.DayNight = TimeOfDayMode.Night;
+            Assert.AreEqual(2, profile.TimeOfDay);
+            profile.TimeOfDay = 7;
+            Assert.AreEqual(TimeOfDayMode.Auto, profile.DayNight);
+            profile.Sanitize();
+            Assert.AreEqual(0, profile.TimeOfDay);
+        }
+
+        [Test]
         public void ApplyRun_RecordsBestsAndGivesRewards()
         {
             var profile = new PlayerProfile();

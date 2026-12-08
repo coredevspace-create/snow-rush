@@ -5,13 +5,30 @@ namespace SnowRush.Core
     /// <summary>
     /// Active le volume de post-traitement qui correspond au niveau de qualité du jeu
     /// (<see cref="GraphicsQuality"/>) : BASSE sans bloom ni HDR, MOYENNE avec un bloom léger, HAUTE avec un bloom
-    /// plus fin et un léger flou de mouvement. Les volumes sont créés par la génération de la scène ;
-    /// ce composant ne fait qu'allumer le bon objet (aucune dépendance à URP).
+    /// plus fin et un léger flou de mouvement. Deux jeux de volumes : jour et nuit (<see cref="Night"/>, choisi par le
+    /// cycle jour/nuit). Les volumes sont créés par la génération de la scène ; ce composant ne fait qu'allumer le bon
+    /// objet (aucune dépendance à URP).
     /// </summary>
     public sealed class QualityVolumes : MonoBehaviour
     {
         [Tooltip("Un objet par niveau : BASSE, MOYENNE, HAUTE (chacun porte un Volume global).")]
         [SerializeField] private GameObject[] volumes = new GameObject[3];
+        [Tooltip("Mêmes niveaux, ambiance de nuit. Vide : les volumes du jour servent aussi la nuit.")]
+        [SerializeField] private GameObject[] nightVolumes = new GameObject[0];
+
+        private bool _night;
+
+        /// <summary>Ambiance de nuit (volumes de nuit, s'il y en a).</summary>
+        public bool Night
+        {
+            get => _night;
+            set
+            {
+                if (_night == value) return;
+                _night = value;
+                if (isActiveAndEnabled) Apply(GraphicsQuality.Current);
+            }
+        }
 
         private void OnEnable()
         {
@@ -23,9 +40,26 @@ namespace SnowRush.Core
 
         private void Apply(int tier)
         {
-            if (volumes == null) return;
-            for (int i = 0; i < volumes.Length; i++)
-                if (volumes[i] != null) volumes[i].SetActive(i == Mathf.Clamp(tier, 0, volumes.Length - 1));
+            bool night = _night && HasAny(nightVolumes);
+            Activate(volumes, night ? -1 : tier);
+            Activate(nightVolumes, night ? tier : -1);
+        }
+
+        /// <summary>Allume l'objet du niveau <paramref name="tier"/> (aucun si -1) et éteint les autres.</summary>
+        private static void Activate(GameObject[] list, int tier)
+        {
+            if (list == null) return;
+            int on = tier < 0 ? -1 : Mathf.Clamp(tier, 0, list.Length - 1);
+            for (int i = 0; i < list.Length; i++)
+                if (list[i] != null) list[i].SetActive(i == on);
+        }
+
+        private static bool HasAny(GameObject[] list)
+        {
+            if (list == null) return false;
+            foreach (var go in list)
+                if (go != null) return true;
+            return false;
         }
     }
 }

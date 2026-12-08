@@ -401,7 +401,7 @@ namespace SnowRush.UI
             var names = s.QualityNames;
             bool hasQuality = names != null && names.Length > 0;
             float rowH = 104f;
-            float panelH = 2f * 30f + rowH * (hasQuality ? 5 : 4);
+            float panelH = 2f * 30f + rowH * (hasQuality ? 6 : 5);
             var panel = new Rect(ui.W * 0.5f - total * 0.5f, safe.y + 150f, total, panelH);
             UiKit.Panel(ui, panel, 34f);
             float x = panel.x + 44f, labelW = 470f, cx = x + labelW, cw = panel.xMax - 44f - cx;
@@ -434,6 +434,14 @@ namespace SnowRush.UI
                     UiFont.Black, UiAlign.Center);
             y += rowH;
 
+            // Jour / nuit : selon l'heure du téléphone, ou toujours l'un des deux.
+            string moment = s.DayMoment;
+            Label(ui, x, y, rowH, "Jour / nuit", moment != null ? "Maintenant : " + moment : null);
+            int dayNight = (int)p.DayNight;
+            int dayPick = Segmented(ui, "set_daynight", new Rect(cx, y + 14f, cw, rowH - 28f), DayCycle.ModeLabels, dayNight);
+            if (dayPick != dayNight) { p.DayNight = (TimeOfDayMode)dayPick; changed = true; }
+            y += rowH;
+
             Label(ui, x, y, rowH, "Caméra");
             int view = Segmented(ui, "set_camera", new Rect(cx, y + 14f, cw, rowH - 28f), new[] { "NORMALE", "PROCHE", "LARGE" }, p.CameraView);
             if (view != p.CameraView) { p.CameraView = view; changed = true; }
@@ -462,8 +470,16 @@ namespace SnowRush.UI
                     UiAlign.Center);
         }
 
-        private static void Label(UiCanvas ui, float x, float y, float h, string text)
-            => ui.Text(new Rect(x, y, 470f, h), text, 36f, Color.white, UiFont.Bold);
+        private static void Label(UiCanvas ui, float x, float y, float h, string text, string hint = null)
+        {
+            if (string.IsNullOrEmpty(hint))
+            {
+                ui.Text(new Rect(x, y, 470f, h), text, 36f, Color.white, UiFont.Bold);
+                return;
+            }
+            ui.Text(new Rect(x, y + h * 0.12f, 470f, h * 0.5f), text, 36f, Color.white, UiFont.Bold);
+            ui.Text(new Rect(x, y + h * 0.56f, 470f, h * 0.34f), hint, 26f, UiTheme.TextDim, UiFont.SemiBold);
+        }
 
         /// <summary>Choix exclusif (segments) ; renvoie l'index choisi.</summary>
         private static int Segmented(UiCanvas ui, string id, Rect r, string[] options, int current)

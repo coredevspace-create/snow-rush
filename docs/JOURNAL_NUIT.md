@@ -48,6 +48,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | « À tester » 13 |
 | 10 | Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
 | 11 | Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
+| 12 | Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -267,6 +268,33 @@ ajouts de cette nuit :
     sont maintenant recentrées près de la caméra par pas entiers du motif (aucun saut visible). La neige elle-même
     utilise les UV du maillage, remis à zéro tous les 600 m.
 
+### Étape F : maps Forêt et Nuit, cycle jour/nuit
+
+- **F1 fait — cycle jour/nuit** :
+  - Réglage **Jour / nuit** dans PARAMÈTRES : AUTO (selon l'heure du téléphone), JOUR, NUIT ; gardé dans le profil,
+    même après « Réinitialiser ». En AUTO, la ligne indique le moment : « Maintenant : crépuscule ».
+  - **Heure du téléphone** (`Simulation/DayCycle.cs`, 7 tests) : la hauteur du soleil est calculée pour la date et
+    l'heure locales, à la latitude des Alpes (46° N), heure d'été comprise. Plein jour quand le soleil est à plus de
+    4° au-dessus de l'horizon, nuit noire à 8° en dessous, crépuscule entre les deux. En décembre : crépuscule de
+    16 h 15 à 17 h 40, nuit jusqu'à 7 h 20 ; en juin : jour jusqu'à 20 h 50, nuit après 22 h 15.
+  - **Éclairage** (`Level/DayNightCycle.cs`) : le jour est l'éclairage de la scène tel que généré. Au crépuscule,
+    soleil bas (9°) et orangé, ambiance rosée, brouillard mauve. La nuit, lune bleutée (30° de haut, sur la gauche de
+    la piste), ambiance bleu nuit, brouillard sombre et plus proche (40 → 1 100 m), reflets du ciel réduits (la neige
+    reflétait le ciel du jour), flocons et gerbes de neige assombris. Tout est interpolé entre ces trois moments.
+    En AUTO, l'heure est relue toutes les 20 s.
+  - **Ciel** (`Shaders/SkyDayNight.shader`) : le jour, le même HDRI qu'avant (même rotation, même exposition). Au
+    crépuscule, un dégradé orangé côté soleil couchant, violacé à l'opposé. La nuit, un dégradé bleu nuit dont
+    l'horizon prend la couleur du brouillard, des étoiles qui scintillent (au moins un pixel de large : pas de
+    grésillement quand la caméra bouge) et la lune avec un halo. La densité d'étoiles et le halo ont été réglés sur un
+    aperçu calculé hors Unity (même formule que le shader).
+  - **Post-traitement de nuit** : trois volumes de plus, un par niveau de qualité : image un peu éclaircie, désaturée
+    et bleutée, bloom plus généreux (lampes), vignette plus marquée. Le jour garde ses volumes.
+- **Décisions** :
+  - heure de référence = Alpes (46° N, midi solaire à 12 h 30, heure d'hiver) : juste pour la France et l'Europe
+    centrale ; ailleurs, le crépuscule peut être décalé d'une heure environ. Aucune localisation demandée ;
+  - le moment est recalculé même pendant une partie (changement très lent : le crépuscule dure plus d'une heure) ;
+    seul le post-traitement bascule d'un coup, à mi-crépuscule.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -373,6 +401,22 @@ ajouts de cette nuit :
 14. **Pièces au loin** : en Descente comme en Sans fin, les pièces apparaissent maintenant vers 140 m (avant : toutes
     visibles). Trop tard → composant `CoinField` → `cullScreenHeight` (0,003 → 0,002 ; 0 = toujours visibles).
 
+15. **Jour / nuit** : régénérer la scène (Snow Rush → Setup → 2), Play, PARAMÈTRES → « Jour / nuit ».
+    - NUIT : ciel bleu nuit étoilé (les étoiles scintillent doucement, sans grésiller quand la caméra tourne), lune
+      avec un halo, neige bleutée au clair de lune mais lisible, horizon fondu dans le brouillard sombre, flocons et
+      gerbes de neige moins blancs. Les projecteurs de piste viennent à l'étape F2.
+    - JOUR : exactement le jour d'avant (ciel, lumière, couleurs).
+    - AUTO : selon l'heure du PC (dans l'éditeur) ou du téléphone ; la ligne affiche « Maintenant : jour »,
+      « crépuscule », « nuit » ou « aube ». Pour voir le crépuscule sans attendre : objet `DayNight`, champ
+      `Preview Night` = 0,5 pendant le Play (-1 pour revenir à l'heure réelle).
+    - Réglages (composant `DayNight`, modifiables en Play, effet immédiat) : `Dusk` et `Night` → hauteur et cap de
+      l'astre, couleur et intensité de la lumière (nuit trop sombre : `Light Intensity` 0,4 → 0,6, ou `Ambient Sky`
+      plus clair), brouillard (`Fog End`), reflets. Ciel : matériau `Assets/SnowRush/Art/Placeholder/Materials/Sky_DayNight`
+      (densité, éclat et finesse des étoiles, taille et couleur de la lune, couleurs du crépuscule et de la nuit).
+      Image de nuit : `Assets/SnowRush/Settings/Rendering/PostProcess_Night_*` (exposition, bloom).
+    - Si le ciel reste celui du jour la nuit (pas d'étoiles) : la console signale que le shader « SnowRush/Sky Day
+      Night » ne compile pas. Me copier l'erreur affichée dans l'inspecteur du shader.
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -390,4 +434,8 @@ ajouts de cette nuit :
   - [x] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
   - [x] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
+  - [x] F1 cycle jour/nuit : `Simulation/DayCycle.cs`, `Level/DayNightCycle.cs`, `Shaders/SkyDayNight.shader`, réglage
+  - [ ] F2 projecteurs de piste allumés la nuit (mâts, lampes, cônes, flaques de lumière sur la neige)
+  - [ ] F3 maps Forêt et Nuit jouables (profils de piste générée, choix de la carte, records par carte)
+  - [ ] F4 génération de la scène, documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation
