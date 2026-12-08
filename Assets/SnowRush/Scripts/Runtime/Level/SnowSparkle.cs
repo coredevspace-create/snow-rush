@@ -4,41 +4,58 @@ using UnityEngine;
 namespace SnowRush.Level
 {
     /// <summary>
-    /// Scintillement de la neige : ajoute le matériau « SnowRush/Snow Sparkle Overlay » comme second matériau du
-    /// rendu (la surface est redessinée par-dessus en mode additif). Seulement à partir du niveau de qualité
-    /// <see cref="minimumTier"/> : le terrain est dessiné une fois de plus, ce qui coûte sur un petit téléphone.
-    /// Réglages du scintillement : directement dans le matériau SnowSparkle (intensité, finesse, distance).
+    /// Passe de neige ajoutée par-dessus le matériau habituel : le matériau « SnowRush/Snow Sparkle Overlay » devient le
+    /// second matériau du rendu (la surface est redessinée en mode additif). Elle dessine :
+    ///   - le scintillement de la neige, à partir du niveau de qualité <see cref="SparkleTier"/> (le terrain est dessiné
+    ///     une fois de plus, ce qui coûte sur un petit téléphone) ;
+    ///   - la nuit, les flaques de lumière des projecteurs (<see cref="Floodlights"/>), à tous les niveaux.
+    /// Sans l'un ni l'autre (le jour en BASSE), la passe est retirée.
+    /// Réglages du scintillement et de la blancheur sous les projecteurs : dans le matériau SnowSparkle.
     /// </summary>
     [RequireComponent(typeof(MeshRenderer))]
     public sealed class SnowSparkle : MonoBehaviour
     {
+        /// <summary>Niveau de qualité à partir duquel la neige scintille (MOYENNE).</summary>
+        public const int SparkleTier = GraphicsQuality.Medium;
+
+        private static readonly int SparkleId = Shader.PropertyToID("_SnowRushSparkle");
+
         [SerializeField] private Material overlay;
-        [Tooltip("Niveau de qualité minimal (0 = BASSE, 1 = MOYENNE, 2 = HAUTE).")]
-        [Range(0, 2)] [SerializeField] private int minimumTier = GraphicsQuality.Medium;
 
         private MeshRenderer _renderer;
         private Material _base;
 
-        public Material Overlay { get => overlay; set { overlay = value; Apply(GraphicsQuality.Current); } }
+        public Material Overlay { get => overlay; set { overlay = value; Apply(); } }
 
         private void OnEnable()
         {
             _renderer = GetComponent<MeshRenderer>();
             if (_base == null) _base = _renderer.sharedMaterial;
-            GraphicsQuality.Changed += Apply;
-            Apply(GraphicsQuality.Current);
+            GraphicsQuality.Changed += OnQualityChanged;
+            Floodlights.LitChanged += OnLitChanged;
+            Apply();
         }
 
         private void OnDisable()
         {
-            GraphicsQuality.Changed -= Apply;
+            GraphicsQuality.Changed -= OnQualityChanged;
+            Floodlights.LitChanged -= OnLitChanged;
             if (_renderer != null && _base != null) _renderer.sharedMaterials = new[] { _base };
         }
 
-        private void Apply(int tier)
+        private void OnQualityChanged(int tier) => Apply();
+        private void OnLitChanged(bool lit) => Apply();
+
+        private void Apply()
         {
             if (_renderer == null || _base == null) return;
-            bool on = overlay != null && tier >= minimumTier;
+            bool sparkle = GraphicsQuality.Current >= SparkleTier;
+            // Interrupteur commun à toute la scène (même matériau partout) : paillettes ou projecteurs seuls.
+            Shader.SetGlobalFloat(SparkleId, sparkle ? 1f : 0f);
+            bool on = overlay != null && (sparkle || Floodlights.Lit);
+            var current = _renderer.sharedMaterials;
+            bool hasOverlay = current.Length == 2 && current[1] == overlay;
+            if (on == hasOverlay && current.Length > 0 && current[0] == _base) return;
             _renderer.sharedMaterials = on ? new[] { _base, overlay } : new[] { _base };
         }
     }

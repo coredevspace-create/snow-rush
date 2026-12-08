@@ -77,6 +77,14 @@ namespace SnowRush.Simulation
         public int EdgeTreesPerSegment = 4;
         public float BankRocksPerSegment = 1.5f;
 
+        // ------------------------------------------------------------------ Projecteurs
+        /// <summary>Espacement des paires de mâts d'éclairage le long de la piste (0 = aucun mât).</summary>
+        public float LightSpacing = 50f;
+        /// <summary>Distance des mâts au bord de la zone praticable (côté berge).</summary>
+        public float LightEdgeOffset = 3.2f;
+        /// <summary>Distance du premier mât depuis l'origine du parcours.</summary>
+        public float LightStart = 45f;
+
         // ------------------------------------------------------------------ Relief lointain
         public float BackdropChunkLength = 600f;
         public float BackdropRowSpacing = 30f;
@@ -139,6 +147,15 @@ namespace SnowRush.Simulation
             => z >= ZoneStart && z <= ZoneEnd && MathF.Abs(x - LaneX(z)) < LaneHalfWidth + radius;
     }
 
+    /// <summary>Mât d'éclairage au bord de la piste (projecteur tourné vers l'axe).</summary>
+    public struct EndlessLight
+    {
+        public float X;
+        public float Z;
+        /// <summary>-1 : à gauche de l'axe, +1 : à droite.</summary>
+        public int Side;
+    }
+
     /// <summary>Pièce au sol (la hauteur est celle du terrain, plus la hauteur des pièces).</summary>
     public struct EndlessCoin
     {
@@ -156,6 +173,7 @@ namespace SnowRush.Simulation
         public EndlessKicker Kicker;
         public readonly List<EndlessObstacle> Obstacles = new List<EndlessObstacle>(48);
         public readonly List<EndlessCoin> Coins = new List<EndlessCoin>(16);
+        public readonly List<EndlessLight> Lights = new List<EndlessLight>(4);
 
         internal void Reset(int index, float startZ, float endZ)
         {
@@ -166,6 +184,7 @@ namespace SnowRush.Simulation
             Kicker = default;
             Obstacles.Clear();
             Coins.Clear();
+            Lights.Clear();
         }
     }
 
@@ -525,10 +544,43 @@ namespace SnowRush.Simulation
             for (int j = segment - 2; j <= segment + 1; j++)
                 if (TryGetKicker(j, out var k)) kickers[kickerCount++] = k;
 
+            PlaceLights(output, start, end);
             var rnd = new HashRandom(Seed, segment, 202);
             PlaceTrackObstacles(ref rnd, output, start, end, kickers.Slice(0, kickerCount));
             PlaceBankDecor(ref rnd, output, start, end);
             PlaceCoins(ref rnd, output, segment, start);
+        }
+
+        /// <summary>
+        /// Mâts d'éclairage par paires (un de chaque côté), tous les <see cref="EndlessCourseConfig.LightSpacing"/> mètres,
+        /// juste au-delà de la zone praticable : jamais sur la trajectoire.
+        /// </summary>
+        private void PlaceLights(EndlessSegment output, float start, float end)
+        {
+            var c = Config;
+            if (c.LightSpacing <= 0f) return;
+            int first = Math.Max(0, (int)MathF.Ceiling((start - c.LightStart) / c.LightSpacing - 1e-4f));
+            for (int k = first; ; k++)
+            {
+                float z = c.LightStart + k * c.LightSpacing;
+                if (z >= end) break;
+                if (z < start) continue;
+                float center = CenterX(z);
+                float d = c.RideHalfWidth + c.LightEdgeOffset;
+                output.Lights.Add(new EndlessLight { X = center - d, Z = z, Side = -1 });
+                output.Lights.Add(new EndlessLight { X = center + d, Z = z, Side = 1 });
+            }
+        }
+
+        /// <summary>Vrai si un objet de rayon <paramref name="radius"/> en (x, z) toucherait un mât d'éclairage.</summary>
+        private static bool NearLight(List<EndlessLight> lights, float x, float z, float radius)
+        {
+            foreach (var l in lights)
+            {
+                float dx = l.X - x, dz = l.Z - z, r = radius + 2f;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            return false;
         }
 
         private void PlaceTrackObstacles(ref HashRandom rnd, EndlessSegment output, float start, float end,
@@ -610,6 +662,7 @@ namespace SnowRush.Simulation
                 }
                 o.X = CenterX(o.Z) + side * d;
                 if (TooClose(output.Obstacles, o.X, o.Z, o.Radius * 0.5f, 0.5f)) continue;
+                if (NearLight(output.Lights, o.X, o.Z, o.Radius * 0.5f)) continue;
                 output.Obstacles.Add(o);
                 i++;
             }

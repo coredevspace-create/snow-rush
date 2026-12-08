@@ -64,11 +64,15 @@ namespace SnowRush.EditorTools
             var terrain = BuildTerrain(art.Snow != null ? art.Snow : mats.Snow);
             var sparkle = EffectMaterials.SnowSparkle();
             if (sparkle != null) terrain.gameObject.AddComponent<SnowSparkle>().Overlay = sparkle;
-            var kickerZones = BuildKickers(terrain, art.SnowPacked != null ? art.SnowPacked : mats.SnowPacked);
+            var kickerZones = BuildKickers(terrain, art.SnowPacked != null ? art.SnowPacked : mats.SnowPacked, sparkle);
+            // Projecteurs : emplacements choisis d'abord, pour tenir les sapins et les rochers à l'écart des mâts.
+            var mastSpots = FloodlightBuilder.DescenteSpots(terrain, FinishDistance);
             var firs = RealisticEnvironment.FirTrees(art, mats);
-            BuildTrees(terrain, firs.meshes, firs.materials, rnd, kickerZones);
-            BuildRocks(terrain, art, mats, rnd, kickerZones);
+            BuildTrees(terrain, firs.meshes, firs.materials, rnd, kickerZones, mastSpots);
+            BuildRocks(terrain, art, mats, rnd, kickerZones, mastSpots);
             TrackDecor.Build(terrain, FinishDistance, rnd);
+            var floodlights = FloodlightBuilder.CreateKit();
+            FloodlightBuilder.BuildDescente(terrain, floodlights, mastSpots);
             if (art.SnowLayer != null) RealisticEnvironment.BuildBackdropTerrain(terrain, art, firs.prefabs, 7);
             else BuildBackdrop(terrain, mats);
             var descenteDecor = DescenteDecorRoots(scene, rootsBeforeLevel);
@@ -82,9 +86,10 @@ namespace SnowRush.EditorTools
             }
             var cam = BuildCamera(player, cameraSettings, mats);
             var post = PostProcessLooks.Build(PostProcessLooks.Day, PostProcessLooks.Night);
-            BuildDayNight(sun, art, mats, post);
+            var dayNight = BuildDayNight(sun, art, mats, post);
+            FloodlightBuilder.BuildManager(dayNight, floodlights);
             var game = BuildDescentMode(terrain, player, mats, descenteDecor);
-            BuildEndlessMode(game, player, art, mats, sparkle, firs.meshes, firs.materials, descenteDecor);
+            BuildEndlessMode(game, player, art, mats, sparkle, firs.meshes, firs.materials, descenteDecor, floodlights);
 
             var systems = new GameObject("Systems");
             systems.AddComponent<GameBootstrap>();
@@ -116,8 +121,11 @@ namespace SnowRush.EditorTools
             return terrain;
         }
 
-        /// <summary>Place des tremplins de tailles croissantes ; renvoie leurs zones (z) pour éviter d'y mettre des obstacles.</summary>
-        private static List<Vector2> BuildKickers(SlopeTerrain terrain, Material packedSnow)
+        /// <summary>
+        /// Place des tremplins de tailles croissantes ; renvoie leurs zones (z) pour éviter d'y mettre des obstacles.
+        /// Passe de neige (scintillement, flaques des projecteurs la nuit) comme sur la piste.
+        /// </summary>
+        private static List<Vector2> BuildKickers(SlopeTerrain terrain, Material packedSnow, Material sparkle)
         {
             var parent = new GameObject("Kickers").transform;
             var zones = new List<Vector2>();
@@ -144,6 +152,7 @@ namespace SnowRush.EditorTools
                 k.width = s.w; k.length = s.l; k.height = s.h;
                 go.AddComponent<SnowSurface>();
                 go.GetComponent<MeshRenderer>().sharedMaterial = packedSnow;
+                if (sparkle != null) go.AddComponent<SnowSparkle>().Overlay = sparkle;
                 Vector3 p = terrain.SampleWorld(s.x, s.z);
                 Vector3 n = terrain.NormalWorld(s.x, s.z);
                 go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(Vector3.forward, n), n));
@@ -159,7 +168,8 @@ namespace SnowRush.EditorTools
             return false;
         }
 
-        private static void BuildTrees(SlopeTerrain terrain, Mesh[] treeMeshes, Material[] materials, System.Random rnd, List<Vector2> kickerZones)
+        private static void BuildTrees(SlopeTerrain terrain, Mesh[] treeMeshes, Material[] materials, System.Random rnd,
+                                       List<Vector2> kickerZones, List<FloodlightBuilder.Spot> masts)
         {
             var parent = new GameObject("Trees").transform;
             float half = terrain.width * 0.5f;
@@ -171,6 +181,7 @@ namespace SnowRush.EditorTools
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 4f, half - 2f, (float)rnd.NextDouble());
                 float z = (float)rnd.NextDouble() * (terrain.length - 20f) + 10f;
+                if (FloodlightBuilder.NearMast(masts, x, z, FloodlightBuilder.TreeClearance)) continue;
                 PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(7f, 15f, (float)rnd.NextDouble()), rnd);
             }
 
@@ -180,6 +191,7 @@ namespace SnowRush.EditorTools
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 6.5f, rideHalf + 14f, (float)rnd.NextDouble());
                 float z = (float)rnd.NextDouble() * (terrain.length - 30f) + 15f;
+                if (FloodlightBuilder.NearMast(masts, x, z, FloodlightBuilder.TreeClearance)) continue;
                 PlaceTree(parent, terrain, treeMeshes[rnd.Next(treeMeshes.Length)], materials, x, z, Mathf.Lerp(4.5f, 10f, (float)rnd.NextDouble()), rnd);
             }
 
@@ -215,7 +227,8 @@ namespace SnowRush.EditorTools
             go.AddComponent<Obstacle>().blocksCamera = false;
         }
 
-        private static void BuildRocks(SlopeTerrain terrain, RealisticArt art, PlaceholderMaterials mats, System.Random rnd, List<Vector2> kickerZones)
+        private static void BuildRocks(SlopeTerrain terrain, RealisticArt art, PlaceholderMaterials mats, System.Random rnd,
+                                       List<Vector2> kickerZones, List<FloodlightBuilder.Spot> masts)
         {
             var parent = new GameObject("Rocks").transform;
             float rideHalf = terrain.rideableWidth * 0.5f;
@@ -240,6 +253,7 @@ namespace SnowRush.EditorTools
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 2.6f, rideHalf + 10f, (float)rnd.NextDouble());
                 float z = Mathf.Lerp(40f, terrain.length - 30f, (float)rnd.NextDouble());
+                if (FloodlightBuilder.NearMast(masts, x, z, FloodlightBuilder.RockClearance)) continue;
                 RealisticEnvironment.Rock(art, rnd, parent, terrain.SampleWorld(x, z), Mathf.Lerp(1.4f, 3f, (float)rnd.NextDouble()), obstacle: true);
             }
             for (int i = 0; i < 60; i++)
@@ -247,6 +261,7 @@ namespace SnowRush.EditorTools
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
                 float x = side * Mathf.Lerp(rideHalf + 6f, half - 3f, (float)rnd.NextDouble());
                 float z = Mathf.Lerp(30f, terrain.length - 20f, (float)rnd.NextDouble());
+                if (FloodlightBuilder.NearMast(masts, x, z, FloodlightBuilder.RockClearance + 3f)) continue;
                 RealisticEnvironment.Rock(art, rnd, parent, terrain.SampleWorld(x, z), Mathf.Lerp(3f, 7f, (float)rnd.NextDouble()), obstacle: true);
             }
         }
@@ -353,7 +368,6 @@ namespace SnowRush.EditorTools
             return cam;
         }
 
-        /// <summary>Post-traitement léger : tonemapping, bloom discret (reflets sur la neige), vignette.</summary>
         // ------------------------------------------------------------------ Mode Descente
 
         /// <summary>
@@ -393,11 +407,6 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>
-        /// Objets de décor de la Descente créés depuis <paramref name="before"/> (sapins, rochers, décor de piste, relief) :
-        /// le jeu les cache pendant le mode Sans fin. La piste et les tremplins restent : ils recalculent leur maillage à
-        /// chaque réactivation.
-        /// </summary>
-        /// <summary>
         /// Cycle jour/nuit (réglage Jour / nuit des paramètres) : ciel jour/nuit étoilé, lumière du soleil puis de la
         /// lune, brouillard, post-traitement de nuit, particules assombries.
         /// </summary>
@@ -417,6 +426,11 @@ namespace SnowRush.EditorTools
             return cycle;
         }
 
+        /// <summary>
+        /// Objets de décor de la Descente créés depuis <paramref name="before"/> (sapins, rochers, décor de piste, projecteurs,
+        /// relief) : le jeu les cache pendant le mode Sans fin. La piste et les tremplins restent : ils recalculent leur
+        /// maillage à chaque réactivation.
+        /// </summary>
         private static List<GameObject> DescenteDecorRoots(Scene scene, HashSet<GameObject> before)
         {
             var roots = new List<GameObject>();
@@ -436,7 +450,8 @@ namespace SnowRush.EditorTools
         /// pièces à part (ajoutées et retirées avec les segments). Reliée à la partie (<see cref="DescentGame"/>).
         /// </summary>
         private static void BuildEndlessMode(DescentGame game, PlayerController player, RealisticArt art, PlaceholderMaterials mats,
-                                             Material sparkle, Mesh[] treeMeshes, Material[] treeMaterials, List<GameObject> descenteDecor)
+                                             Material sparkle, Mesh[] treeMeshes, Material[] treeMaterials, List<GameObject> descenteDecor,
+                                             FloodlightBuilder.Kit floodlights)
         {
             var go = new GameObject("EndlessTrack");
             go.transform.position = EndlessOrigin;
@@ -463,6 +478,8 @@ namespace SnowRush.EditorTools
             }
             SetRefs(track, "rockMeshes", rockMeshes);
             SetRefs(track, "rockMaterials", rockMaterials);
+            // Mâts d'éclairage : un modèle inactif, copié par paires le long de la piste.
+            SetRef(track, "floodlightTemplate", FloodlightBuilder.Template(go.transform, floodlights));
 
             // Pièces : un champ à part, enfant de la piste (caché avec elle en mode Descente).
             var coinsGo = new GameObject("Coins");
@@ -604,7 +621,6 @@ namespace SnowRush.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>Renseigne un champ [SerializeField] privé d'un composant.</summary>
         /// <summary>Renseigne un champ tableau [SerializeField] (références) d'un composant.</summary>
         private static void SetRefs<T>(Object target, string field, IList<T> values) where T : Object
         {
@@ -620,6 +636,7 @@ namespace SnowRush.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Renseigne un champ [SerializeField] privé d'un composant.</summary>
         private static void SetRef(Object target, string field, Object value)
         {
             var so = new SerializedObject(target);

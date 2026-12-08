@@ -49,6 +49,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 10 | Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
 | 11 | Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
 | 12 | Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
+| 13 | Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -294,6 +295,32 @@ ajouts de cette nuit :
     centrale ; ailleurs, le crépuscule peut être décalé d'une heure environ. Aucune localisation demandée ;
   - le moment est recalculé même pendant une partie (changement très lent : le crépuscule dure plus d'une heure) ;
     seul le post-traitement bascule d'un coup, à mi-crépuscule.
+- **F2 fait — projecteurs de piste** :
+  - **Mâts** (`Level/FloodlightMeshes.cs`, construits par code, rien à télécharger) : mât effilé de 15 m, socle,
+    bras, boîtier de lampe incliné vers la piste et sa vitre. Posés par paires tous les 50 m, 3,2 m au-delà de la zone
+    praticable (juste derrière les filets) : 52 mâts sur la Descente (aucun près de l'arche d'arrivée), et sur la piste
+    Sans fin, des mâts pris dans une réserve et posés avec chaque segment (`EndlessCourse` place les paires ; les
+    sapins des berges s'en écartent ; testé). Sur la Descente, sapins et rochers sont tenus à 4-6 m des mâts.
+    Un mât arrête le rider comme un sapin.
+  - **Allumage** (`Level/Floodlights.cs`) : quand la nuit tombe (à partir du milieu du crépuscule, pleinement allumés
+    au début de la nuit), éteints le jour. La vitre de la lampe s'allume (assez forte pour que le bloom la fasse
+    rayonner), un halo calculé (`Shaders/LampGlow.shader`) reste visible de loin, même en BASSE : on voit les rangées
+    de lampes descendre la pente. Faisceaux (`Shaders/LightCone.shader`) : cônes de lumière additifs, plus denses au
+    centre, qui s'effacent vers le sol, près de la caméra et au loin ; seulement sur les mâts proches, en MOYENNE et
+    HAUTE.
+  - **Flaques de lumière sur la neige**, sans lumière temps réel (des dizaines de lumières seraient bien trop lentes
+    sur téléphone) : chaque image, les 16 mâts les plus proches de ce que regarde la caméra sont transmis au shader de
+    la neige (la passe du scintillement, `Shaders/SnowSparkleOverlay.shader`), qui calcule la lumière par sommet. La
+    lumière part d'un point situé au-dessus de la piste (30 m vers l'intérieur, 22 m de haut, portée 45 m) : deux mâts
+    face à face éclairent toute la largeur, en bandes chaudes sous chaque paire et une pénombre d'environ 30 % entre
+    deux (calculé hors Unity avec la même formule). Les mâts en limite de sélection s'estompent : aucune flaque
+    n'apparaît d'un coup. La nuit, cette passe est dessinée à tous les niveaux (en BASSE, sans paillettes), et aussi
+    sur les tremplins (sinon ils resteraient sombres au milieu d'une flaque).
+- **Décisions F2** :
+  - pas de lumière sur le rider ni sur les sapins (ils restent éclairés par la lune) : une vraie lumière qui ne
+    touche que le rider demande d'activer les « Rendering Layers » d'URP (coût sur mobile, non vérifiable sans Unity).
+    À reconsidérer si le rider paraît trop sombre dans les flaques ;
+  - mâts aussi le jour (éteints, vitre grise) : ils font partie du décor d'une station éclairée.
 
 ## À tester en priorité dans Unity
 
@@ -404,7 +431,7 @@ ajouts de cette nuit :
 15. **Jour / nuit** : régénérer la scène (Snow Rush → Setup → 2), Play, PARAMÈTRES → « Jour / nuit ».
     - NUIT : ciel bleu nuit étoilé (les étoiles scintillent doucement, sans grésiller quand la caméra tourne), lune
       avec un halo, neige bleutée au clair de lune mais lisible, horizon fondu dans le brouillard sombre, flocons et
-      gerbes de neige moins blancs. Les projecteurs de piste viennent à l'étape F2.
+      gerbes de neige moins blancs. Projecteurs de piste allumés : voir le point 16.
     - JOUR : exactement le jour d'avant (ciel, lumière, couleurs).
     - AUTO : selon l'heure du PC (dans l'éditeur) ou du téléphone ; la ligne affiche « Maintenant : jour »,
       « crépuscule », « nuit » ou « aube ». Pour voir le crépuscule sans attendre : objet `DayNight`, champ
@@ -416,6 +443,23 @@ ajouts de cette nuit :
       Image de nuit : `Assets/SnowRush/Settings/Rendering/PostProcess_Night_*` (exposition, bloom).
     - Si le ciel reste celui du jour la nuit (pas d'étoiles) : la console signale que le shader « SnowRush/Sky Day
       Night » ne compile pas. Me copier l'erreur affichée dans l'inspecteur du shader.
+
+16. **Projecteurs** : régénérer la scène (Snow Rush → Setup → 2), Play, PARAMÈTRES → Jour / nuit → NUIT.
+    - Sur la Descente : rangées de mâts des deux côtés, lampes allumées avec un halo, faisceaux visibles près de vous
+      (MOYENNE / HAUTE), et sur la neige des bandes de lumière chaude sous chaque paire de mâts, la neige au clair de
+      lune bleutée entre deux. Rien ne doit clignoter ni apparaître d'un coup au loin en avançant.
+    - En BASSE : halos et flaques, sans faisceaux. Le jour (JOUR) : mâts éteints, vitre grise, aucune flaque.
+    - En Sans fin : les mêmes mâts le long de la piste, qui suivent les virages, posés au fur et à mesure.
+    - Au crépuscule (objet `DayNight` → `Preview Night` = 0,5 en Play) : projecteurs à moitié allumés.
+    - Réglages (objet `FloodlightControl`, composant `Floodlights`, modifiables en Play) : `Color`, `Intensity`
+      (flaques trop fortes ou trop faibles : 1,6 → 1,2 ou 2), `Switch On` (moment de l'allumage), `Look Ahead`,
+      `Lens On Intensity` (éclat des lampes), `Always On` (pour les voir allumés en plein jour).
+      Forme des flaques : composant `FloodlightMast` de chaque mât (`Light Point` : 30 m vers la piste, 22 m de haut ;
+      `Range` : 45 m) ; pour la piste Sans fin, sur le mât modèle « Floodlight (modèle) » sous `EndlessTrack`.
+      Blancheur de la neige éclairée : matériau `SnowSparkle` → `Flood Albedo`. Faisceaux : matériau
+      `Floodlight_Beam` (`Intensity` 0,22, `Far Fade` 200 m). Halos : matériau `Floodlight_Glow` (`Size`, `Intensity`).
+    - Me signaler : des flaques trop découpées (bandes trop marquées), un rider trop sombre dans la lumière, des
+      faisceaux gênants, et les FPS la nuit sur téléphone.
 
 ## Bloqué / à faire de votre côté
 
@@ -435,7 +479,7 @@ ajouts de cette nuit :
   - [x] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
   - [x] F1 cycle jour/nuit : `Simulation/DayCycle.cs`, `Level/DayNightCycle.cs`, `Shaders/SkyDayNight.shader`, réglage
-  - [ ] F2 projecteurs de piste allumés la nuit (mâts, lampes, cônes, flaques de lumière sur la neige)
+  - [x] F2 projecteurs : `Level/Floodlights.cs`, `Level/FloodlightMast.cs`, `Level/FloodlightMeshes.cs`, `Editor/FloodlightBuilder.cs`, shaders
   - [ ] F3 maps Forêt et Nuit jouables (profils de piste générée, choix de la carte, records par carte)
   - [ ] F4 génération de la scène, documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation

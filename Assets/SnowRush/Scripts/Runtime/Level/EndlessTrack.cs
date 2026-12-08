@@ -53,6 +53,8 @@ namespace SnowRush.Level
         [SerializeField] private Mesh[] rockMeshes;
         [Tooltip("Un matériau par modèle de rocher (le dernier sert pour les suivants).")]
         [SerializeField] private Material[] rockMaterials;
+        [Tooltip("Mât d'éclairage modèle (inactif, avec FloodlightMast) : copié par paires le long de la piste. Vide : pas de mâts.")]
+        [SerializeField] private GameObject floodlightTemplate;
 
         [Header("Performances")]
         [Tooltip("Les sapins plus petits que cette fraction de la hauteur de l'écran ne sont pas dessinés (0 = toujours). " +
@@ -60,6 +62,8 @@ namespace SnowRush.Level
         [Range(0f, 0.05f)] [SerializeField] private float treeCullScreenHeight = 0.01f;
         [Tooltip("Idem pour les rochers.")]
         [Range(0f, 0.05f)] [SerializeField] private float rockCullScreenHeight = 0.006f;
+        [Tooltip("Idem pour les mâts d'éclairage (leurs halos, la nuit, restent visibles de loin).")]
+        [Range(0f, 0.05f)] [SerializeField] private float mastCullScreenHeight = 0.015f;
 
         [Header("Pièces")]
         [SerializeField] private CoinField coins;
@@ -71,7 +75,7 @@ namespace SnowRush.Level
         private bool _initialized;
         private bool _visible = true;
         private bool _pristine;
-        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot;
+        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot, _lightRoot;
 
         private readonly Dictionary<int, Section> _segments = new Dictionary<int, Section>();
         private readonly Stack<Section> _freeSegments = new Stack<Section>();
@@ -81,7 +85,7 @@ namespace SnowRush.Level
         private readonly EndlessSegment _content = new EndlessSegment();
 
         private Pool[] _treePools, _rockPools;
-        private Pool _kickerPool;
+        private Pool _kickerPool, _lightPool;
 
         private Grid _segmentGrid, _chunkGrid;
 
@@ -126,6 +130,7 @@ namespace SnowRush.Level
                 _treeRoot.gameObject.SetActive(value);
                 _rockRoot.gameObject.SetActive(value);
                 _kickerRoot.gameObject.SetActive(value);
+                _lightRoot.gameObject.SetActive(value);
                 if (coins != null) coins.gameObject.SetActive(value);
             }
         }
@@ -196,6 +201,7 @@ namespace SnowRush.Level
             _treeRoot = Child("Sapins");
             _rockRoot = Child("Rochers");
             _kickerRoot = Child("Tremplins");
+            _lightRoot = Child("Projecteurs");
 
             var c = Course.Config;
             int rows = Mathf.RoundToInt(c.SegmentLength / c.RowSpacing) + 1;
@@ -218,6 +224,7 @@ namespace SnowRush.Level
                 _rockPools[i] = new Pool(() => CreateRock(variant));
             }
             _kickerPool = new Pool(CreateKicker);
+            _lightPool = new Pool(CreateFloodlight);
             if (snowMaterial == null) Debug.LogWarning("[SnowRush] EndlessTrack : matériau de neige manquant.", this);
         }
 
@@ -301,6 +308,8 @@ namespace SnowRush.Level
                 else PlaceRock(section, o);
             }
             if (_content.HasKicker) PlaceKicker(section, _content.Kicker, index);
+            if (floodlightTemplate != null)
+                foreach (var light in _content.Lights) PlaceFloodlight(section, light);
             if (coins != null)
             {
                 float height = coins.CoinHeight;
@@ -417,6 +426,16 @@ namespace SnowRush.Level
             }
         }
 
+        /// <summary>Mât d'éclairage au bord de la piste, tourné vers l'axe (son +X vise la piste).</summary>
+        private void PlaceFloodlight(Section section, in EndlessLight l)
+        {
+            var go = _lightPool.Acquire();
+            float yaw = Course.Heading(l.Z) * Mathf.Rad2Deg + (l.Side < 0 ? 0f : 180f);
+            go.transform.SetPositionAndRotation(SurfacePoint(l.X, l.Z) - Vector3.up * 0.15f, Quaternion.Euler(0f, yaw, 0f));
+            go.SetActive(true);
+            section.Items.Add(new Item { Pool = _lightPool, Go = go });
+        }
+
         private GameObject CreateTree(int variant)
         {
             var go = new GameObject("Sapin");
@@ -460,6 +479,20 @@ namespace SnowRush.Level
             go.AddComponent<KickerRamp>();
             go.AddComponent<SnowSurface>();
             go.GetComponent<MeshRenderer>().sharedMaterial = kickerMaterial != null ? kickerMaterial : snowMaterial;
+            // Scintillement et flaques des projecteurs aussi sur les tremplins (sinon ils restent sombres la nuit).
+            if (sparkleOverlay != null) go.AddComponent<SnowSparkle>().Overlay = sparkleOverlay;
+            return go;
+        }
+
+        private GameObject CreateFloodlight()
+        {
+            var go = Instantiate(floodlightTemplate, _lightRoot, false);
+            go.name = "Projecteur";
+            go.SetActive(false);
+            var mesh = go.GetComponent<MeshFilter>();
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (mesh != null && renderer != null && go.GetComponent<LODGroup>() == null)
+                AddDistanceCulling(go, renderer, mesh.sharedMesh, mastCullScreenHeight);
             return go;
         }
 

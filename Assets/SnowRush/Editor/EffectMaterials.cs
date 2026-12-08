@@ -7,7 +7,8 @@ namespace SnowRush.EditorTools
     /// Matériaux des effets écrits pour le projet (dossier Assets/SnowRush/Shaders) :
     ///   - « SnowSparkle » : scintillement de la neige (SnowRush/Snow Sparkle Overlay) ;
     ///   - « BoardTrail » : traces de planche (SnowRush/Board Trail) ;
-    ///   - « Sky_DayNight » : ciel du jour (HDRI), du crépuscule et de la nuit étoilée (SnowRush/Sky Day Night).
+    ///   - « Sky_DayNight » : ciel du jour (HDRI), du crépuscule et de la nuit étoilée (SnowRush/Sky Day Night) ;
+    ///   - « Floodlight_Beam » et « Floodlight_Glow » : faisceau et halo des projecteurs (SnowRush/Light Cone, Lamp Glow).
     /// Si un shader ne compile pas sur la machine (version d'URP différente), le matériau n'est pas créé :
     /// la neige reste en URP Lit sans scintillement, les traces reprennent l'ancien matériau. La console le signale.
     /// </summary>
@@ -62,6 +63,26 @@ namespace SnowRush.EditorTools
                 if (daySky.HasProperty("_Tint")) mat.SetColor("_Tint", daySky.GetColor("_Tint"));
             }
             mat.SetFloat("_Night", 0f); // le ciel enregistré est celui du jour (reflets calculés avec lui)
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Faisceau des projecteurs (null si le shader ne compile pas : les mâts restent sans faisceau).</summary>
+        public static Material LightCone()
+        {
+            var shader = LoadShader("LightCone.shader", "SnowRush/Light Cone");
+            if (shader == null) return null;
+            var mat = LoadOrCreate("Floodlight_Beam", shader);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Halo des lampes des projecteurs (null si le shader ne compile pas).</summary>
+        public static Material LampGlow()
+        {
+            var shader = LoadShader("LampGlow.shader", "SnowRush/Lamp Glow");
+            if (shader == null) return null;
+            var mat = LoadOrCreate("Floodlight_Glow", shader);
             EditorUtility.SetDirty(mat);
             return mat;
         }

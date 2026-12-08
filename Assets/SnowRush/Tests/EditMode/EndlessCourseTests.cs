@@ -338,6 +338,47 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void Lights_ComeInPairsAlongTheEdges_ClearOfTheDecor()
+        {
+            var course = Course();
+            var c = course.Config;
+            var seg = new EndlessSegment();
+            int pairs = 0;
+            float lastZ = float.NaN;
+            for (int k = 0; k < 120; k++)
+            {
+                course.Generate(k, seg);
+                Assert.AreEqual(0, seg.Lights.Count % 2, "un mât de chaque côté");
+                for (int i = 0; i < seg.Lights.Count; i += 2)
+                {
+                    var left = seg.Lights[i];
+                    var right = seg.Lights[i + 1];
+                    Assert.AreEqual(left.Z, right.Z);
+                    Assert.AreEqual(-1, left.Side);
+                    Assert.AreEqual(1, right.Side);
+                    Assert.That(left.Z, Is.GreaterThanOrEqualTo(seg.StartZ).And.LessThan(seg.EndZ));
+                    float center = course.CenterX(left.Z);
+                    Assert.AreEqual(c.RideHalfWidth + c.LightEdgeOffset, center - left.X, 1e-3f, "hors de la zone praticable");
+                    Assert.AreEqual(c.RideHalfWidth + c.LightEdgeOffset, right.X - center, 1e-3f);
+                    if (!float.IsNaN(lastZ)) Assert.AreEqual(c.LightSpacing, left.Z - lastZ, 1e-2f, "espacement régulier");
+                    lastZ = left.Z;
+                    pairs++;
+                }
+                foreach (var o in seg.Obstacles)
+                    foreach (var l in seg.Lights)
+                    {
+                        float dx = o.X - l.X, dz = o.Z - l.Z;
+                        Assert.Greater(MathF.Sqrt(dx * dx + dz * dz), o.Radius * 0.5f + 1.9f, $"segment {k} : décor collé à un mât");
+                    }
+            }
+            Assert.AreEqual(120, pairs, "une paire tous les 50 m sur 6 km");
+
+            var dark = new EndlessCourse(Seed, new EndlessCourseConfig { LightSpacing = 0f });
+            dark.Generate(5, seg);
+            Assert.AreEqual(0, seg.Lights.Count, "piste sans éclairage");
+        }
+
+        [Test]
         public void Noise_IsDeterministicAndBounded()
         {
             var a = new GradientNoise2D(3);
