@@ -71,7 +71,7 @@ namespace SnowRush.Game
             Saved?.Invoke();
         }
 
-        /// <summary>Efface la progression (les réglages sont gardés).</summary>
+        /// <summary>Efface la progression (les réglages et le mode choisi sont gardés).</summary>
         public static void ResetProgress()
         {
             var old = Profile;
@@ -82,6 +82,7 @@ namespace SnowRush.Game
                 InvertFlip = old.InvertFlip,
                 ShowFps = old.ShowFps,
                 CameraView = old.CameraView,
+                Mode = old.Mode,
             };
             PlayerPrefs.DeleteKey(LegacyBestScoreKey);
             PlayerPrefs.DeleteKey(LegacyBestTimeKey);

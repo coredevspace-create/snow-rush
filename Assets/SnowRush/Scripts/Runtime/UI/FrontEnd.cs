@@ -85,7 +85,7 @@ namespace SnowRush.UI
                 PageTime = 0f;
                 if (previous == SessionPhase.Running || previous == SessionPhase.Countdown)
                 {
-                    if (s.AbandonedCoins > 0) Toast($"Descente abandonnée : {s.AbandonedCoins} pièces gardées");
+                    if (s.AbandonedCoins > 0) Toast($"Partie abandonnée : {s.AbandonedCoins} pièces gardées");
                 }
                 s.AbandonedCoins = 0;
             }

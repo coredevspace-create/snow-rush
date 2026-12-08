@@ -4,8 +4,9 @@ using UnityEngine;
 namespace SnowRush.UI
 {
     /// <summary>
-    /// Écran de fin de course : score (compteur animé), nouveau record, statistiques, expérience gagnée avec la barre
-    /// de niveau, récompenses (pièces, gemmes, succès) et les boutons MENU et REJOUER.
+    /// Écran de fin de partie : score (compteur animé), nouveau record, statistiques (temps et pièces de la Descente,
+    /// distance et points de distance du mode Sans fin), expérience gagnée avec la barre de niveau, récompenses (pièces,
+    /// gemmes, succès) et les boutons MENU et REJOUER.
     /// </summary>
     public sealed class ResultsScreen
     {
@@ -17,14 +18,15 @@ namespace SnowRush.UI
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
         {
             float t = s.PhaseTime;
+            var report = s.LastReport;
+            bool endless = report.Mode == GameMode.Endless;
             if (t < RevealDelay)
             {
-                DrawArrival(ui, t);
+                DrawArrival(ui, t, endless);
                 return;
             }
             float age = t - RevealDelay;
             float appear = Ease(Mathf.Clamp01(age / 0.35f));
-            var report = s.LastReport;
             var rewards = s.LastRewards ?? new RunRewards();
             var profile = s.Profile;
             var safe = ui.Safe;
@@ -35,7 +37,9 @@ namespace SnowRush.UI
             ui.Image(new Rect(safe.x + 26f, safe.y + 8f, 300f, 184f), "logo", UiCanvas.WithAlpha(Color.white, appear), UiFit.Contain);
             fe.HandleTopBar(UiKit.TopBar(ui, profile, false), s);
 
-            ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), report.Finished ? "COURSE TERMINÉE !" : "PARTIE TERMINÉE !",
+            string title = endless ? "SANS FIN : " + UiFormat.Distance(report.Distance).ToUpperInvariant()
+                : report.Finished ? "COURSE TERMINÉE !" : "PARTIE TERMINÉE !";
+            ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), title,
                     100f, UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
 
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1780f);
@@ -57,11 +61,13 @@ namespace SnowRush.UI
                 s.StartRun();
         }
 
-        private static void DrawArrival(UiCanvas ui, float t)
+        /// <summary>Bannière avant les résultats : « ARRIVÉE ! » (Descente) ou « FIN DE PARTIE » (Sans fin, plus de vies).</summary>
+        private static void DrawArrival(UiCanvas ui, float t, bool endless)
         {
             float a = Mathf.Clamp01(t / 0.15f) * (1f - Mathf.Clamp01((t - 0.85f) / 0.25f));
             var r = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.34f), 760f, 190f), HudScreen.PopScale(t));
-            UiKit.Banner(ui, r, "brush_yellow", "ARRIVÉE !", null, Color.white, -3f, a);
+            if (endless) UiKit.Banner(ui, r, "brush_red", "FIN DE PARTIE", null, Color.white, -3f, a);
+            else UiKit.Banner(ui, r, "brush_yellow", "ARRIVÉE !", null, Color.white, -3f, a);
         }
 
         private static void DrawScorePanel(UiCanvas ui, Rect r, RunReport report, RunRewards rewards, PlayerProfile profile, float age)
@@ -93,16 +99,22 @@ namespace SnowRush.UI
             string bestTrick = string.IsNullOrEmpty(report.BestTrickName)
                 ? "--"
                 : report.BestTrickName + "  +" + UiFormat.Number(report.BestTrickPoints);
-            Row(ui, new Rect(x, y, w, rowH), "flag", "Distance parcourue", UiFormat.Distance(report.Distance), UiTheme.Sky, null);
-            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "timer", "Temps", UiFormat.Time(report.Finished ? report.Time : 0f),
-                UiTheme.Sky, rewards.NewBestTime ? "RECORD" : null);
-            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "coin", "Pièces collectées", $"{report.Coins} / {report.CoinsTotal}",
-                UiTheme.Gold, null);
+            bool endless = report.Mode == GameMode.Endless;
+            Row(ui, new Rect(x, y, w, rowH), "flag", "Distance parcourue", UiFormat.Distance(report.Distance), UiTheme.Sky,
+                endless && rewards.NewBestDistance ? "RECORD" : null);
+            if (endless)
+                Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "trending", "Points de distance",
+                    "+" + UiFormat.Number(report.DistancePoints), UiTheme.Sky, null);
+            else
+                Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "timer", "Temps", UiFormat.Time(report.Finished ? report.Time : 0f),
+                    UiTheme.Sky, rewards.NewBestTime ? "RECORD" : null);
+            string coinText = report.CoinsTotal > 0 ? $"{report.Coins} / {report.CoinsTotal}" : UiFormat.Number(report.Coins);
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "coin", "Pièces collectées", coinText, UiTheme.Gold, null);
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "fire", "Meilleur combo", "x" + Mathf.Max(1, report.MaxCombo),
                 UiTheme.Orange, null);
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "star", "Meilleure figure", bestTrick, UiTheme.Yellow, null);
-            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel", UiFormat.Number(profile.BestScore),
-                UiTheme.Green, null);
+            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel",
+                UiFormat.Number(profile.BestScoreFor(report.Mode)), UiTheme.Green, null);
         }
 
         private static void Row(UiCanvas ui, Rect r, string icon, string label, string value, Color color, string note)

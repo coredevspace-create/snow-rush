@@ -31,6 +31,18 @@ namespace SnowRush.UI
     public interface IGameSession
     {
         SessionPhase Phase { get; }
+        /// <summary>Mode joué (Descente ou Sans fin), gardé dans le profil.</summary>
+        GameMode Mode { get; }
+        /// <summary>Choisit le mode (au menu). Faux si le mode n'est pas disponible dans cette scène.</summary>
+        bool SelectMode(GameMode mode);
+        /// <summary>Vies restantes (mode Sans fin ; 0 en Descente).</summary>
+        int Lives { get; }
+        /// <summary>Vies au départ (mode Sans fin ; 0 en Descente).</summary>
+        int MaxLives { get; }
+        /// <summary>Niveau de difficulté atteint, 1 à 10 (mode Sans fin ; 0 en Descente).</summary>
+        int DifficultyLevel { get; }
+        /// <summary>Vitesse plafond actuelle (km/h), croissante en mode Sans fin.</summary>
+        float SpeedCapKmh { get; }
         bool Paused { get; }
         /// <summary>Temps passé dans la phase (s, temps réel).</summary>
         float PhaseTime { get; }
@@ -40,7 +52,9 @@ namespace SnowRush.UI
         float SpeedKmh { get; }
         /// <summary>Distance parcourue depuis le départ (m).</summary>
         float Distance { get; }
+        /// <summary>Distance de l'arrivée (m) ; 0 en mode Sans fin (pas d'arrivée).</summary>
         float FinishDistance { get; }
+        /// <summary>Pièces posées sur la piste ; 0 en mode Sans fin (pas de total).</summary>
         int CoinsTotal { get; }
         bool Airborne { get; }
         /// <summary>Incrémenté à chaque figure notée ; <see cref="LastTrick"/> la décrit.</summary>

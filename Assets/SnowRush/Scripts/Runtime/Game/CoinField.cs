@@ -75,7 +75,20 @@ namespace SnowRush.Game
         private Vector3 _lastBody;
         private bool _hasLastBody;
 
-        private void Start() => Build();
+        private bool _built;
+
+        private void Start() => EnsureBuilt();
+
+        /// <summary>
+        /// Pose les pièces de la Descente si ce n'est pas déjà fait. Le jeu l'appelle avant de cacher le décor de la
+        /// Descente (mode Sans fin choisi au lancement) : les obstacles doivent être actifs pour être évités.
+        /// </summary>
+        public void EnsureBuilt()
+        {
+            if (_built) return;
+            _built = true;
+            Build();
+        }
 
         private void OnDestroy()
         {

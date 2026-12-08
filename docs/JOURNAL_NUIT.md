@@ -45,6 +45,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
 | 7 | Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
 | 8 | Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
+| 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | après le commit suivant (scène) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -236,7 +237,23 @@ ajouts de cette nuit :
     600 m (pas de flou de texture au bout de 20 km).
   - Vérifié hors Unity : sur 175 tremplins, l'écart entre le dessous du tremplin et la neige ne dépasse pas 0,44 m
     (caché par la « jupe » de 0,6 m du tremplin).
-- **Reste à faire** : E3 boucle de jeu et interface (vies, niveau, records, carte SANS FIN débloquée), E4 scène et tests.
+- **E3 fait — boucle de jeu et interface** :
+  - `DescentGame` gère les deux modes (nom gardé pour ne pas casser les scènes existantes). Mode choisi au menu et
+    gardé dans le profil ; changer de mode pose le rider au départ de l'autre piste (la caméra suit aussitôt).
+  - Sans fin : **3 vies** (fin de partie à la 3e chute, 1,8 s après pour laisser finir la culbute), **vitesse plafond
+    72 → 100 km/h** selon la distance, cap de la piste qui suit les virages (le rider est guidé comme en Descente),
+    **1 point par mètre × combo**, compté seulement au-delà du point le plus loin atteint (pas de points en repassant
+    au même endroit après une réapparition). Sortie de piste : à plus de 92 m de l'axe ou 12 m sous la neige → chute
+    (la limite d'altitude de la Descente est coupée : la piste Sans fin descend sans fin).
+  - Décor de la Descente caché pendant le Sans fin (sapins, rochers, décor de piste, arrivée) et inversement ; la
+    piste et les tremplins de la Descente restent (ils recalculeraient leur maillage à chaque réactivation).
+  - Interface : carte SANS FIN disponible dans « Choisir un mode » (record et plus longue distance), carte du mode
+    choisi sur l'accueil ; HUD Sans fin : cœurs (vies), niveau 1 → 10, temps, bannières « NIVEAU 5 · jusqu'à
+    85 km/h » et « CHUTE ! · DERNIÈRE VIE ! » ; écran de fin « FIN DE PARTIE » puis « SANS FIN : 3,4 KM », record de
+    distance, points de distance ; page Records : record et plus longue distance du Sans fin.
+  - Corrigé au passage : dans « Choisir un mode », le bouton JOUER d'une carte ne répondait jamais (la carte captait
+    l'appui). La carte choisit maintenant le mode (retour à l'accueil) et JOUER lance la partie.
+- **Reste à faire** : E4 génération de la scène (piste Sans fin à x = 7 000 m) et vérifications.
 
 ## À tester en priorité dans Unity
 
@@ -329,7 +346,7 @@ ajouts de cette nuit :
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
   - [x] E1 génération pure de la piste, combo x1/x2/x3/x5/x10, records (tests)
   - [x] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
-  - [ ] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
+  - [x] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
   - [ ] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
 - [ ] G Sons générés, optimisation, nettoyage, documentation

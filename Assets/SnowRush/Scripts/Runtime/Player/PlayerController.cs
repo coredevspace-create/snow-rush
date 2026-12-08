@@ -57,6 +57,11 @@ namespace SnowRush.Player
         public RiderInputRouter InputRouter => input;
         public RiderInput LastInput { get; private set; }
         public bool AutoRespawn { get => autoRespawn; set => autoRespawn = value; }
+        /// <summary>
+        /// Altitude sous laquelle le rider est hors piste (chute). Le mode Sans fin descend sans limite : il la désactive
+        /// (<see cref="float.NegativeInfinity"/>) et surveille lui-même la sortie de piste.
+        /// </summary>
+        public float KillHeight { get => killHeight; set => killHeight = value; }
 
         /// <summary>Position interpolée utilisée pour le rendu (caméra, effets).</summary>
         public Vector3 RenderPosition => transform.position;

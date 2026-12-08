@@ -44,21 +44,22 @@ namespace SnowRush.UI
             UiKit.ProfileCard(ui, new Rect(x, safe.yMax - 36f - 132f, bw, 132f), profile);
 
             // Colonne de droite : mode choisi et JOUER.
+            var selected = ModeOf(s.Mode);
             float rw = 480f;
             float rx = safe.xMax - m - rw - slide;
             var card = new Rect(rx, safe.y + 304f, rw, 316f);
             var cardButton = ui.Button("main_mode", card);
             var face = cardButton.Pressed ? new Rect(card.x, card.y + 4f, card.width, card.height) : card;
             ui.Fill(new Rect(face.x, face.y + 8f, face.width, face.height), new Color(0f, 0.01f, 0.05f, 0.3f), 30f);
-            ui.Image(face, "card_descente", Color.white, UiFit.Cover, 30f);
+            ui.Image(face, selected.Image, Color.white, UiFit.Cover, 30f);
             ui.Image(new Rect(face.x, face.y + face.height * 0.38f, face.width, face.height * 0.62f), "grad_v",
                      new Color(0.02f, 0.05f, 0.13f, 0.95f), UiFit.Stretch, 30f);
             ui.Border(face, new Color(1f, 1f, 1f, 0.35f), 3f, 30f);
             UiKit.Tag(ui, new Vector2(face.x + 22f, face.y + 20f), "MODE", UiTheme.Blue, Color.white, 26f);
-            ui.Text(new Rect(face.x + 26f, face.yMax - 142f, face.width - 52f, 76f), "DESCENTE", 70f, Color.white, UiFont.Black,
+            ui.Text(new Rect(face.x + 26f, face.yMax - 142f, face.width - 52f, 76f), selected.Name, 70f, Color.white, UiFont.Black,
                     UiAlign.Left, UiTextFx.Shadow);
-            ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "Record : " + UiFormat.Number(profile.BestScore),
-                    32f, UiTheme.Gold, UiFont.ExtraBold);
+            ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f),
+                    "Record : " + UiFormat.Number(profile.BestScoreFor(s.Mode)), 32f, UiTheme.Gold, UiFont.ExtraBold);
             ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "CHANGER", 30f, UiTheme.Sky, UiFont.Black, UiAlign.Right);
             if (cardButton.Clicked) fe.Navigate(MenuPage.Modes, s);
 
@@ -133,15 +134,34 @@ namespace SnowRush.UI
         {
             public string Name, Image, Description;
             public bool Available;
+            /// <summary>Mode de jeu correspondant (modes disponibles seulement).</summary>
+            public GameMode Mode;
         }
 
         private static readonly ModeInfo[] Modes =
         {
-            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "1,2 km, figures et pièces jusqu'à l'arrivée", Available = true },
-            new ModeInfo { Name = "SANS FIN", Image = "card_endless", Description = "Une piste infinie, de plus en plus rapide" },
+            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "1,2 km, figures et pièces jusqu'à l'arrivée",
+                           Available = true, Mode = GameMode.Descente },
+            new ModeInfo { Name = "SANS FIN", Image = "card_endless", Description = "Une piste infinie, de plus en plus rapide. 3 vies.",
+                           Available = true, Mode = GameMode.Endless },
             new ModeInfo { Name = "SNOWPARK", Image = "card_snowpark", Description = "Modules, rails et sauts à enchaîner" },
             new ModeInfo { Name = "FREERIDE", Image = "card_freeride", Description = "Hors-piste en poudreuse, zones à explorer" },
         };
+
+        private static ModeInfo ModeOf(GameMode mode)
+        {
+            foreach (var m in Modes)
+                if (m.Available && m.Mode == mode) return m;
+            return Modes[0];
+        }
+
+        /// <summary>Choisit un mode ; prévient si la scène ne le contient pas (scène générée avant ce mode).</summary>
+        private static bool TrySelect(IGameSession s, FrontEnd fe, ModeInfo mode)
+        {
+            if (s.SelectMode(mode.Mode)) return true;
+            fe.Toast("Mode " + mode.Name + " absent de cette scène : relancez Snow Rush > Setup > 2 dans Unity");
+            return false;
+        }
 
         public void DrawModes(UiCanvas ui, IGameSession s, FrontEnd fe)
         {
@@ -170,15 +190,24 @@ namespace SnowRush.UI
 
         private static void DrawModeCard(UiCanvas ui, IGameSession s, FrontEnd fe, Rect r, ModeInfo mode)
         {
-            var state = ui.Button("mode_" + mode.Name, r);
+            // Le bouton JOUER est dans la carte : la zone qui choisit le mode s'arrête au-dessus (sinon la carte capte
+            // l'appui et JOUER ne répond jamais).
+            var play = new Rect(r.x + 24f, r.yMax - 102f, r.width - 48f, 80f);
+            var hit = mode.Available ? new Rect(r.x, r.y, r.width, play.y - 8f - r.y) : r;
+            var state = ui.Button("mode_" + mode.Name, hit);
+            bool selected = mode.Available && s.Mode == mode.Mode;
             UiKit.Panel(ui, r, 30f, UiTheme.PanelSolid);
             float imageH = r.height * 0.5f;
             var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, imageH);
             ui.Image(image, mode.Image, mode.Available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 24f);
-            if (mode.Available)
+            if (selected)
             {
                 ui.Border(r, UiTheme.Yellow, 4f, 30f);
-                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "RECOMMANDÉ", UiTheme.Yellow, UiTheme.Ink, 26f);
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉ", UiTheme.Yellow, UiTheme.Ink, 26f);
+            }
+            else if (mode.Available)
+            {
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "DISPONIBLE", UiTheme.Green, UiTheme.Ink, 26f);
             }
             else
             {
@@ -195,11 +224,21 @@ namespace SnowRush.UI
             if (mode.Available)
             {
                 var p = s.Profile;
-                ui.Text(new Rect(x, y + 4f, w, 38f), "Record : " + UiFormat.Number(p.BestScore), 30f, UiTheme.Gold, UiFont.ExtraBold);
-                ui.Text(new Rect(x, y + 40f, w, 38f), "Meilleur temps : " + UiFormat.Time(p.BestTime), 30f, Color.white, UiFont.Bold);
-                if (UiKit.Button(ui, "mode_play", new Rect(r.x + 24f, r.yMax - 102f, r.width - 48f, 80f), "JOUER", "play",
-                                 UiButtonStyle.Primary, true, 44f))
-                    s.StartRun();
+                ui.Text(new Rect(x, y + 4f, w, 38f), "Record : " + UiFormat.Number(p.BestScoreFor(mode.Mode)), 30f, UiTheme.Gold,
+                        UiFont.ExtraBold);
+                string second = mode.Mode == GameMode.Endless
+                    ? "Plus longue distance : " + (p.BestEndlessDistance > 0f ? UiFormat.Distance(p.BestEndlessDistance) : "--")
+                    : "Meilleur temps : " + UiFormat.Time(p.BestTime);
+                ui.Text(new Rect(x, y + 40f, w, 38f), second, 30f, Color.white, UiFont.Bold);
+                if (UiKit.Button(ui, "mode_play_" + mode.Name, play, "JOUER", "play", UiButtonStyle.Primary, true, 44f))
+                {
+                    if (TrySelect(s, fe, mode)) s.StartRun();
+                }
+                else if (state.Clicked && TrySelect(s, fe, mode))
+                {
+                    if (!selected) fe.Toast("Mode " + mode.Name + " choisi");
+                    fe.Back(s);
+                }
             }
             else if (state.Clicked)
             {
@@ -273,8 +312,11 @@ namespace SnowRush.UI
             string bestTrick = string.IsNullOrEmpty(p.BestTrickName) ? "--" : p.BestTrickName;
             var rows = new (string icon, string label, string value, Color color)[]
             {
-                ("trophy", "Meilleur score", UiFormat.Number(p.BestScore), UiTheme.Yellow),
+                ("trophy", "Record Descente", UiFormat.Number(p.BestScore), UiTheme.Yellow),
                 ("timer", "Meilleur temps", UiFormat.Time(p.BestTime), UiTheme.Sky),
+                ("all_inclusive", "Record Sans fin", UiFormat.Number(p.BestEndlessScore), UiTheme.Yellow),
+                ("trending", "Plus longue distance", p.BestEndlessDistance > 0f ? UiFormat.Distance(p.BestEndlessDistance) : "--",
+                 UiTheme.Sky),
                 ("fire", "Meilleur combo", "x" + Mathf.Max(1, p.BestCombo), UiTheme.Orange),
                 ("star", "Meilleure figure", bestTrick, UiTheme.Yellow),
                 ("restart", "Plus grande rotation", p.BestSpin > 0 ? p.BestSpin + "°" : "--", UiTheme.Sky),
@@ -286,9 +328,11 @@ namespace SnowRush.UI
                 ("place", "Distance totale", UiFormat.Distance(p.TotalDistance), UiTheme.Sky),
                 ("medal", "Niveau", Levels.LevelFromXp(p.Xp).ToString(), UiTheme.Blue),
             };
+            int perCol = (rows.Length + 1) / 2;
+            rowH = Mathf.Min(rowH, (panel.height - 72f - (perCol - 1) * gap) / perCol);
             for (int i = 0; i < rows.Length; i++)
             {
-                int col = i / 6, row = i % 6;
+                int col = i / perCol, row = i % perCol;
                 var r = new Rect(panel.x + 36f + col * (colW + 36f), panel.y + 36f + row * (rowH + gap), colW, rowH);
                 UiKit.StatRow(ui, r, rows[i].icon, rows[i].label, rows[i].value, rows[i].color);
             }

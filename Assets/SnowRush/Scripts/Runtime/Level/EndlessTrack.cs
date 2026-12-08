@@ -95,6 +95,9 @@ namespace SnowRush.Level
             }
         }
 
+        /// <summary>Pièces de la piste (ajoutées et retirées avec les segments).</summary>
+        public CoinField Coins => coins;
+
         /// <summary>Nombre de segments détaillés actuellement construits.</summary>
         public int SegmentCount => _segments.Count;
 

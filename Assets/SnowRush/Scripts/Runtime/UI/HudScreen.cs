@@ -5,8 +5,9 @@ namespace SnowRush.UI
 {
     /// <summary>
     /// Interface de course : pause, score, combo et record en haut à gauche ; distance, pièces et caméra en haut à
-    /// droite ; vitesse en bas au centre ; bouton figure en bas à droite ; joystick sous le doigt qui dirige ;
-    /// bannières de figures, de combo et de chute ; compte à rebours ; menu pause.
+    /// droite, avec l'avancement vers l'arrivée (Descente) ou les vies et le niveau (Sans fin) ; vitesse en bas au
+    /// centre ; bouton figure en bas à droite ; joystick sous le doigt qui dirige ; bannières de figures, de combo, de
+    /// chute et de niveau ; compte à rebours ; menu pause.
     /// </summary>
     public sealed class HudScreen
     {
@@ -20,6 +21,9 @@ namespace SnowRush.UI
         private int _comboShown = 1;
         private float _comboPulseTime = -100f;
         private float _scoreShown;
+        private int _levelShown;
+        private float _levelTime = -100f;
+        private float _lifeLostTime = -100f;
 
         private float _trickDownTime;
         private bool _trickBeganInAir;
@@ -31,9 +35,10 @@ namespace SnowRush.UI
         {
             _trickSerial = s.TrickSerial;
             _crashSerial = s.CrashSerial;
-            _trickTime = _crashTime = _comboPulseTime = -100f;
+            _trickTime = _crashTime = _comboPulseTime = _levelTime = _lifeLostTime = -100f;
             _comboShown = 1;
             _scoreShown = 0f;
+            _levelShown = s.DifficultyLevel;
         }
 
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
@@ -49,7 +54,11 @@ namespace SnowRush.UI
             {
                 _crashSerial = s.CrashSerial;
                 _crashTime = now;
+                if (s.MaxLives > 0) _lifeLostTime = now;
             }
+            int level = s.DifficultyLevel;
+            if (level > _levelShown && s.Phase == SessionPhase.Running && _levelShown > 0) _levelTime = now;
+            _levelShown = level;
             var score = s.Score;
             if (score.Combo > _comboShown) _comboPulseTime = now;
             _comboShown = score.Combo;
@@ -64,7 +73,7 @@ namespace SnowRush.UI
             DrawTopRight(ui, s, fe);
             DrawSpeed(ui, s);
             DrawTrickButton(ui, s);
-            DrawBanners(ui, now);
+            DrawBanners(ui, s, now);
             if (s.Phase == SessionPhase.Countdown) DrawCountdown(ui, s);
             else if (s.PhaseTime < 0.9f) DrawGo(ui, s.PhaseTime);
 
@@ -106,7 +115,7 @@ namespace SnowRush.UI
                 UiKit.Bar(ui, new Rect(badge.x, badge.yMax + 10f, badge.width, 10f), left, UiTheme.Yellow);
             }
 
-            int best = Mathf.Max(s.Profile.BestScore, 0);
+            int best = Mathf.Max(s.Profile.BestScoreFor(s.Mode), 0);
             ui.Text(new Rect(sx, y + 112f, 600f, 40f), "RECORD : " + UiFormat.Number(best), 30f, UiTheme.Gold, UiFont.ExtraBold,
                     UiAlign.Left, UiTextFx.Outline);
         }
@@ -149,6 +158,12 @@ namespace SnowRush.UI
             x += icon + gap;
             ui.Text(new Rect(x, pill.y, wc + 10f, h), coins, size, UiTheme.Gold, UiFont.Black);
 
+            if (s.MaxLives > 0)
+            {
+                DrawEndlessStatus(ui, s, pill);
+                return;
+            }
+
             // Avancement vers l'arrivée, avec le temps de course.
             float t = Mathf.Clamp01(s.Distance / Mathf.Max(1f, s.FinishDistance));
             var bar = new Rect(pill.x + 18f, pill.yMax + 14f, pill.width - 36f, 12f);
@@ -158,6 +173,39 @@ namespace SnowRush.UI
                     UiAlign.Right, UiTextFx.Outline);
             UiKit.Icon(ui, new Rect(bar.xMax - ui.TextWidth(UiFormat.Time(s.RunTime), 32f) - 42f, bar.yMax + 8f, 32f, 32f), "timer",
                        Color.white);
+        }
+
+        /// <summary>Mode Sans fin, sous la distance et les pièces : niveau, vies (cœurs) et temps de course.</summary>
+        private void DrawEndlessStatus(UiCanvas ui, IGameSession s, Rect pill)
+        {
+            float y = pill.yMax + 12f;
+            const float heart = 46f, heartGap = 8f;
+            int max = s.MaxLives, lives = Mathf.Clamp(s.Lives, 0, max);
+            float x = pill.xMax - 14f - max * heart - (max - 1) * heartGap;
+            for (int i = 0; i < max; i++)
+            {
+                var r = new Rect(x + i * (heart + heartGap), y, heart, heart);
+                bool alive = i < lives;
+                // Le cœur qui vient d'être perdu tremble et grossit un instant.
+                float lostAge = ui.Time - _lifeLostTime;
+                if (i == lives && lostAge >= 0f && lostAge < 0.6f)
+                {
+                    float k = 1f - lostAge / 0.6f;
+                    r = UiCanvas.Scale(r, 1f + 0.5f * k);
+                    r.x += Mathf.Sin(lostAge * 60f) * 6f * k;
+                }
+                UiKit.Icon(ui, new Rect(r.x + 2f, r.y + 3f, r.width, r.height), alive ? "favorite" : "heart_broken",
+                           new Color(0f, 0.02f, 0.08f, 0.55f));
+                UiKit.Icon(ui, r, alive ? "favorite" : "heart_broken", alive ? UiTheme.Red : new Color(1f, 1f, 1f, 0.35f));
+            }
+
+            string levelText = "NIVEAU " + Mathf.Max(1, s.DifficultyLevel);
+            UiKit.Tag(ui, new Vector2(pill.x + 8f, y + 2f), levelText, UiTheme.Blue, Color.white, 28f);
+
+            string time = UiFormat.Time(s.RunTime);
+            float ty = y + heart + 6f;
+            ui.Text(new Rect(pill.x, ty, pill.width - 14f, 40f), time, 32f, Color.white, UiFont.ExtraBold, UiAlign.Right, UiTextFx.Outline);
+            UiKit.Icon(ui, new Rect(pill.xMax - 14f - ui.TextWidth(time, 32f) - 42f, ty + 4f, 32f, 32f), "timer", Color.white);
         }
 
         // ------------------------------------------------------------------ Bas : vitesse, bouton figure, joystick
@@ -219,7 +267,7 @@ namespace SnowRush.UI
 
         // ------------------------------------------------------------------ Bannières
 
-        private void DrawBanners(UiCanvas ui, float now)
+        private void DrawBanners(UiCanvas ui, IGameSession s, float now)
         {
             float age = now - _trickTime;
             if (age >= 0f && age < BannerLife)
@@ -260,8 +308,25 @@ namespace SnowRush.UI
             if (crashAge >= 0f && crashAge < 1.6f)
             {
                 var r = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.3f), 620f, 150f), PopScale(crashAge));
-                UiKit.Banner(ui, r, "brush_red", "CHUTE !", "COMBO PERDU", Color.white, -2f, FadeAlpha(crashAge, 1.6f));
+                UiKit.Banner(ui, r, "brush_red", "CHUTE !", CrashSubtitle(s), Color.white, -2f, FadeAlpha(crashAge, 1.6f));
             }
+
+            // Mode Sans fin : nouveau niveau de difficulté (plus rapide, plus d'obstacles).
+            float levelAge = now - _levelTime;
+            if (levelAge >= 0f && levelAge < BannerLife && crashAge > 1.6f)
+            {
+                var r = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.2f), 600f, 140f), PopScale(levelAge));
+                string sub = "JUSQU'À " + Mathf.RoundToInt(s.SpeedCapKmh) + " KM/H";
+                UiKit.Banner(ui, r, "brush_blue", "NIVEAU " + _levelShown, sub, Color.white, 2f, FadeAlpha(levelAge, BannerLife));
+            }
+        }
+
+        /// <summary>Sous-titre de la bannière de chute : le combo perdu, ou les vies qui restent (mode Sans fin).</summary>
+        private static string CrashSubtitle(IGameSession s)
+        {
+            if (s.MaxLives <= 0) return "COMBO PERDU";
+            if (s.Lives <= 0) return "FIN DE PARTIE";
+            return s.Lives == 1 ? "DERNIÈRE VIE !" : "ENCORE " + s.Lives + " VIES";
         }
 
         // ------------------------------------------------------------------ Départ

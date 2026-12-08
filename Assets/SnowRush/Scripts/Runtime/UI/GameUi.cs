@@ -190,6 +190,12 @@ namespace SnowRush.UI
             }
         }
 
+        public GameMode Mode => game.Mode;
+        public bool SelectMode(GameMode mode) => game.SelectMode(mode);
+        public int Lives => game.Lives;
+        public int MaxLives => game.MaxLives;
+        public int DifficultyLevel => game.DifficultyLevel;
+        public float SpeedCapKmh => game.SpeedCapKmh;
         public bool Paused => game.Paused;
         public float PhaseTime => game.PhaseTime;
         public float CountdownLeft => game.CountdownLeft;
