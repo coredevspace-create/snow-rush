@@ -61,9 +61,18 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
       « bientôt », verrouillées)
 - [ ] Sauvegarde dans le cloud (avec les comptes, Phase 5)
 
-## Phase 4 — Contenu
-Snowpark (rails, halfpipe, modules), Freeride, maps Alpine Snowpark / Deep Forest / Frozen Peak / Night Resort,
-cycle jour/nuit synchronisé (optionnel, heure locale uniquement, sans localisation).
+## Phase 4 — Contenu (commencée)
+- [x] Cycle jour/nuit lié à l'heure du téléphone (heure locale uniquement, sans localisation), réglage
+      Auto / Toujours jour / Toujours nuit, ciel étoilé, lune, crépuscule (`DayCycle`, `DayNightCycle`)
+- [x] Projecteurs de piste la nuit : mâts, lampes, halos, faisceaux, flaques de lumière calculées dans le shader
+      de la neige (aucune lumière temps réel) (`Floodlights`)
+- [x] Cartes FORÊT (« Deep Forest » : slalom entre les sapins) et NUIT (« Night Resort » : sous les projecteurs),
+      premières versions sur la piste générée, Descente avec arche d'arrivée et Sans fin ; records par carte
+      (`MapCatalog`). À régler en main (largeur, densité des sapins, vitesse)
+- [ ] Carte GRAND SOMMET (« Frozen Peak » : pente raide et poudreuse) — affichée « BIENTÔT »
+- [ ] Décor propre à chaque carte (sapins enneigés plus denses, chalets, remontées mécaniques), arche d'arrivée
+      définitive
+- [ ] Snowpark (rails, halfpipe, modules), Freeride — affichés « BIENTÔT »
 
 ## Phase 5 — Services en ligne
 Comptes, synchronisation cloud, amis, salons privés à code, matchmaking, multijoueur.

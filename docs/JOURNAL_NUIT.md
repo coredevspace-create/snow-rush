@@ -52,6 +52,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 12 | Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
 | 13 | Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
 | 14 | Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
+| 15 | Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -360,6 +361,10 @@ ajouts de cette nuit :
     Sans fin, mais sans vies : le rider réapparaît, comme sur la Descente des Alpes ;
   - dans une scène générée avant l'étape E (sans piste Sans fin), seule ALPES peut être choisie : toucher FORÊT ou
     NUIT dit de régénérer la scène.
+- **F4 fait** : la génération de la scène donne à la piste générée les matériaux de l'arche d'arrivée des Alpes
+  (mâts rouges, banderole à damier). Sans régénérer la scène, l'arche des cartes FORÊT et NUIT apparaît quand même,
+  mais blanche. README (cartes, jour / nuit, records par carte), architecture (cycle jour/nuit, projecteurs, cartes)
+  et feuille de route (phase 4 commencée) à jour.
 
 ## À tester en priorité dans Unity
 
@@ -539,9 +544,9 @@ ajouts de cette nuit :
   - [x] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
   - [x] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
   - [x] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
-- [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
+- [x] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
   - [x] F1 cycle jour/nuit : `Simulation/DayCycle.cs`, `Level/DayNightCycle.cs`, `Shaders/SkyDayNight.shader`, réglage
   - [x] F2 projecteurs : `Level/Floodlights.cs`, `Level/FloodlightMast.cs`, `Level/FloodlightMeshes.cs`, `Editor/FloodlightBuilder.cs`, shaders
   - [x] F3 maps Forêt et Nuit jouables : `Simulation/MapCatalog.cs`, `DescentGame` (carte, Descente avec arrivée), records par carte, écran MAPS
-  - [ ] F4 génération de la scène, documentation, journal
+  - [x] F4 génération de la scène (arche d'arrivée de la piste générée), documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation

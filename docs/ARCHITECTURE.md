@@ -36,10 +36,14 @@ Touches / clavier
                   ├─ RiderPoseAnimator  (posture, inclinaison, IK, spins/flips, amorti)
                   ├─ RiderEffects       (gerbes de neige, traces, nuage de réception)
                   ├─ RiderCameraController (inertie, FOV, roulis, secousses)
-                  └─ DescentGame (modes Descente et Sans fin) → ScoreTracker (figures, combo, pièces, distance)
-                       ├─ Sans fin : EndlessTrack (segments autour du rider, pooling) ← EndlessCourse (génération pure)
+                  └─ DescentGame (modes Descente et Sans fin, carte choisie) → ScoreTracker (figures, combo, pièces, distance)
+                       ├─ piste générée (Sans fin, Descente FORÊT / NUIT) : EndlessTrack (segments autour du rider,
+                       │    pooling, arche d'arrivée) ← EndlessCourse (génération pure, profil de la carte : MapCatalog)
                        ├─ en fin de partie : PlayerProfile.ApplyRun (EXP, pièces, gemmes, records, succès) → ProfileStore
                        └─ GameUi (IGameSession) → FrontEnd : menus, HUD, pause, écran de fin
+
+DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → lumière, ciel, brouillard, post-traitement
+   └─ Floodlights (LateUpdate) : allume les projecteurs la nuit, transmet les 16 mâts proches au shader de la neige
 ```
 
 ## Modèle de glisse (résumé)
@@ -65,13 +69,13 @@ Touches / clavier
 | SnowboardPhysics | ✅ Phase 1 | `Simulation/SnowboardPhysics.cs` (+ config, réception, rotations) |
 | CameraController | ✅ Phase 1 | `Runtime/Camera/RiderCameraController.cs` |
 | TrickSystem, ComboSystem, ScoreManager | ✅ première version | `Simulation/TrickScoring.cs` (`ScoreTracker` : nom des figures, points, combo x1 → x10, pièces ; C# pur, testé) |
-| ProceduralTrackGenerator, ObstacleManager | ✅ mode Sans fin | `Simulation/EndlessCourse.cs` (fonction de hauteur continue, segments de 50 m, difficulté, obstacles, tremplins, pièces ; C# pur, testé) ; `Runtime/Level/EndlessTrack.cs` (segments recyclés autour du rider, pooling des sapins, rochers et tremplins, relief lointain) |
+| ProceduralTrackGenerator, ObstacleManager | ✅ Sans fin et cartes générées | `Simulation/EndlessCourse.cs` (fonction de hauteur continue, segments de 50 m, difficulté, obstacles, tremplins, pièces, mâts d'éclairage, arrivée facultative ; C# pur, testé) ; `Runtime/Level/EndlessTrack.cs` (segments recyclés autour du rider, pooling des sapins, rochers, tremplins et mâts, relief lointain, arche d'arrivée) |
 | CollectibleManager | ✅ | `Runtime/Game/CoinField.cs` : pièces de la piste fixe (Descente) ou ajoutées et retirées par segment (Sans fin), objets réutilisés |
-| GameModeManager, MapManager | 🟡 Descente et Sans fin / ⏳ cartes | `Runtime/Game/DescentGame.cs` (mode choisi, départ, arrivée ou vies, records) ; `PlayerController.SetSpeedCap` pour la vitesse croissante du Sans fin |
-| CurrencyManager, ProgressionManager | 🟡 sur l'appareil | `Simulation/Progression.cs` : `PlayerProfile` (pièces, gemmes, EXP/niveaux, records, succès, réglages), `Levels`, `Achievements` ; C# pur, testé |
+| GameModeManager, MapManager | 🟡 Descente et Sans fin, 3 cartes | `Runtime/Game/DescentGame.cs` (mode et carte choisis, départ, arrivée ou vies, records) ; `Simulation/MapCatalog.cs` (ALPES, FORÊT, NUIT ; GRAND SOMMET « BIENTÔT » ; profil de piste de chaque carte ; testé) ; `PlayerController.SetSpeedCap` pour la vitesse croissante |
+| CurrencyManager, ProgressionManager | 🟡 sur l'appareil | `Simulation/Progression.cs` : `PlayerProfile` (pièces, gemmes, EXP/niveaux, records par carte, succès, réglages), `Levels`, `Achievements` ; C# pur, testé |
 | MissionManager | ⏳ Phase 3 | — |
 | InventoryManager, ShopManager, CharacterCustomization | 🟡 planches | `BoardCatalog` (11 planches, achat avec la monnaie du jeu), `CustomizeScreen`, `Runtime/Player/BoardSkin.cs` + `BoardMesh.cs` (planche 3D et son design) ; autres catégories ⏳, achats réels ⏳ Phase 6 |
-| DayNightSystem | ⏳ Phase 4 | — |
+| DayNightSystem | ✅ première version | `Simulation/DayCycle.cs` (hauteur du soleil selon la date et l'heure locales ; testé) ; `Runtime/Level/DayNightCycle.cs` (lumière, ciel `SkyDayNight.shader`, brouillard, post-traitement ; Auto / Jour / Nuit, nuit imposée par la carte) ; projecteurs : `Floodlights`, `FloodlightMast`, `FloodlightMeshes`, shaders `SnowSparkleOverlay` (flaques), `LightCone`, `LampGlow` |
 | AudioManager | ⏳ | Les événements et `CarveIntensity`/`Surface` piloteront les sons de glisse |
 | SaveManager | 🟡 local | `Runtime/Game/ProfileStore.cs` : profil en JSON dans PlayerPrefs (reprend l'ancien record) ; cloud ⏳ Phase 5 |
 | MultiplayerManager | ⏳ Phase 5 | Simulation déterministe déjà compatible |

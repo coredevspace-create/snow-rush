@@ -427,9 +427,9 @@ namespace SnowRush.EditorTools
         }
 
         /// <summary>
-        /// Objets de décor de la Descente créés depuis <paramref name="before"/> (sapins, rochers, décor de piste, projecteurs,
-        /// relief) : le jeu les cache pendant le mode Sans fin. La piste et les tremplins restent : ils recalculent leur
-        /// maillage à chaque réactivation.
+        /// Objets de décor de la Descente des Alpes créés depuis <paramref name="before"/> (sapins, rochers, décor de piste,
+        /// projecteurs, relief) : le jeu les cache pendant les parties sur la piste générée (Sans fin, Descente des cartes
+        /// FORÊT et NUIT). La piste et les tremplins restent : ils recalculent leur maillage à chaque réactivation.
         /// </summary>
         private static List<GameObject> DescenteDecorRoots(Scene scene, HashSet<GameObject> before)
         {
@@ -443,11 +443,13 @@ namespace SnowRush.EditorTools
             return roots;
         }
 
-        // ------------------------------------------------------------------ Mode Sans fin
+        // ------------------------------------------------------------------ Piste générée (Sans fin, cartes FORÊT et NUIT)
 
         /// <summary>
-        /// Piste du mode Sans fin (<see cref="EndlessTrack"/>) : mêmes matériaux de neige, sapins et rochers que la Descente,
-        /// pièces à part (ajoutées et retirées avec les segments). Reliée à la partie (<see cref="DescentGame"/>).
+        /// Piste générée (<see cref="EndlessTrack"/>) : mode Sans fin de toutes les cartes et Descente des cartes FORÊT et
+        /// NUIT (<see cref="SnowRush.Simulation.MapCatalog"/> : le jeu y règle le profil de la carte). Mêmes matériaux de
+        /// neige, sapins, rochers et arche d'arrivée que la Descente des Alpes, pièces à part (ajoutées et retirées avec les
+        /// segments). Reliée à la partie (<see cref="DescentGame"/>).
         /// </summary>
         private static void BuildEndlessMode(DescentGame game, PlayerController player, RealisticArt art, PlaceholderMaterials mats,
                                              Material sparkle, Mesh[] treeMeshes, Material[] treeMaterials, List<GameObject> descenteDecor,
@@ -480,6 +482,9 @@ namespace SnowRush.EditorTools
             SetRefs(track, "rockMaterials", rockMaterials);
             // Mâts d'éclairage : un modèle inactif, copié par paires le long de la piste.
             SetRef(track, "floodlightTemplate", FloodlightBuilder.Template(go.transform, floodlights));
+            // Arche d'arrivée des Descentes FORÊT et NUIT : mêmes matériaux que celle des Alpes.
+            SetRef(track, "finishPoleMaterial", mats.FinishPole);
+            SetRef(track, "finishBannerMaterial", mats.FinishBanner);
 
             // Pièces : un champ à part, enfant de la piste (caché avec elle en mode Descente).
             var coinsGo = new GameObject("Coins");

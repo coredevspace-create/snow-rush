@@ -2,18 +2,21 @@
 
 Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 
-> **État actuel : deux modes jouables — « Descente » et « Sans fin » —, avec menus et progression sur l'appareil.**
-> Menu principal → **JOUER** → compte à rebours → descente de 1,2 km (figures nommées, points, combo jusqu'à x10,
-> pièces, chutes, pause) → écran de fin (score, EXP, récompenses, succès) → **MENU** ou **REJOUER**.
+> **État actuel : deux modes jouables — « Descente » et « Sans fin » — sur trois cartes — ALPES, FORÊT et NUIT —,
+> avec menus et progression sur l'appareil.**
+> Menu principal → **JOUER** → compte à rebours → descente de 1,2 à 1,5 km selon la carte (figures nommées, points,
+> combo jusqu'à x10, pièces, chutes, pause) → écran de fin (score, EXP, récompenses, succès) → **MENU** ou **REJOUER**.
 > Mode **Sans fin** (carte du mode sur l'accueil → SANS FIN) : piste générée à l'infini par segments, de plus en plus
 > rapide et chargée, combo x1/x2/x3/x5/x10, trois vies, record de distance.
+> Cycle jour/nuit selon l'heure du téléphone (ou toujours jour / toujours nuit), ciel étoilé et projecteurs de piste
+> la nuit ; la carte NUIT est toujours de nuit.
 > Autour : choix du mode et de la carte, personnalisation (11 planches à débloquer avec les pièces et gemmes gagnées
-> en jeu, essayées sur le rider), records, succès, paramètres, crédits.
+> en jeu, essayées sur le rider), records par carte, succès, paramètres, crédits.
 > Le rider (modèle 3D texturé et riggé, voir [Art/Rider](Assets/SnowRush/Art/Rider/README.md)), le ciel, la neige,
 > les rochers, les montagnes, la planche, les pièces et les éléments graphiques de l'interface sont en première
 > version réelle ; les tremplins et l'arche d'arrivée restent **provisoires** (formes simples). L'interface est
 > rendue par un Canvas uGUI (l'ancien rendu IMGUI reste en secours, voir [Architecture](docs/ARCHITECTURE.md#interface)).
-> Les modes Snowpark / Freeride, les autres cartes, les amis, la boutique payante et le Premium sont
+> Les modes Snowpark / Freeride, la carte GRAND SOMMET, les amis, la boutique payante et le Premium sont
 > affichés **« BIENTÔT »** : verrouillés, rien n'est vendu ni simulé.
 
 ## Démarrer
@@ -62,7 +65,8 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
   le départ en switch, et la qualité de réception (*Parfait* x1,5 · *Bien* x1 · *Approximative* : moitié des points).
 - Combo : chaque figure réussie augmente le multiplicateur (x1 → x10). Il se perd en cas de chute, de réception
   approximative, ou après 7 s au sol sans nouvelle figure (le temps passé en l'air ne compte pas).
-- Pièces : 10 points chacune. Arrivée : bonus de 30 points par seconde sous 1 min 40.
+- Pièces : 10 points chacune. Arrivée : bonus de 30 points par seconde sous 1 min 40 (ALPES), 2 min 05 (FORÊT) ou
+  1 min 55 (NUIT).
 
 ### Mode Sans fin
 
@@ -75,6 +79,18 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 - Trois vies : la partie s'arrête à la troisième chute (obstacle, réception ratée ou sortie de piste).
 - Records à part : meilleur score et plus longue distance ; succès « Longue route » (3 km d'une traite).
 
+### Cartes et jour / nuit
+
+- **ALPES** : la Descente est la piste faite à la main (1,2 km, grands sauts) ; le Sans fin, la piste générée.
+- **FORÊT** : piste étroite qui serpente sous les sapins, un slalom entre les arbres avec toujours un passage libre,
+  forêt dense sur les berges, un peu moins rapide. Descente de 1,4 km jusqu'à une arche d'arrivée.
+- **NUIT** : toujours de nuit, sous les projecteurs (tous les 40 m), davantage de tremplins. Descente de 1,5 km.
+- Sur FORÊT et NUIT, la Descente est le début de la piste générée de la carte ; le Sans fin la continue à l'identique.
+  Réglages des cartes : `Assets/SnowRush/Scripts/Simulation/MapCatalog.cs`.
+- **GRAND SOMMET** : « BIENTÔT » (aucune piste n'existe encore).
+- *Paramètres → Jour / nuit* : AUTO (heure du téléphone : jour, crépuscule, nuit), JOUR ou NUIT. La nuit : ciel étoilé,
+  lune, neige bleutée, projecteurs allumés (flaques de lumière sur la neige, sans lumière temps réel).
+
 ### Progression (enregistrée sur l'appareil)
 
 - **Pièces** : celles ramassées en descente, plus un bonus à l'arrivée (score / 250). Une descente abandonnée
@@ -84,7 +100,8 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 - **Gemmes** : 10 par niveau gagné, et en récompense des 14 succès. Elles ne s'achètent pas.
 - **Planches** : 11 designs ; certaines se débloquent avec un niveau minimum, puis s'achètent avec les pièces ou
   les gemmes gagnées en jeu. La planche équipée apparaît sur le rider.
-- **Records** : score et temps (Descente), score et plus longue distance (Sans fin), combo, figure, rotation, vitesse, distance totale…
+- **Records** : score et temps (Descente), score et plus longue distance (Sans fin), gardés pour chaque carte ;
+  combo, figure, rotation, vitesse, distance totale… (toutes cartes).
 - Aucun achat avec de l'argent réel ni publicité pour l'instant : les boutons « + » et PREMIUM l'expliquent.
   Ils arriveront avec une vérification des achats côté serveur (voir [Choix techniques](docs/TECH_CHOICES.md)).
 - *Paramètres → Réinitialiser* efface la progression (après confirmation) et garde les réglages.
@@ -102,8 +119,10 @@ La géométrie du rendu de l'interface (`UiMeshBuilder`, code pur) a ses propres
 Vérification rapide de compilation des scripts runtime sans Unity : `dotnet build Tools/RuntimeCompileCheck`
 (contre les assemblies de référence UnityEngine 2021.3 ; ne couvre ni URP, ni l'Input System, ni les scripts Editor).
 
-Carte vue de dessus de la piste du mode Sans fin (couloir libre, tremplins, sapins, rochers, pièces), pour régler la
-génération sans Unity : `dotnet run --project Tools/CoursePreview -- carte.png 0 1500` (début et fin en mètres).
+Carte vue de dessus de la piste générée (couloir libre, tremplins, sapins, rochers, pièces, projecteurs, arrivée),
+pour régler la génération sans Unity : `dotnet run --project Tools/CoursePreview -- carte.png 0 1500 2 foret descente`
+(début et fin en mètres, pixels par mètre, carte `alpes` / `foret` / `nuit` ou une graine, `descente` : ligne
+d'arrivée de la carte).
 
 ## Documentation
 
