@@ -8,11 +8,18 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
 
 - **Temps 1 : fait.** La liste des 25 images à générer a été donnée à l'utilisateur : noms exacts, usages, formats et
   prompts. Elle est rangée dans [`Assets/SnowRush/Art/Incoming/README.md`](../Assets/SnowRush/Art/Incoming/README.md).
-- **En attente du message « images envoyées ».** L'utilisateur dépose les images sur cette branche, dans
-  `Assets/SnowRush/Art/Incoming/` (GitHub → Add file → Upload files).
+- **Images reçues : 20 sur 25.** L'utilisateur les a envoyées dans la conversation ; elles sont rangées telles
+  quelles (`.webp` ou `.jpg`, octets d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste.
+  Icônes, coffres et planches ont déjà un vrai fond transparent ; les fonds font 1344 × 756, les cartes FREERIDE et
+  SNOWPARK 1152 × 864.
+- **Manquent encore 5 images** : `ui_logo`, `ui_bg_menu_day`, `ui_bg_menu_night`, `ui_mode_endless`,
+  `ui_mode_descent`. L'utilisateur a demandé d'**attendre ces 5 images avant de commencer** le Temps 2.
+- **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
+  « Décisions »). À appliquer au début du Temps 2.
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
-  arrivé dans `Assets/SnowRush/Art/Incoming/`, puis suivre le « Plan du Temps 2 » ci-dessous. Une image manquante est
-  remplacée par une version provisoire propre, notée ici.
+  arrivé dans `Assets/SnowRush/Art/Incoming/` (images envoyées dans la conversation : les y ranger sous leur nom),
+  puis suivre le « Plan du Temps 2 » ci-dessous. Une image manquante est remplacée par une version provisoire propre,
+  notée ici.
 
 ## Consignes du Temps 2 (recopiées de la demande, à respecter)
 
@@ -96,7 +103,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 
 | # | Commit | Contenu |
 |---|---|---|
-| 1 | (ce commit) | Temps 1 : branche créée, journal de la nuit 1 archivé, liste des 25 images et dossier de dépôt |
+| 1 | `a5b4d2e` | Temps 1 : branche créée, journal de la nuit 1 archivé, liste des 25 images et dossier de dépôt |
+| 2 | (ce commit) | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
 
 ## Décisions
 
@@ -107,6 +115,13 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 - **Planches** : seules les trois plus rares (Gold Rush, Minuit, Éclair) passent en images ; les autres restent
   dessinées par code.
 - **Noms des fichiers** en minuscules sans accent (`ui_…`, `tex_board_…`) ; `.webp` et `.jpg` acceptés et convertis.
+- **Images d'origine gardées telles quelles** dans `Incoming/` (`.webp` compris, que Unity ignore) : c'est la source.
+  Les versions utilisées par le jeu seront produites à partir d'elles (recadrées, à la bonne taille, en `.png`).
+- **Noms des riders, style américain** (demande de l'utilisateur) : des prénoms et surnoms courts, comme dans Subway
+  Surfers, sans reprendre les siens. Kaki → **Chase** (le rider du départ), Glacier → **Skye** (blanc et bleu
+  glacier), Braise → **Blaze** (rouge braise et noir), Aurore → **Nova** (violet et turquoise, épique). Les
+  identifiants internes (`kaki`, `glacier`…) ne changent pas, pour garder les sauvegardes ; seul le nom affiché
+  change. Cela évite aussi le doublon entre le rider et la planche « Aurore ».
 - Le journal de la nuit 1 est archivé dans `docs/JOURNAL_NUIT_2026-12-08.md`, pour que celui-ci reste lisible.
 
 ## À tester dans Unity
