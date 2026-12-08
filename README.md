@@ -133,5 +133,8 @@ d'arrivée de la carte).
 - [Choix techniques](docs/TECH_CHOICES.md) — moteur, rendu, réseau, paiements, publicités, et ce qui devra être fourni.
 - [Feuille de route](docs/ROADMAP.md) — phases, avancement, prochaines étapes.
 - [Pipeline graphique](docs/ART_PIPELINE.md) — ciel HDRI, terrain, sapins, rochers, personnage ; ressources CC0 et budget mobile.
-- [Journal de la nuit du 8 décembre 2026](docs/JOURNAL_NUIT.md) — ce qui a été fait commit par commit, ce qu'il faut
-  tester dans Unity et comment, ce qui reste à faire de votre côté.
+- [Journal de la nuit en cours](docs/JOURNAL_NUIT.md) — ce qui a été fait commit par commit, ce qu'il faut tester dans
+  Unity et comment, ce qui reste à faire de votre côté.
+- [Journal de la nuit du 8 décembre 2026](docs/JOURNAL_NUIT_2026-12-08.md) — la mission précédente (étapes A à G).
+- [Images à générer](Assets/SnowRush/Art/Incoming/README.md) — liste, formats et prompts des illustrations de
+  l'interface, et où les déposer.
