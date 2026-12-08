@@ -47,6 +47,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 8 | Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
 | 9 | Mode Sans fin (3/3) : boucle de jeu (3 vies, vitesse croissante, points de distance) et interface | Étape E ci-dessous | « À tester » 13 |
 | 10 | Mode Sans fin dans la scène générée, objets lointains non dessinés, documentation | Étape E ci-dessous | « À tester » 13 et 14 |
+| 11 | Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -261,6 +262,10 @@ ajouts de cette nuit :
     de l'écran (≈ 700 m), rochers sous 0,6 %, pièces sous 0,3 % (≈ 140 m, aussi en Descente). Sans cela, la piste
     Sans fin dessinerait plusieurs centaines de sapins et de pièces non regroupés.
   - Documentation : README (mode Sans fin, outil `CoursePreview`), ARCHITECTURE, ROADMAP.
+  - **Précision loin de l'origine** : le shader de scintillement calculait ses coordonnées de texture à partir de la
+    position monde (x = 7 000 m, z jusqu'à 20 km et plus : coordonnées énormes, imprécises sur les GPU mobiles). Elles
+    sont maintenant recentrées près de la caméra par pas entiers du motif (aucun saut visible). La neige elle-même
+    utilise les UV du maillage, remis à zéro tous les 600 m.
 
 ## À tester en priorité dans Unity
 
@@ -363,6 +368,8 @@ ajouts de cette nuit :
     hors piste : composant `DescentGame` (section « Mode Sans fin »).
     Me signaler : un trou ou une marche (avec la distance affichée), un sapin au milieu du couloir sans échappatoire,
     un tremplin qui flotte, et les FPS au bout de 3 km sur téléphone.
+    Au-delà de 5 km : la neige doit toujours pétiller près du rider (qualité MOYENNE ou HAUTE), sans paillettes en
+    gros carrés ; le rider ne doit pas trembler (sinon, me le dire : il faudrait recentrer le monde en cours de partie).
 14. **Pièces au loin** : en Descente comme en Sans fin, les pièces apparaissent maintenant vers 140 m (avant : toutes
     visibles). Trop tard → composant `CoinField` → `cullScreenHeight` (0,003 → 0,002 ; 0 = toujours visibles).
 

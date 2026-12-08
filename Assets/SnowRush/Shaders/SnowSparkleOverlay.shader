@@ -92,9 +92,15 @@ Shader "SnowRush/Snow Sparkle Overlay"
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 float3 halfDir = normalize(mainLight.direction + viewDir);
 
+                // Coordonnées du motif recentrées près de la caméra (piste Sans fin : x = 7 km, z jusqu'à 20 km et plus) :
+                // de grandes coordonnées de texture perdent en précision sur les GPU mobiles. L'origine avance par pas
+                // de 64 motifs, et la seconde couche a 111 motifs pour 64 (1,734375) : le décalage tombe toujours sur
+                // un nombre entier de motifs dans les deux couches, aucun saut visible.
+                float period = 64.0 / max(_SparkleScale, 1e-4);
+                float2 origin = floor(cameraPos.xz / period) * period;
                 // Deux couches à des échelles différentes : pas de motif répétitif visible.
-                float2 uv = input.positionWS.xz * _SparkleScale;
-                float glint = max(Glint(uv, normalWS, halfDir), Glint(uv * 1.73 + float2(0.37, 0.61), normalWS, halfDir));
+                float2 uv = (input.positionWS.xz - origin) * _SparkleScale;
+                float glint = max(Glint(uv, normalWS, halfDir), Glint(uv * 1.734375 + float2(0.37, 0.61), normalWS, halfDir));
 
                 float lit = saturate(dot(normalWS, mainLight.direction)) * mainLight.shadowAttenuation;
                 float3 color = glint * _SparkleIntensity * fade * lit * mainLight.color;
