@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Tests de la géométrie de l'interface (UiMeshBuilder) sans Unity :
+    Tests de l'interface sans Unity : géométrie (UiMeshBuilder), formats des nombres (UiFormat) et découpage en
+    lignes (UiTextWrap) :
       dotnet test Tools/UiTests
     Les sources sont celles du projet Unity ; UnityStubs.cs remplace les quelques types de UnityEngine utilisés.
     Les mêmes tests tournent dans le Test Runner de Unity (Assets/SnowRush/Tests/EditModeUi).
@@ -17,6 +18,8 @@
   <ItemGroup>
     <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiCanvas.cs" />
     <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiMeshBuilder.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiFormat.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiTextWrap.cs" />
     <Compile Include="../../Assets/SnowRush/Tests/EditModeUi/**/*.cs" />
     <Compile Include="UnityStubs.cs" />
   </ItemGroup>

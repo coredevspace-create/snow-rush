@@ -188,7 +188,7 @@ namespace SnowRush.UI
 
             float w = 980f;
             float textSize = 34f;
-            var lines = UiKit.Wrap(ui, _modalText, textSize, UiFont.SemiBold, w - 120f);
+            var lines = UiTextWrap.Lines(ui, _modalText, textSize, UiFont.SemiBold, w - 120f);
             float h = 330f + lines.Length * textSize * 1.22f;
             var panel = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.5f), w, h), 0.92f + 0.08f * appear);
             UiKit.Panel(ui, panel, 36f, UiTheme.PanelSolid);

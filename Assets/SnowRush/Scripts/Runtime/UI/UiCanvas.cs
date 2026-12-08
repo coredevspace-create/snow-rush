@@ -102,6 +102,7 @@ namespace SnowRush.UI
         private readonly Dictionary<string, int> _captures = new Dictionary<string, int>();
         private readonly HashSet<int> _capturedPointers = new HashSet<int>();
         private readonly HashSet<string> _seenButtons = new HashSet<string>();
+        private readonly List<string> _stale = new List<string>(4); // réutilisée : rien d'alloué à chaque image
 
         // ------------------------------------------------------------------ Dessin
 
@@ -134,10 +135,11 @@ namespace SnowRush.UI
         protected void BeginFrameInput()
         {
             // Libère les boutons qui n'ont pas été dessinés à l'image précédente (écran changé).
-            var stale = new List<string>();
+            _stale.Clear();
             foreach (var pair in _captures)
-                if (!_seenButtons.Contains(pair.Key)) stale.Add(pair.Key);
-            foreach (var key in stale) Release(key);
+                if (!_seenButtons.Contains(pair.Key)) _stale.Add(pair.Key);
+            for (int i = 0; i < _stale.Count; i++) Release(_stale[i]);
+            _stale.Clear();
             _seenButtons.Clear();
         }
 

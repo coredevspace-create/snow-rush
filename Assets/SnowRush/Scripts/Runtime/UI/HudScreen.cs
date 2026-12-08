@@ -18,6 +18,7 @@ namespace SnowRush.UI
         private float _trickTime = -100f;
         private float _crashTime = -100f;
         private TrickAward _trick;
+        private string _trickTitle = string.Empty;
         private int _comboShown = 1;
         private float _comboPulseTime = -100f;
         private float _scoreShown;
@@ -28,8 +29,20 @@ namespace SnowRush.UI
         private float _trickDownTime;
         private bool _trickBeganInAir;
         private float _pauseTime;
+        private string _pauseStats;
+        private int _pauseScore;
+        private string _pauseDistance, _pauseRunTime;
 
         private static readonly string[] CameraNames = { "normale", "proche", "large" };
+
+        /// <summary>Rappel des commandes pendant le compte à rebours.</summary>
+        private static readonly string[,] ControlsHelp =
+        {
+            { "DIRIGER", "glisse le doigt à gauche ou à droite" },
+            { "SAUTER", "glisse vite vers le haut, ou bouton SAUT" },
+            { "FREINER", "glisse vers le bas et garde le doigt" },
+            { "EN L'AIR", "glisse pour tourner ou flipper, tiens pour un grab" },
+        };
 
         public void Reset(IGameSession s)
         {
@@ -48,6 +61,7 @@ namespace SnowRush.UI
             {
                 _trickSerial = s.TrickSerial;
                 _trick = s.LastTrick;
+                _trickTitle = _trick.Name != null ? _trick.Name.ToUpperInvariant() : string.Empty;
                 _trickTime = now;
             }
             if (s.CrashSerial != _crashSerial)
@@ -110,13 +124,13 @@ namespace SnowRush.UI
                 var badge = UiCanvas.Scale(new Rect(sx + w + 22f, y + 34f, 104f, 68f), pulse);
                 ui.Fill(new Rect(badge.x, badge.y + 5f, badge.width, badge.height), UiTheme.YellowDark, 16f);
                 ui.Fill(badge, UiTheme.Yellow, 16f);
-                ui.Text(badge, "x" + score.Combo, 50f, UiTheme.Ink, UiFont.Black, UiAlign.Center);
+                ui.Text(badge, UiFormat.Join("x", score.Combo), 50f, UiTheme.Ink, UiFont.Black, UiAlign.Center);
                 float left = Mathf.Clamp01(score.ComboTimeLeft / Mathf.Max(0.1f, score.ComboWindow));
                 UiKit.Bar(ui, new Rect(badge.x, badge.yMax + 10f, badge.width, 10f), left, UiTheme.Yellow);
             }
 
             int best = Mathf.Max(s.Profile.BestScoreFor(s.Map, s.Mode), 0);
-            ui.Text(new Rect(sx, y + 112f, 600f, 40f), "RECORD : " + UiFormat.Number(best), 30f, UiTheme.Gold, UiFont.ExtraBold,
+            ui.Text(new Rect(sx, y + 112f, 600f, 40f), UiFormat.Join("RECORD : ", best), 30f, UiTheme.Gold, UiFont.ExtraBold,
                     UiAlign.Left, UiTextFx.Outline);
         }
 
@@ -169,10 +183,9 @@ namespace SnowRush.UI
             var bar = new Rect(pill.x + 18f, pill.yMax + 14f, pill.width - 36f, 12f);
             UiKit.Bar(ui, bar, t, UiTheme.Sky, new Color(0.02f, 0.05f, 0.12f, 0.6f));
             UiKit.Icon(ui, new Rect(bar.xMax - 2f, bar.center.y - 22f, 36f, 36f), "finish", Color.white);
-            ui.Text(new Rect(bar.x, bar.yMax + 4f, bar.width, 40f), UiFormat.Time(s.RunTime), 32f, Color.white, UiFont.ExtraBold,
-                    UiAlign.Right, UiTextFx.Outline);
-            UiKit.Icon(ui, new Rect(bar.xMax - ui.TextWidth(UiFormat.Time(s.RunTime), 32f) - 42f, bar.yMax + 8f, 32f, 32f), "timer",
-                       Color.white);
+            string time = UiFormat.Time(s.RunTime);
+            ui.Text(new Rect(bar.x, bar.yMax + 4f, bar.width, 40f), time, 32f, Color.white, UiFont.ExtraBold, UiAlign.Right, UiTextFx.Outline);
+            UiKit.Icon(ui, new Rect(bar.xMax - ui.TextWidth(time, 32f) - 42f, bar.yMax + 8f, 32f, 32f), "timer", Color.white);
         }
 
         /// <summary>Mode Sans fin, sous la distance et les pièces : niveau, vies (cœurs) et temps de course.</summary>
@@ -199,7 +212,7 @@ namespace SnowRush.UI
                 UiKit.Icon(ui, r, alive ? "favorite" : "heart_broken", alive ? UiTheme.Red : new Color(1f, 1f, 1f, 0.35f));
             }
 
-            string levelText = "NIVEAU " + Mathf.Max(1, s.DifficultyLevel);
+            string levelText = UiFormat.Join("NIVEAU ", Mathf.Max(1, s.DifficultyLevel));
             UiKit.Tag(ui, new Vector2(pill.x + 8f, y + 2f), levelText, UiTheme.Blue, Color.white, 28f);
 
             string time = UiFormat.Time(s.RunTime);
@@ -213,7 +226,7 @@ namespace SnowRush.UI
         private static void DrawSpeed(UiCanvas ui, IGameSession s)
         {
             var safe = ui.Safe;
-            string kmh = Mathf.RoundToInt(s.SpeedKmh).ToString();
+            string kmh = UiFormat.Number(Mathf.RoundToInt(s.SpeedKmh));
             const float big = 104f, small = 40f;
             float w1 = ui.TextWidth(kmh, big, UiFont.Black), w2 = ui.TextWidth("KM/H", small, UiFont.Black);
             float x = ui.W * 0.5f - (w1 + 14f + w2) * 0.5f;
@@ -277,8 +290,7 @@ namespace SnowRush.UI
                 float slide = (1f - Mathf.Clamp01(age / 0.18f)) * 120f;
                 int trickPoints = _trick.Combo > 1 ? _trick.Points / _trick.Combo : _trick.Points;
                 var right = UiCanvas.Scale(new Rect(ui.Safe.xMax - 40f - 640f + slide, ui.H * 0.27f, 640f, 150f), pop);
-                UiKit.Banner(ui, right, "brush_dark", _trick.Name.ToUpperInvariant(), "+" + UiFormat.Number(trickPoints), UiTheme.Yellow,
-                             3f, a);
+                UiKit.Banner(ui, right, "brush_dark", _trickTitle, UiFormat.Join("+", trickPoints), UiTheme.Yellow, 3f, a);
 
                 string quality = null;
                 Color qColor = Color.white;
@@ -298,7 +310,7 @@ namespace SnowRush.UI
                     {
                         float slideLeft = (1f - Mathf.Clamp01(comboAge / 0.18f)) * 120f;
                         var left = UiCanvas.Scale(new Rect(ui.Safe.x + 30f - slideLeft, ui.H * 0.36f, 580f, 140f), PopScale(comboAge));
-                        UiKit.Banner(ui, left, "brush_blue", "COMBO X" + _trick.Combo, "+" + UiFormat.Number(_trick.Points),
+                        UiKit.Banner(ui, left, "brush_blue", UiFormat.Join("COMBO X", _trick.Combo), UiFormat.Join("+", _trick.Points),
                                      Color.white, -3f, FadeAlpha(comboAge, BannerLife - 0.12f));
                     }
                 }
@@ -316,8 +328,8 @@ namespace SnowRush.UI
             if (levelAge >= 0f && levelAge < BannerLife && crashAge > 1.6f)
             {
                 var r = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.2f), 600f, 140f), PopScale(levelAge));
-                string sub = "JUSQU'À " + Mathf.RoundToInt(s.SpeedCapKmh) + " KM/H";
-                UiKit.Banner(ui, r, "brush_blue", "NIVEAU " + _levelShown, sub, Color.white, 2f, FadeAlpha(levelAge, BannerLife));
+                string sub = UiFormat.Join("JUSQU'À ", Mathf.RoundToInt(s.SpeedCapKmh), " KM/H");
+                UiKit.Banner(ui, r, "brush_blue", UiFormat.Join("NIVEAU ", _levelShown), sub, Color.white, 2f, FadeAlpha(levelAge, BannerLife));
             }
         }
 
@@ -326,7 +338,7 @@ namespace SnowRush.UI
         {
             if (s.MaxLives <= 0) return "COMBO PERDU";
             if (s.Lives <= 0) return "FIN DE PARTIE";
-            return s.Lives == 1 ? "DERNIÈRE VIE !" : "ENCORE " + s.Lives + " VIES";
+            return s.Lives == 1 ? "DERNIÈRE VIE !" : UiFormat.Join("ENCORE ", s.Lives, " VIES");
         }
 
         // ------------------------------------------------------------------ Départ
@@ -339,24 +351,17 @@ namespace SnowRush.UI
             float scale = 1.35f - 0.35f * Mathf.Clamp01(frac * 5f);
             float a = 1f - Mathf.Clamp01((frac - 0.7f) / 0.3f);
             var r = UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.38f), 400f, 340f);
-            ui.Text(r, n.ToString(), 300f * scale, UiCanvas.WithAlpha(Color.white, a), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
+            ui.Text(r, UiFormat.Number(n), 300f * scale, UiCanvas.WithAlpha(Color.white, a), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
 
             // Rappel des commandes pendant l'attente.
             float w = 1060f, h = 236f;
             var panel = new Rect(ui.W * 0.5f - w * 0.5f, ui.Safe.yMax - 210f - h, w, h);
             UiKit.Panel(ui, panel, 28f);
-            string[,] rows =
-            {
-                { "DIRIGER", "glisse le doigt à gauche ou à droite" },
-                { "SAUTER", "glisse vite vers le haut, ou bouton SAUT" },
-                { "FREINER", "glisse vers le bas et garde le doigt" },
-                { "EN L'AIR", "glisse pour tourner ou flipper, tiens pour un grab" },
-            };
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < ControlsHelp.GetLength(0); i++)
             {
                 float y = panel.y + 18f + i * 50f;
-                ui.Text(new Rect(panel.x + 36f, y, 220f, 50f), rows[i, 0], 34f, UiTheme.Yellow, UiFont.Black);
-                ui.Text(new Rect(panel.x + 250f, y, w - 280f, 50f), rows[i, 1], 34f, Color.white, UiFont.SemiBold);
+                ui.Text(new Rect(panel.x + 36f, y, 220f, 50f), ControlsHelp[i, 0], 34f, UiTheme.Yellow, UiFont.Black);
+                ui.Text(new Rect(panel.x + 250f, y, w - 280f, 50f), ControlsHelp[i, 1], 34f, Color.white, UiFont.SemiBold);
             }
         }
 
@@ -379,8 +384,7 @@ namespace SnowRush.UI
             var panel = UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.5f), 760f, 760f);
             UiKit.Panel(ui, panel, 40f, UiTheme.PanelSolid);
             ui.Text(new Rect(panel.x, panel.y + 30f, panel.width, 120f), "PAUSE", 110f, Color.white, UiFont.Black, UiAlign.Center);
-            string stats = $"{UiFormat.Number(s.Score.Score)} pts  ·  {UiFormat.Distance(s.Distance)}  ·  {UiFormat.Time(s.RunTime)}";
-            ui.Text(new Rect(panel.x, panel.y + 150f, panel.width, 50f), stats, 36f, UiTheme.TextDim, UiFont.Bold, UiAlign.Center);
+            ui.Text(new Rect(panel.x, panel.y + 150f, panel.width, 50f), PauseStats(s), 36f, UiTheme.TextDim, UiFont.Bold, UiAlign.Center);
 
             float bw = 560f, bh = 112f, x = panel.center.x - bw * 0.5f, y = panel.y + 236f;
             if (UiKit.Button(ui, "pause_resume", new Rect(x, y, bw, bh), "REPRENDRE", "play", UiButtonStyle.Primary) || ui.BackPressed)
@@ -391,6 +395,21 @@ namespace SnowRush.UI
                 s.ReturnToMenu();
             ui.Text(new Rect(panel.x, panel.yMax - 76f, panel.width, 44f), "Les pièces ramassées sont gardées si tu quittes.", 28f,
                     UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+        }
+
+        /// <summary>« 12 450 pts · 850 m · 1:42,3 », refait seulement quand une des valeurs change.</summary>
+        private string PauseStats(IGameSession s)
+        {
+            int score = s.Score.Score;
+            string distance = UiFormat.Distance(s.Distance), time = UiFormat.Time(s.RunTime);
+            if (_pauseStats == null || score != _pauseScore || distance != _pauseDistance || time != _pauseRunTime)
+            {
+                _pauseStats = UiFormat.Number(score) + " pts  ·  " + distance + "  ·  " + time;
+                _pauseScore = score;
+                _pauseDistance = distance;
+                _pauseRunTime = time;
+            }
+            return _pauseStats;
         }
 
         // ------------------------------------------------------------------ Animations

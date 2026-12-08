@@ -9,7 +9,8 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 2. Vérifications à lancer après chaque changement (aucune ne demande Unity) :
    - `dotnet build Tools/RuntimeCompileCheck` (scripts du jeu) ;
    - `dotnet test Tools/SimulationTests` (physique, score, progression) ;
-   - `dotnet test Tools/UiTests` (géométrie du rendu uGUI de l'interface) ;
+   - `dotnet test Tools/UiTests` (géométrie du rendu uGUI de l'interface, formats des nombres, découpage des
+     paragraphes) ;
    - `dotnet run --project Tools/CoursePreview -- carte.png 0 1500 2 foret descente` (piste générée d'une carte vue de
      dessus, à regarder ; `alpes`, `foret` ou `nuit` ; `descente` ajoute la ligne d'arrivée) ;
    - les scripts Editor ne sont compilables qu'avec les DLL de Unity (vérification faite dans le bac à sable de la session).
@@ -54,6 +55,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 14 | Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
 | 15 | Génération de la scène : arche d'arrivée des pistes générées ; README, architecture, feuille de route | Étape F4 ci-dessous | « À tester » 17 (arche rouge et damier) |
 | 16 | Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, départ, arrivée, boutons), volume réglable | Étape G1 ci-dessous | « À tester » 18 |
+| 17 | Optimisation mobile : textes de l'interface gardés en cache (plus de déchets à chaque image), paragraphes découpés une fois, pièces lointaines non animées | Étape G2 ci-dessous | « À tester » 19 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -397,6 +399,39 @@ ajouts de cette nuit :
     (marqués ainsi dans la feuille de route), à remplacer par des enregistrements CC0 quand vous pourrez les
     télécharger (voir « Bloqué / à faire de votre côté ») ;
   - pas de musique : une musique calculée de cette façon serait pauvre ; à prévoir avec de vrais morceaux.
+- **G2 fait — optimisation mobile** (rien ne change à l'écran, il y a moins de travail à chaque image) :
+  - **Déjà en place, vérifié** : 60 images/s visées et écran toujours allumé (`GameBootstrap`) ; qualité BASSE /
+    MOYENNE / HAUTE (profil URP : résolution de rendu, ombres, anticrénelage ; post-traitement ; densité des
+    particules), MOYENNE par défaut sur téléphone et BASSE s'il a peu de mémoire ; piste Sans fin recyclée (segments,
+    sapins, rochers et pièces en réserve, tableaux de sommets réutilisés) ; pièces et objets lointains non dessinés ;
+    couches de l'interface renvoyées au GPU seulement quand elles changent ; cycle jour/nuit recalculé toutes les
+    quelques secondes seulement ; collisions du rider sans allocation.
+  - **Ramasse-miettes** : l'interface est redessinée à chaque image, et le HUD recréait une vingtaine de textes par
+    image (score, record, distance, pièces, temps deux fois, vitesse, combo, chemin de chaque icône…), soit plusieurs
+    kilo-octets de déchets par seconde. Sur téléphone, ce sont ces déchets qui provoquent des à-coups réguliers quand
+    le ramasse-miettes passe. Maintenant :
+    - `UI/UiFormat.cs` (sorti de `UiKit.cs`) garde les textes formatés dans de petits caches : un nombre qui ne change
+      pas ne recrée rien ; `UiFormat.Join("RECORD : ", record)` remplace les concaténations du HUD ;
+    - chemins des icônes gardés (`UiKit.Icon`) ; textes de la figure en cours calculés une fois par figure ; rappel
+      des commandes du compte à rebours et ligne de la pause plus recréés à chaque image ;
+    - `UI/UiTextWrap.cs` : le découpage des paragraphes (menus, fenêtres de message) mesurait chaque mot à chaque
+      image ; il est gardé tant que le texte, la police, la largeur et la taille de l'écran ne changent pas ;
+    - les boutons ne créent plus de liste à chaque image (`UiCanvas`).
+    Restent les textes dont la valeur change (score qui défile après une figure, distance au mètre près) : quelques
+    dizaines d'octets par image au plus.
+  - **Pièces** (`CoinField`) : chaque pièce était déplacée et tournée à chaque image, même à un kilomètre (plus d'une
+    centaine de pièces en Descente, deux mises à jour de transform chacune). Au-delà de 90 m du rider
+    (`Animate Distance`), elles ne tournent plus : elles n'y font que quelques pixels. Les pièces ramassées sont
+    suivies sans interroger Unity à chaque image.
+  - **Tests** : `dotnet test Tools/UiTests` passe de 10 à 18 tests (formats et caches, découpage et cache des
+    paragraphes) ; les aperçus de l'interface (HUD, pause, compte à rebours, crédits, fenêtre de message) sont
+    identiques avant et après.
+- **Décisions G2** :
+  - pas de refonte du rendu de l'interface : son maillage est reconstruit par le processeur à chaque image (seules les
+    couches qui changent partent au GPU). À ne reprendre que si le Profiler sur téléphone montre `UiMeshBuilder.Build`
+    au-dessus d'une milliseconde par image ;
+  - pas de réglage graphique imposé selon l'appareil au-delà du niveau par défaut : le choix BASSE / MOYENNE / HAUTE
+    reste au joueur dans les paramètres.
 
 ## À tester en priorité dans Unity
 
@@ -574,6 +609,18 @@ ajouts de cette nuit :
     - Me signaler : un son désagréable ou trop présent (la carre et le vent surtout), un clic ou une coupure audible
       dans les boucles, un retard du son sur téléphone.
 
+19. **Optimisation mobile** (rien ne doit avoir changé à l'écran) : Play, une Descente puis une partie Sans fin.
+    - Vérifier que le HUD affiche toujours bien le score, le record, la distance (« 850 m » puis « 1,2 km »), les
+      pièces, le temps, la vitesse, le combo, les bannières (figure, combo, chute, niveau) et la ligne de la pause.
+    - Pièces : de loin, elles sont immobiles ; elles se mettent à tourner bien avant d'être lisibles. Si vous voyez une
+      pièce « se réveiller », augmenter `Animate Distance` sur l'objet `CoinField` (90 m par défaut ; 0 = toujours
+      animées).
+    - Mesure (facultatif) : Window → Analysis → Profiler, module CPU, vue Hierarchy, colonne **GC Alloc** pendant une
+      descente : `GameUi.LateUpdate` doit rester à 0 B la plupart des images (quelques dizaines d'octets quand le score
+      défile ou que la distance change). Sur téléphone : Build Settings → Development Build + Autoconnect Profiler.
+    - Me signaler : un chiffre du HUD qui reste figé (ce serait un cache mal remis à jour), des à-coups réguliers sur
+      téléphone, le temps de `UiMeshBuilder.Build` s'il dépasse 1 ms.
+
 ## Bloqué / à faire de votre côté
 
 - **Sons définitifs (facultatif)** : le réseau de la session bloque Freesound, Kenney et OpenGameArt ; les sons
@@ -602,5 +649,5 @@ ajouts de cette nuit :
   - [x] F4 génération de la scène (arche d'arrivée de la piste générée), documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation
   - [x] G1 sons provisoires calculés par code : `Simulation/SoundSynth.cs`, `Runtime/Audio/GameAudio.cs`, réglage du volume
-  - [ ] G2 optimisation mobile
+  - [x] G2 optimisation mobile : `UI/UiFormat.cs`, `UI/UiTextWrap.cs` (caches des textes), `CoinField` (pièces lointaines)
   - [ ] G3 nettoyage du code, documentation, fin de mission du journal

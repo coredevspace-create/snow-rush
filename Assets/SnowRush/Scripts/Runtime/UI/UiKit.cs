@@ -1,4 +1,4 @@
-using System.Text;
+using System.Collections.Generic;
 using SnowRush.Simulation;
 using UnityEngine;
 
@@ -52,7 +52,21 @@ namespace SnowRush.UI
         public const float Margin = 40f;
 
         public static void Icon(UiCanvas ui, Rect r, string name, Color color)
-            => ui.Image(r, "Icons/ico_" + name, color, UiFit.Contain);
+            => ui.Image(r, IconPath(name), color, UiFit.Contain);
+
+        private static readonly Dictionary<string, string> IconPaths = new Dictionary<string, string>();
+
+        /// <summary>« Icons/ico_pause » pour « pause » : chemin gardé, pour ne pas recréer le texte à chaque image.</summary>
+        private static string IconPath(string name)
+        {
+            name ??= string.Empty;
+            if (!IconPaths.TryGetValue(name, out var path))
+            {
+                path = "Icons/ico_" + name;
+                IconPaths.Add(name, path);
+            }
+            return path;
+        }
 
         /// <summary>Icône blanche teintée, ou image en couleur pour « coin » et « gem ».</summary>
         public static void IconOrImage(UiCanvas ui, Rect r, string name, Color color)
@@ -249,7 +263,7 @@ namespace SnowRush.UI
             ui.Fill(UiCanvas.Centered(center, size * 0.74f, size * 0.74f), UiTheme.BlueDark, size * 0.14f);
             ui.Fill(UiCanvas.Centered(center, size * 0.64f, size * 0.64f), UiTheme.Blue, size * 0.12f);
             ui.PopRotation();
-            ui.Text(UiCanvas.Centered(center, size, size), level.ToString(), size * 0.44f, Color.white, UiFont.Black, UiAlign.Center,
+            ui.Text(UiCanvas.Centered(center, size, size), UiFormat.Number(level), size * 0.44f, Color.white, UiFont.Black, UiAlign.Center,
                     UiTextFx.Shadow);
         }
 
@@ -264,11 +278,19 @@ namespace SnowRush.UI
             int level = Levels.LevelFromXp(profile.Xp, out int into, out int needed);
             float x = avatar.xMax + 20f;
             ui.Text(new Rect(x, r.y + 12f, r.xMax - x - 20f, 44f), profile.Name, 38f, Color.white, UiFont.Black);
-            ui.Text(new Rect(x, r.y + 12f, r.xMax - x - 22f, 44f), "NIV. " + level, 32f, UiTheme.Yellow, UiFont.Black, UiAlign.Right);
+            ui.Text(new Rect(x, r.y + 12f, r.xMax - x - 22f, 44f), UiFormat.Join("NIV. ", level), 32f, UiTheme.Yellow, UiFont.Black, UiAlign.Right);
             Bar(ui, new Rect(x, r.y + h * 0.56f, r.xMax - x - 22f, 18f), into / (float)needed, UiTheme.Sky);
-            ui.Text(new Rect(x, r.y + h * 0.56f + 18f, r.xMax - x - 22f, 34f), $"{UiFormat.Number(into)} / {UiFormat.Number(needed)} EXP",
-                    24f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
+            if (_expText == null || into != _expInto || needed != _expNeeded)
+            {
+                _expText = UiFormat.Number(into) + " / " + UiFormat.Number(needed) + " EXP";
+                _expInto = into;
+                _expNeeded = needed;
+            }
+            ui.Text(new Rect(x, r.y + h * 0.56f + 18f, r.xMax - x - 22f, 34f), _expText, 24f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
         }
+
+        private static string _expText;
+        private static int _expInto, _expNeeded;
 
         /// <summary>Bannière « coup de pinceau » (combo, figure, chute), légèrement inclinée.</summary>
         public static void Banner(UiCanvas ui, Rect r, string brush, string title, string value, Color valueColor, float tilt,
@@ -311,83 +333,15 @@ namespace SnowRush.UI
         public static void EdgeShade(UiCanvas ui, Rect r, bool horizontal, Color color)
             => ui.Image(r, horizontal ? "grad_h" : "grad_v", color);
 
-        /// <summary>Découpe un texte en lignes qui tiennent dans <paramref name="width"/>.</summary>
-        public static string[] Wrap(UiCanvas ui, string text, float size, UiFont font, float width)
-        {
-            var lines = new System.Collections.Generic.List<string>();
-            foreach (var paragraph in text.Split('\n'))
-            {
-                var line = new StringBuilder();
-                foreach (var word in paragraph.Split(' '))
-                {
-                    string candidate = line.Length == 0 ? word : line + " " + word;
-                    if (line.Length > 0 && ui.TextWidth(candidate, size, font) > width)
-                    {
-                        lines.Add(line.ToString());
-                        line.Clear();
-                        line.Append(word);
-                    }
-                    else
-                    {
-                        line.Clear();
-                        line.Append(candidate);
-                    }
-                }
-                lines.Add(line.ToString());
-            }
-            return lines.ToArray();
-        }
-
         /// <summary>Texte sur plusieurs lignes ; renvoie la hauteur utilisée.</summary>
         public static float Paragraph(UiCanvas ui, Rect r, string text, float size, Color color, UiFont font = UiFont.SemiBold,
                                       UiAlign align = UiAlign.Left)
         {
-            var lines = Wrap(ui, text, size, font, r.width);
+            var lines = UiTextWrap.Lines(ui, text, size, font, r.width);
             float lineHeight = size * 1.22f;
             for (int i = 0; i < lines.Length; i++)
                 ui.Text(new Rect(r.x, r.y + i * lineHeight, r.width, lineHeight), lines[i], size, color, font, align);
             return lines.Length * lineHeight;
         }
-    }
-
-    /// <summary>Formats d'affichage à la française : « 12 450 », « 1,2 km », « 1:42,3 ».</summary>
-    public static class UiFormat
-    {
-        public static string Number(int value)
-        {
-            bool negative = value < 0;
-            string digits = System.Math.Abs((long)value).ToString();
-            var sb = new StringBuilder();
-            for (int i = 0; i < digits.Length; i++)
-            {
-                if (i > 0 && (digits.Length - i) % 3 == 0) sb.Append(' ');
-                sb.Append(digits[i]);
-            }
-            return negative ? "-" + sb : sb.ToString();
-        }
-
-        public static string Distance(float meters)
-        {
-            if (meters < 1000f) return Mathf.Max(0, Mathf.RoundToInt(meters)) + " m";
-            return (meters / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " km";
-        }
-
-        public static string Time(float seconds)
-        {
-            if (seconds <= 0f) return "--";
-            int tenths = Mathf.RoundToInt(seconds * 10f);
-            int minutes = tenths / 600;
-            int rest = tenths % 600;
-            return $"{minutes}:{rest / 10:00},{rest % 10}";
-        }
-
-        public static string Flips(int flips) => flips switch
-        {
-            0 => "--",
-            1 => "Simple",
-            2 => "Double",
-            3 => "Triple",
-            _ => flips + " flips",
-        };
     }
 }

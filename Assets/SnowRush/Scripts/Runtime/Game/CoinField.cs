@@ -47,6 +47,9 @@ namespace SnowRush.Game
         [Tooltip("Les pièces plus petites que cette fraction de la hauteur de l'écran ne sont pas dessinées (0 = toujours). " +
                  "0,003 : une pièce disparaît au-delà de ~140 m (5 s d'avance à 100 km/h).")]
         [Range(0f, 0.02f)] [SerializeField] private float cullScreenHeight = 0.003f;
+        [Tooltip("Au-delà de cette distance du rider (m), les pièces ne tournent plus et ne flottent plus : elles n'y font que " +
+                 "quelques pixels. Autant de transforms en moins à mettre à jour à chaque image (mobile). 0 = toujours animées.")]
+        [SerializeField] private float animateDistance = 90f;
 
         /// <summary>Pièces posées par tremplin : trois sur la rampe, quatre en l'air (<see cref="SpawnKickerCoins"/>).</summary>
         public const int CoinsPerKicker = 7;
@@ -68,6 +71,8 @@ namespace SnowRush.Game
             public bool Attracted;
             public float AttractTime;
             public float TakenTime = -1f;
+            /// <summary>Ramassée et encore visible (petit envol avant de disparaître).</summary>
+            public bool Popping;
         }
 
         private const float PopDuration = 0.25f;
@@ -107,6 +112,7 @@ namespace SnowRush.Game
             foreach (var coin in _coins)
             {
                 coin.TakenTime = -1f;
+                coin.Popping = false;
                 coin.Attracted = false;
                 coin.Position = coin.Home;
                 coin.Root.position = coin.Home;
@@ -127,6 +133,7 @@ namespace SnowRush.Game
             coin.Group = group;
             coin.Home = coin.Position = position;
             coin.TakenTime = -1f;
+            coin.Popping = false;
             coin.Attracted = false;
             coin.Phase = (_coins.Count + group * 3) * 0.7f;
             coin.Root.position = position;
@@ -170,6 +177,7 @@ namespace SnowRush.Game
         {
             if (coin.TakenTime < 0f) Remaining--;
             coin.Attracted = false;
+            coin.Popping = false;
             coin.Root.gameObject.SetActive(false);
             _pool.Push(coin);
         }
@@ -193,11 +201,16 @@ namespace SnowRush.Game
             _hasLastBody = canPick;
             float r2 = pickupRadius * pickupRadius;
             float m2 = magnetRadius * magnetRadius;
+            // Sans rider (scène de test), toutes les pièces sont animées.
+            float far2 = player != null && animateDistance > 0f ? animateDistance * animateDistance : float.PositiveInfinity;
 
             foreach (var coin in _coins)
             {
                 if (coin.TakenTime < 0f)
                 {
+                    // Loin du rider : ni ramassage possible, ni animation visible. Une pièce attirée est toujours traitée
+                    // (elle doit revenir à sa place si le rider tombe ou réapparaît plus loin).
+                    if (!coin.Attracted && (coin.Position - body).sqrMagnitude > far2) continue;
                     if (canPick)
                     {
                         if (coin.Attracted)
@@ -229,12 +242,13 @@ namespace SnowRush.Game
                     coin.Root.position = coin.Position + Vector3.up * bob;
                     coin.Root.rotation = spin;
                 }
-                else if (coin.Root.gameObject.activeSelf)
+                else if (coin.Popping)
                 {
                     // Petit envol en tournant vite, puis disparition.
                     float t = (now - coin.TakenTime) / PopDuration;
                     if (t >= 1f)
                     {
+                        coin.Popping = false;
                         coin.Root.gameObject.SetActive(false);
                         continue;
                     }
@@ -249,6 +263,7 @@ namespace SnowRush.Game
         private void Take(Coin coin, float now)
         {
             coin.TakenTime = now;
+            coin.Popping = true;
             coin.Attracted = false;
             Remaining--;
             Collected?.Invoke();
