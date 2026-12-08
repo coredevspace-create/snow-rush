@@ -370,9 +370,11 @@ namespace SnowRush.EditorTools
             SetValue(game, "finishDistance", FinishDistance);
 
             var skin = player.gameObject.AddComponent<BoardSkin>();
+            var outfit = player.gameObject.AddComponent<RiderOutfit>();
             var ui = go.AddComponent<GameUi>();
             SetRef(ui, "game", game);
             SetRef(ui, "boardSkin", skin);
+            SetRef(ui, "riderOutfit", outfit);
             var cameraController = Object.FindAnyObjectByType<RiderCameraController>();
             if (cameraController != null) SetRef(ui, "cameraController", cameraController);
         }

@@ -120,6 +120,59 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void Riders_AreBoughtWithCoins_AfterTheLevel_AndEquippedOnlyWhenOwned()
+        {
+            var profile = new PlayerProfile();
+            Assert.AreEqual(RiderCatalog.DefaultRider, profile.EquippedRider);
+            Assert.IsTrue(profile.OwnsRider(RiderCatalog.DefaultRider), "le rider de départ est offert");
+
+            var glacier = RiderCatalog.Get("glacier");
+            Assert.AreEqual(PlayerProfile.BuyResult.LevelTooLow, profile.Buy(glacier));
+            profile.Xp = 400; // niveau 2
+            Assert.AreEqual(PlayerProfile.BuyResult.NotEnoughCoins, profile.Buy(glacier));
+            Assert.IsFalse(profile.EquipRider(glacier.Id));
+
+            profile.Coins = glacier.PriceCoins + 7;
+            Assert.AreEqual(PlayerProfile.BuyResult.Bought, profile.Buy(glacier));
+            Assert.AreEqual(7, profile.Coins);
+            Assert.AreEqual(PlayerProfile.BuyResult.AlreadyOwned, profile.Buy(glacier));
+            Assert.IsTrue(profile.EquipRider(glacier.Id));
+            Assert.AreEqual(glacier.Id, profile.EquippedRider);
+            Assert.IsFalse(profile.EquipRider("inconnu"));
+        }
+
+        [Test]
+        public void Sanitize_RepairsTheRiders()
+        {
+            var profile = new PlayerProfile { OwnedRiders = null, EquippedRider = "aurore" };
+            profile.Sanitize();
+            CollectionAssert.Contains(profile.OwnedRiders, RiderCatalog.DefaultRider);
+            Assert.AreEqual(RiderCatalog.DefaultRider, profile.EquippedRider, "un rider non débloqué n'est pas équipé");
+
+            profile = new PlayerProfile { EquippedRider = "disparu" };
+            profile.OwnedRiders.Add("disparu");
+            profile.Sanitize();
+            Assert.AreEqual(RiderCatalog.DefaultRider, profile.EquippedRider, "un rider retiré du catalogue n'est plus équipé");
+        }
+
+        [Test]
+        public void RiderCatalog_HasUniqueIds_AFreeDefault_AndOutfitTextures()
+        {
+            var ids = new System.Collections.Generic.HashSet<string>();
+            foreach (var rider in RiderCatalog.All)
+            {
+                Assert.IsTrue(ids.Add(rider.Id), rider.Id);
+                if (rider.Id == RiderCatalog.DefaultRider) continue;
+                Assert.Greater(rider.PriceCoins, 0, rider.Id + " se débloque avec des pièces");
+                Assert.AreEqual("Riders/rider_" + rider.Id + "_albedo", rider.TextureResource);
+            }
+            var first = RiderCatalog.Get(RiderCatalog.DefaultRider);
+            Assert.AreEqual(0, first.PriceCoins);
+            Assert.IsNull(first.TextureResource, "le rider de départ garde la texture du modèle");
+            Assert.AreSame(RiderCatalog.All[0], RiderCatalog.Get("inconnu"));
+        }
+
+        [Test]
         public void ScoreTracker_TracksPeakComboAndFlips()
         {
             var score = new ScoreTracker();

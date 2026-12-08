@@ -170,6 +170,8 @@ namespace SnowRush.Simulation
         public int Xp;
         public List<string> OwnedBoards = new List<string> { BoardCatalog.DefaultBoard };
         public string EquippedBoard = BoardCatalog.DefaultBoard;
+        public List<string> OwnedRiders = new List<string> { RiderCatalog.DefaultRider };
+        public string EquippedRider = RiderCatalog.DefaultRider;
         public List<string> UnlockedAchievements = new List<string>();
 
         // Records et statistiques.
@@ -203,15 +205,20 @@ namespace SnowRush.Simulation
 
         public bool Owns(string boardId) => OwnedBoards.Contains(boardId);
 
+        public bool OwnsRider(string riderId) => OwnedRiders.Contains(riderId);
+
         /// <summary>Remet le profil en état après chargement (champs manquants d'une ancienne version).</summary>
         public void Sanitize()
         {
             OwnedBoards ??= new List<string>();
+            OwnedRiders ??= new List<string>();
             UnlockedAchievements ??= new List<string>();
             BestTrickName ??= "";
             Name = string.IsNullOrWhiteSpace(Name) ? "Rider" : Name.Trim();
             if (!OwnedBoards.Contains(BoardCatalog.DefaultBoard)) OwnedBoards.Add(BoardCatalog.DefaultBoard);
             if (string.IsNullOrEmpty(EquippedBoard) || !OwnedBoards.Contains(EquippedBoard)) EquippedBoard = BoardCatalog.DefaultBoard;
+            if (!OwnedRiders.Contains(RiderCatalog.DefaultRider)) OwnedRiders.Add(RiderCatalog.DefaultRider);
+            if (RiderCatalog.Find(EquippedRider) == null || !OwnedRiders.Contains(EquippedRider)) EquippedRider = RiderCatalog.DefaultRider;
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
@@ -248,6 +255,31 @@ namespace SnowRush.Simulation
         {
             if (!Owns(boardId)) return false;
             EquippedBoard = boardId;
+            return true;
+        }
+
+        public BuyResult CanBuy(RiderDef rider)
+        {
+            if (OwnsRider(rider.Id)) return BuyResult.AlreadyOwned;
+            if (Level < rider.UnlockLevel) return BuyResult.LevelTooLow;
+            if (Coins < rider.PriceCoins) return BuyResult.NotEnoughCoins;
+            return BuyResult.Bought;
+        }
+
+        /// <summary>Débloque un rider avec les pièces gagnées en jeu.</summary>
+        public BuyResult Buy(RiderDef rider)
+        {
+            var result = CanBuy(rider);
+            if (result != BuyResult.Bought) return result;
+            Coins -= rider.PriceCoins;
+            OwnedRiders.Add(rider.Id);
+            return BuyResult.Bought;
+        }
+
+        public bool EquipRider(string riderId)
+        {
+            if (!OwnsRider(riderId) || RiderCatalog.Find(riderId) == null) return false;
+            EquippedRider = riderId;
             return true;
         }
 

@@ -9,8 +9,8 @@ namespace SnowRush.UI
 {
     /// <summary>
     /// Interface du jeu dans la scène : relie les écrans (<see cref="FrontEnd"/>, dessinés en IMGUI par
-    /// <see cref="ImguiCanvas"/>) à la partie (<see cref="DescentGame"/>), au profil, à la caméra des menus et à la
-    /// planche du rider.
+    /// <see cref="ImguiCanvas"/>) à la partie (<see cref="DescentGame"/>), au profil, à la caméra des menus, à la
+    /// planche et à la tenue du rider.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class GameUi : MonoBehaviour, IGameSession
@@ -18,6 +18,7 @@ namespace SnowRush.UI
         [SerializeField] private DescentGame game;
         [SerializeField] private RiderCameraController cameraController;
         [SerializeField] private BoardSkin boardSkin;
+        [SerializeField] private RiderOutfit riderOutfit;
 
         private static readonly float[] CameraScales = { 1f, 0.8f, 1.28f };
 
@@ -52,11 +53,17 @@ namespace SnowRush.UI
                 boardSkin = game.Player.GetComponent<BoardSkin>();
                 if (boardSkin == null) boardSkin = game.Player.gameObject.AddComponent<BoardSkin>();
             }
+            if (riderOutfit == null && game.Player != null)
+            {
+                riderOutfit = game.Player.GetComponent<RiderOutfit>();
+                if (riderOutfit == null) riderOutfit = game.Player.gameObject.AddComponent<RiderOutfit>();
+            }
             game.TrickLanded += OnTrick;
             game.Crashed += OnCrash;
             _subscribed = true;
             ApplySettings();
             PreviewBoard(null);
+            PreviewRider(null);
         }
 
         private void OnDestroy()
@@ -140,6 +147,7 @@ namespace SnowRush.UI
             ProfileStore.ResetProgress();
             ApplySettings();
             PreviewBoard(null);
+            PreviewRider(null);
         }
 
         public void StartRun() => game.StartRun();
@@ -171,6 +179,11 @@ namespace SnowRush.UI
         public void PreviewBoard(string boardId)
         {
             if (boardSkin != null) boardSkin.Apply(string.IsNullOrEmpty(boardId) ? Profile.EquippedBoard : boardId);
+        }
+
+        public void PreviewRider(string riderId)
+        {
+            if (riderOutfit != null) riderOutfit.Apply(string.IsNullOrEmpty(riderId) ? Profile.EquippedRider : riderId);
         }
 
         public ShowcaseView Showcase

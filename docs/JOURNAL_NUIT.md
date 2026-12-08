@@ -39,6 +39,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 2 | Décor de piste : filets, balises, banderoles, arche de départ, tremplins marqués | Étape A4 ci-dessous | « À tester » 5 |
 | 3 | Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
 | 4 | Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
+| 5 | Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -123,6 +124,37 @@ ajouts de cette nuit :
   il bascule simplement sur le côté. Réglages : `RiderPoseAnimator` → section « Chute ».
 - **Réception ratée** (« RÉCEPTION RATÉE ») : moulinets des bras et déséquilibre de côté pendant ~0,7 s.
 
+### Étape C3 : riders sélectionnables
+
+- **Quatre riders** (`Simulation/RiderCatalog.cs`) sur le même modèle 3D :
+  | Rider | Rareté | Prix | Niveau | Tenue | Accessoire |
+  |---|---|---|---|---|---|
+  | Kaki | Commune | offert | 1 | veste kaki et noire, masque irisé | — |
+  | Glacier | Rare | 1 200 pièces | 2 | veste blanche et bleu glacier, pantalon marine, casque blanc, verres cyan | — |
+  | Braise | Rare | 2 000 pièces | 3 | veste rouge et noire, pantalon gris | bonnet rouge à pompon |
+  | Aurore | Épique | 3 500 pièces | 5 | veste violette et turquoise, pantalon gris clair, casque turquoise | sac à dos |
+  Décision : déblocage avec les **pièces** seulement (comme demandé), pas de gemmes, rien à acheter en argent réel.
+- **Sauvegarde** : `PlayerProfile.OwnedRiders` / `EquippedRider`, `Buy(RiderDef)`, `EquipRider` ; un ancien profil
+  reçoit le rider Kaki ; un rider équipé mais non débloqué (ou retiré du catalogue) redevient Kaki. 3 tests (68 au total).
+- **Tenues** : textures générées par `Tools/ArtGen/generate_rider_outfits.py` (Python de Blender) dans
+  `Resources/Riders`. Le script retrouve dans le maillage source quelle partie du corps occupe chaque pixel
+  (veste, capuche, pantalon, gants, casque, verres), sépare les empiècements kaki du noir, puis recolore en gardant
+  plis et ombres. Planche de contrôle : `docs/images/RiderOutfits_Preview.png` (face et dos de chaque rider).
+- **Accessoires** (`Player/RiderAccessoryMeshes.cs`, modélisés par code) : bonnet tricoté côtelé avec revers et
+  pompon, posé sur le casque au-dessus du masque ; sac à dos de freeride (rabat, poche, sangles). Ils sont placés
+  d'après la pose de liaison du squelette puis suivent les os (le sac suit la moyenne des deux vertèbres du dos,
+  pour ne pas décoller en grab).
+- **En jeu** (`Player/RiderOutfit.cs`, ajouté au joueur par la génération de la scène, sinon par `GameUi`) : la
+  tenue équipée est appliquée au départ ; l'écran Personnalisation la change en direct (essayage).
+- **Personnalisation** : nouvelle catégorie **Riders** (vignettes rendues par le même script, `--portraits`), fiche
+  avec rareté, couleurs, équipement, boutons ÉQUIPER / DÉBLOQUER / NIVEAU REQUIS. « Vêtements » a été remplacé par
+  « Riders » ; Accessoires, Sac à dos, Effets et Poses portent maintenant une étiquette **BIENTÔT** visible
+  (choix d'accessoires à la carte pas encore fait).
+- **Outils de test (éditeur seulement, absents du jeu)** : menu Snow Rush → Test → « Ajouter 5 000 pièces au profil
+  local », « Passer au niveau 5 », « Effacer la progression locale ».
+- Un personnage d'essai (Art/Characters) ou le corps provisoire garde son apparence (message dans la console) :
+  les tenues sont faites pour la texture de notre rider.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -171,6 +203,20 @@ ajouts de cette nuit :
     réception à pleine vitesse (flip incomplet) : culbute puis glissade sur le côté ; la caméra ne doit pas
     traverser le sol. Culbute trop longue/haute → `tumbleDuration`, `tumbleBounce`.
 
+11. **Riders** : régénérer la scène (Snow Rush → Setup → 2), puis Snow Rush → Test → « Ajouter 5 000 pièces » et
+    « Passer au niveau 5 ». Play → PERSONNALISER → Riders. Toucher chaque vignette : le rider 3D au centre doit
+    changer de tenue (Braise avec bonnet, Aurore avec sac à dos). DÉBLOQUER puis ÉQUIPER, quitter l'écran,
+    lancer une descente : le rider garde sa tenue. Arrêter puis relancer Play : le choix est gardé.
+    - Bonnet qui traverse le casque ou qui flotte, sac qui rentre dans le dos ou qui décolle : en Play, composant
+      `RiderOutfit` du joueur → `beanieOffset` / `beanieScale`, `backpackOffset` / `backpackTilt` / `backpackScale`
+      (mètres depuis le bassin : x droite, y haut, z devant ; la place change aussitôt). Me donner les valeurs
+      trouvées pour que je les reporte dans le code.
+    - Vérifier aussi en grab et pendant une chute (le sac doit rester collé au dos).
+    - Couleurs d'une tenue à revoir : `OUTFITS` dans `Tools/ArtGen/generate_rider_outfits.py` (couleurs sRGB),
+      relancer le script avec le Python de Blender (voir l'en-tête du script).
+    - Si la console affiche « Tenue du rider non appliquée » : le rider n'est pas notre modèle 3D (personnage
+      d'essai ou corps provisoire).
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -180,7 +226,7 @@ ajouts de cette nuit :
 - [x] A1-A3 Caméra, caméra de chute, vitesse
 - [x] A4 Décor de piste : sapins et rochers en bordure, filets, banderoles, balises, tremplins plus visibles
 - [x] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
-- [ ] C Rider : animations (chute, réception, grabs), 3-4 riders sélectionnables (tenues, accessoires)
+- [x] C Rider : animations (chute, réception, grabs), 4 riders sélectionnables (tenues, bonnet, sac à dos)
 - [ ] D Interface uGUI (les écrans restent ; seul le canvas change)
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)

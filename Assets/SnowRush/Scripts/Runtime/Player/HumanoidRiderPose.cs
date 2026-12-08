@@ -36,6 +36,7 @@ namespace SnowRush.Player
         }
 
         private readonly Dictionary<Transform, Quaternion> _bindLocal = new Dictionary<Transform, Quaternion>();
+        private readonly Dictionary<HumanBodyBones, Transform> _bones = new Dictionary<HumanBodyBones, Transform>();
         private Transform _hips, _spine, _chest, _head;
         private Chain _leftLeg, _rightLeg, _leftArm, _rightArm;
         private Quaternion _hipsRel, _headRel, _leftFootRel, _rightFootRel;
@@ -45,6 +46,12 @@ namespace SnowRush.Player
 
         /// <summary>Vrai quand le personnage est prêt à être animé (sinon le rig réaffiche le corps provisoire).</summary>
         public bool IsReady => _ready;
+
+        /// <summary>Os du squelette relevé à l'initialisation (l'Animator est ensuite désactivé) ; null s'il manque.</summary>
+        public Transform GetBone(HumanBodyBones bone) => _bones.TryGetValue(bone, out var t) ? t : null;
+
+        /// <summary>Animator du personnage (désactivé : la pose est procédurale).</summary>
+        public Animator Animator => animator;
 
         public void Configure(RiderRig riderRig, RiderPoseAnimator poseAnimator, Animator humanoid)
         {
@@ -86,6 +93,9 @@ namespace SnowRush.Player
             }
 
             Transform B(HumanBodyBones b) => animator.GetBoneTransform(b);
+            foreach (var b in new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest,
+                                      HumanBodyBones.Neck, HumanBodyBones.Head, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg })
+                _bones[b] = B(b);
             _hips = B(HumanBodyBones.Hips);
             _spine = B(HumanBodyBones.Spine);
             _chest = B(HumanBodyBones.UpperChest) ?? B(HumanBodyBones.Chest) ?? _spine;

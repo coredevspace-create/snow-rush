@@ -71,6 +71,8 @@ namespace SnowRush.UI
 
         /// <summary>Montre une planche sur le rider (essayage) ; null = planche équipée.</summary>
         void PreviewBoard(string boardId);
+        /// <summary>Montre un rider (tenue et accessoires) à la place du rider équipé (essayage) ; null = rider équipé.</summary>
+        void PreviewRider(string riderId);
         ShowcaseView Showcase { set; }
         /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité...).</summary>
         void ApplySettings();

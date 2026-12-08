@@ -9,6 +9,7 @@ appartiennent et ne demandent aucune attribution.
 | Ressource | Où dans le projet | Source | Licence | Attribution |
 |---|---|---|---|---|
 | Modèle 3D du rider | `Assets/SnowRush/Art/Rider/SnowRushRider_v2.fbx` | Généré avec [Meshy](https://www.meshy.ai) depuis notre image de référence, retexturé et riggé par `Tools/ArtGen/build_rider_from_meshy.py` | CC BY 4.0 | **Obligatoire** : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (écran Crédits du jeu) |
+| Tenues des riders (Glacier, Braise, Aurore) et vignettes | `Assets/SnowRush/Resources/Riders`, `Resources/UI/Riders` | Couleurs modifiées de la texture du rider ci-dessus par `Tools/ArtGen/generate_rider_outfits.py` | CC BY 4.0 (œuvre dérivée) | même mention que le modèle 3D du rider |
 | Ciel HDRI `kloofendal_48d_partly_cloudy_puresky` | `Art/ThirdParty/PolyHaven/HDRI` | [Poly Haven](https://polyhaven.com) | CC0 | facultative (créditée) |
 | Textures `snow_02`, `rock_face_03`, `pine_bark` | `Art/ThirdParty/PolyHaven/Textures` | Poly Haven | CC0 | facultative (créditée) |
 | Modèles `rock_07`, `rock_09` | `Art/ThirdParty/PolyHaven/Models` | Poly Haven | CC0 | facultative (créditée) |
@@ -25,7 +26,8 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
   `Tools/ArtGen/generate_decor_textures.py` (police Barlow, ci-dessus).
 - Rendu : shaders `Assets/SnowRush/Shaders` (scintillement de la neige, traces de planche) écrits pour le projet ;
   texture de micro-facettes du scintillement générée par `Tools/ArtGen/generate_snow_sparkle.py` (bruit aléatoire).
-- Personnages : le rider de base vient de Meshy (ci-dessus) ; tenues, couleurs et accessoires ajoutés par code.
+- Personnages : le rider de base vient de Meshy (ci-dessus) ; ses tenues sont des recolorations de sa texture
+  (ci-dessus) ; bonnet et sac à dos sont modélisés par code (`Player/RiderAccessoryMeshes.cs`).
 
 ## Règles
 

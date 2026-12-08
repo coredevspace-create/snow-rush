@@ -47,3 +47,6 @@ TestResults/
 !/Assets/SnowRush/Art/Characters/README.md
 # Rendu HTML intermédiaire des éléments d interface (Tools/UiArt/make_ui_art.py)
 Tools/UiArt/build/
+
+# Python
+__pycache__/

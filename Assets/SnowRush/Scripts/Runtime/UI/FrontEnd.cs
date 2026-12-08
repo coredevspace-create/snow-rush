@@ -112,7 +112,11 @@ namespace SnowRush.UI
         {
             if (page == Page) return;
             if (page == MenuPage.Settings) _returnPage = Page == MenuPage.Credits ? _returnPage : Page;
-            if (Page == MenuPage.Customize) s.PreviewBoard(null);
+            if (Page == MenuPage.Customize)
+            {
+                s.PreviewBoard(null);
+                s.PreviewRider(null);
+            }
             if (page == MenuPage.Customize) _customize.Open(s);
             Page = page;
             PageTime = 0f;
