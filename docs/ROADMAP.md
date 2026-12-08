@@ -46,8 +46,8 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
 - [ ] Mode Endless Downhill : difficulté et vitesse progressives, distance, record
 - [ ] Obstacles et tremplins générés, pièces placées sur les segments
 - [ ] Sons (glisse, vent, réceptions, pièces) et retour haptique
-- [ ] Mesurer le coût de l'interface IMGUI sur téléphone ; si besoin, la porter sur uGUI ou UI Toolkit
-      (les écrans ne dépendent que de `UiCanvas` : une seule classe à réécrire)
+- [x] Interface portée sur uGUI (`UguiCanvas` + `UiMeshBuilder`) : peu d'appels de dessin, rien de renvoyé quand
+      l'écran ne bouge pas ; l'IMGUI reste en secours. Reste à mesurer sur téléphone (profiler : UI.Render, UGUI)
 
 ## Phase 3 — Progression (commencée)
 - [x] Première version sur l'appareil (`Scripts/Simulation/Progression.cs`, testé : `ProgressionTests`) :

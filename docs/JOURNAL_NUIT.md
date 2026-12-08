@@ -9,6 +9,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 2. Vérifications à lancer après chaque changement (aucune ne demande Unity) :
    - `dotnet build Tools/RuntimeCompileCheck` (scripts du jeu) ;
    - `dotnet test Tools/SimulationTests` (physique, score, progression) ;
+   - `dotnet test Tools/UiTests` (géométrie du rendu uGUI de l'interface) ;
    - les scripts Editor ne sont compilables qu'avec les DLL de Unity (vérification faite dans le bac à sable de la session).
 3. Reprendre à la première ligne non cochée de « Suite prévue », en bas de ce fichier.
 4. Règles : petits commits poussés sur `nuit/2026-12-08`, ce journal mis à jour à chaque commit, rien de faux
@@ -40,6 +41,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 3 | Rendu : qualité BASSE/MOYENNE/HAUTE, ombres, post-traitement, neige scintillante, traces, poudreuse | Étape B ci-dessous | « À tester » 6 à 9 |
 | 4 | Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
 | 5 | Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
+| 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -155,6 +157,39 @@ ajouts de cette nuit :
 - Un personnage d'essai (Art/Characters) ou le corps provisoire garde son apparence (message dans la console) :
   les tenues sont faites pour la texture de notre rider.
 
+### Étape D : interface uGUI
+
+- **Ce qui change** : l'interface n'est plus dessinée par l'IMGUI (OnGUI) mais par un **Canvas uGUI**
+  (« Screen Space - Overlay », créé en Play sous l'objet `GameUi` : « Interface (uGUI) » et ses « Couche N »).
+  Les écrans gardent exactement leur mise en page (cartes de modes, bandeaux, compteurs de pièces et de gemmes,
+  écran de fin… faits d'après les maquettes au commit `7742ce1`).
+- **Logique et affichage séparés** :
+  - logique : `DescentGame` + Simulation (profil, achats, score), exposés aux écrans par `IGameSession` (`GameUi`) ;
+  - affichage : les écrans (`FrontEnd`, `MenuScreens`, `HudScreen`, `ResultsScreen`, `CustomizeScreen`) décrivent
+    l'image sur `UiCanvas` et lisent leurs boutons, sans rien savoir de Unity ;
+  - rendu : `UguiCanvas` (uGUI) ou `ImguiCanvas` (secours), au choix dans l'inspecteur de `GameUi` → **Ui Renderer**
+    (modifiable en Play pour comparer).
+- **Comment** (`UI/UiMeshBuilder.cs`, code pur) : chaque rectangle arrondi devient un vrai polygone avec un liseré
+  d'un pixel qui adoucit le bord (coins plus lisses qu'avant) ; chaque lettre est un quadrilatère pris dans l'atlas
+  des polices Barlow à la taille exacte en pixels et calé sur les pixels (texte net) ; contour et ombre des textes
+  comme avant. Les éléments sont regroupés par texture tant que l'ordre visible ne change pas : 10 à 40 appels de
+  dessin par écran (l'IMGUI en faisait un par élément, plus de 100 sur le menu). Une couche n'est renvoyée au Canvas
+  que si son contenu a changé : sur le menu, environ 6 % des couches par image.
+- **Vérifié hors de Unity** : la géométrie produite a été rendue par un petit moteur logiciel (triangles, textures,
+  mélange alpha) et comparée au rendu de référence sur tous les écrans, en 1920×1080 et en 2400×1080 à 1,33 pixel
+  par unité : mêmes images, coins plus lisses. 10 tests (`Tests/EditModeUi`, lancés par `dotnet test Tools/UiTests`
+  et aussi visibles dans le Test Runner de Unity) : formes, contours, textes calés sur les pixels, contour et ombre,
+  rotation, images Cover/Contain, ordre des lots, empreintes, atlas demandé avant toute lecture de glyphe.
+- **Décisions** :
+  - uGUI plutôt qu'UI Toolkit : un Canvas se crée entièrement par code (UI Toolkit demande des fichiers
+    PanelSettings/thème créés dans l'éditeur, impossibles à vérifier ici) ;
+  - les écrans ne sont pas refaits en préfabs : ils suivent déjà les maquettes et sont testés ; les refaire en
+    hiérarchie d'objets aurait doublé le travail sans pouvoir le vérifier, avec un risque de casser les menus ;
+  - projet en espace linéaire : les couleurs des sommets sont des couleurs « écran ». Le Canvas les convertit
+    (`vertexColorAlwaysGammaSpace`, Unity 2022.2 et plus, réglé par réflexion pour compiler partout) ; sans cette
+    option, elles sont converties par le code ;
+  - l'IMGUI reste disponible (secours) tant que le rendu uGUI n'a pas été validé sur téléphone.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -217,6 +252,21 @@ ajouts de cette nuit :
     - Si la console affiche « Tenue du rider non appliquée » : le rider n'est pas notre modèle 3D (personnage
       d'essai ou corps provisoire).
 
+12. **Interface uGUI** : Play. Les menus, le HUD, la pause et l'écran de fin doivent être identiques à avant, avec
+    des coins arrondis plus lisses. Dans la hiérarchie, sous l'objet de `GameUi` : « Interface (uGUI) » et ses
+    « Couche N ».
+    - Comparer : sélectionner `GameUi`, passer **Ui Renderer** sur `Imgui` en Play (ancien rendu), puis revenir sur
+      `Ugui`. Les deux images doivent se superposer.
+    - **Couleurs plus claires/délavées qu'avant** : sélectionner « Interface (uGUI) » ; dans le Canvas, la case
+      « Vertex Color Always In Gamma Color Space » doit être cochée. Me dire si elle ne l'est pas.
+    - **Texte flou, décalé de quelques pixels en hauteur, ou lettres manquantes** : me faire une capture et copier
+      les messages de la console.
+    - Toucher : les boutons répondent au premier appui ; un doigt sur PAUSE ne dirige pas le rider ; un second doigt
+      peut diriger pendant qu'un premier tient un bouton.
+    - Performance : Window → Analysis → Frame Debugger, entrée « Canvas » : de l'ordre de 10 à 40 appels pour
+      l'interface. Sur téléphone : Profiler, module UI (« UGUI.Rendering ») et CPU (`GameUi.LateUpdate`).
+    - Encoche / coins arrondis du téléphone : les compteurs et le bouton pause restent dans la zone visible.
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -227,7 +277,7 @@ ajouts de cette nuit :
 - [x] A4 Décor de piste : sapins et rochers en bordure, filets, banderoles, balises, tremplins plus visibles
 - [x] B Rendu : post-traitement par niveau de qualité, neige scintillante, traces persistantes, poudreuse, ombres
 - [x] C Rider : animations (chute, réception, grabs), 4 riders sélectionnables (tenues, bonnet, sac à dos)
-- [ ] D Interface uGUI (les écrans restent ; seul le canvas change)
+- [x] D Interface uGUI : Canvas maillé à la place de l'IMGUI (IMGUI en secours), logique et affichage séparés
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
 - [ ] G Sons générés, optimisation, nettoyage, documentation

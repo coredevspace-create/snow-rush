@@ -10,7 +10,7 @@ Jeu mobile de snowboard arcade en 3D (Android / iOS) — Unity 6 LTS, URP, C#.
 > Le rider (modèle 3D texturé et riggé, voir [Art/Rider](Assets/SnowRush/Art/Rider/README.md)), le ciel, la neige,
 > les rochers, les montagnes, la planche, les pièces et les éléments graphiques de l'interface sont en première
 > version réelle ; les tremplins et l'arche d'arrivée restent **provisoires** (formes simples). L'interface est
-> dessinée en IMGUI pour l'instant (à mesurer sur téléphone, voir [Architecture](docs/ARCHITECTURE.md#interface)).
+> rendue par un Canvas uGUI (l'ancien rendu IMGUI reste en secours, voir [Architecture](docs/ARCHITECTURE.md#interface)).
 > Les modes Sans fin / Snowpark / Freeride, les autres cartes, les amis, la boutique payante et le Premium sont
 > affichés **« BIENTÔT »** : verrouillés, rien n'est vendu ni simulé.
 
@@ -82,6 +82,9 @@ La physique de glisse est un module C# pur (sans dépendance à Unity), testé d
 
 - dans Unity : *Window → General → Test Runner → EditMode* ;
 - sans Unity (CI, ligne de commande) : `dotnet test Tools/SimulationTests`.
+
+La géométrie du rendu de l'interface (`UiMeshBuilder`, code pur) a ses propres tests : Test Runner de Unity, ou
+`dotnet test Tools/UiTests` sans Unity.
 
 Vérification rapide de compilation des scripts runtime sans Unity : `dotnet build Tools/RuntimeCompileCheck`
 (contre les assemblies de référence UnityEngine 2021.3 ; ne couvre ni URP, ni l'Input System, ni les scripts Editor).

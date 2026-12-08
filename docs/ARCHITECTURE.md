@@ -85,11 +85,21 @@ Touches / clavier
 - `FrontEnd` choisit l'écran selon la phase et la page : `MenuScreens` (menu principal, modes, cartes, records,
   succès, paramètres, crédits), `CustomizeScreen`, `HudScreen` (HUD, compte à rebours, pause), `ResultsScreen` ;
   plus les fenêtres « bientôt » et les messages. Widgets communs et couleurs : `UiKit`, `UiTheme`, `UiFormat`.
+- Logique et affichage sont séparés : la logique (partie, profil, achats, score) est dans `DescentGame` et la
+  Simulation, exposée aux écrans par `IGameSession` ; les écrans ne font que décrire l'image et lire leurs boutons.
 - Les écrans dessinent en mode immédiat sur `UiCanvas` (repère 1080 px de haut, zone sûre de l'écran, boutons
-  multi-touch qui gardent leur doigt). `ImguiCanvas` le réalise avec IMGUI ; les zones des boutons sont déclarées à
+  multi-touch qui gardent leur doigt). Rendu (réglage « Ui Renderer » de `GameUi`, modifiable en jeu) :
+  - **uGUI** (par défaut) : `UguiCanvas` crée un Canvas « Screen Space - Overlay » ; `UiMeshBuilder` (code pur)
+    transforme les ordres de dessin en maillages : rectangles arrondis en vrais polygones avec un liseré d'un pixel
+    qui adoucit les bords, lettres prises dans l'atlas des polices dynamiques à la taille exacte en pixels et calées
+    sur les pixels, éléments regroupés par texture tant que l'ordre visible est gardé (≈ 10 à 40 appels de dessin
+    par écran au lieu d'un par élément). Une couche n'est renvoyée au Canvas que si son contenu a changé
+    (empreinte), donc un menu immobile ne coûte presque rien. Pas d'OnGUI.
+  - **IMGUI** (secours) : `ImguiCanvas`, l'ancien rendu, dessiné depuis `ImguiHost.OnGUI`.
+  Les deux lisent les doigts de la même façon (`UnityUiCanvas`) et déclarent les zones des boutons à
   `UiTouchBlocker` pour qu'un appui sur un bouton ne dirige pas le rider.
-- Les écrans ne dépendent ni de la scène ni de la plateforme : on peut les prévisualiser hors de Unity avec un
-  canvas d'enregistrement et des données d'exemple, ou changer de technologie (uGUI, UI Toolkit) en réécrivant
-  seulement le canvas si IMGUI coûte trop cher sur téléphone.
+- Les écrans ne dépendent ni de la scène ni de la plateforme : on les prévisualise hors de Unity avec un canvas
+  d'enregistrement et des données d'exemple ; `UiMeshBuilder` étant du code pur, la géométrie exacte du rendu uGUI
+  se vérifie aussi hors de Unity.
 - Images : `Resources/UI` (police Barlow Condensed, icônes Material Icons, logo, pinceaux, cartes, designs des
   planches), générées par `Tools/UiArt/make_ui_art.py` ; réglages d'import : `Editor/UiTextureImporter.cs`.

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests de la géométrie de l'interface (UiMeshBuilder) sans Unity :
+      dotnet test Tools/UiTests
+    Les sources sont celles du projet Unity ; UnityStubs.cs remplace les quelques types de UnityEngine utilisés.
+    Les mêmes tests tournent dans le Test Runner de Unity (Assets/SnowRush/Tests/EditModeUi).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>SnowRush.Ui.Tests</AssemblyName>
+    <RootNamespace>SnowRush.UI.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiCanvas.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiMeshBuilder.cs" />
+    <Compile Include="../../Assets/SnowRush/Tests/EditModeUi/**/*.cs" />
+    <Compile Include="UnityStubs.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

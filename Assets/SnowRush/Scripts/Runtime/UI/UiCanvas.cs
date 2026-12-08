@@ -66,7 +66,7 @@ namespace SnowRush.UI
     /// <summary>
     /// Surface de dessin de l'interface, en mode immédiat : chaque image, les écrans redessinent tout et
     /// lisent leurs boutons. Coordonnées virtuelles : 1080 unités de haut, largeur selon le format de l'écran,
-    /// origine en haut à gauche. L'implémentation Unity est <see cref="ImguiCanvas"/> ; une implémentation
+    /// origine en haut à gauche. Dans Unity : <see cref="UguiCanvas"/> (Canvas uGUI) ou <see cref="ImguiCanvas"/> (secours) ; une implémentation
     /// d'enregistrement sert à prévisualiser les écrans hors de Unity.
     /// </summary>
     public abstract class UiCanvas

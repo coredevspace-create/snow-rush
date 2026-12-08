@@ -7,14 +7,30 @@ using UnityEngine;
 
 namespace SnowRush.UI
 {
+    /// <summary>Moteur de rendu de l'interface.</summary>
+    public enum UiRenderer
+    {
+        /// <summary>Canvas uGUI (normal) : maillages mis à jour seulement quand l'écran change.</summary>
+        Ugui,
+        /// <summary>Ancien rendu OnGUI, gardé en secours et pour comparer.</summary>
+        Imgui,
+    }
+
     /// <summary>
-    /// Interface du jeu dans la scène : relie les écrans (<see cref="FrontEnd"/>, dessinés en IMGUI par
-    /// <see cref="ImguiCanvas"/>) à la partie (<see cref="DescentGame"/>), au profil, à la caméra des menus, à la
-    /// planche et à la tenue du rider.
+    /// Interface du jeu dans la scène. Sépare la logique et l'affichage :
+    /// <list type="bullet">
+    /// <item>logique : la partie (<see cref="DescentGame"/>), le profil et les règles (Simulation), exposés aux écrans par
+    /// <see cref="IGameSession"/> (implémentée ici) ;</item>
+    /// <item>affichage : les écrans (<see cref="FrontEnd"/>) décrivent l'image sur une <see cref="UiCanvas"/>, rendue par
+    /// uGUI (<see cref="UguiCanvas"/>) ou, en secours, par l'IMGUI (<see cref="ImguiCanvas"/>).</item>
+    /// </list>
+    /// Relie aussi la caméra des menus, la planche et la tenue du rider.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class GameUi : MonoBehaviour, IGameSession
     {
+        [Tooltip("Rendu de l'interface : uGUI (Canvas, recommandé) ou IMGUI (ancien rendu, secours). Modifiable en jeu pour comparer.")]
+        [SerializeField] private UiRenderer uiRenderer = UiRenderer.Ugui;
         [SerializeField] private DescentGame game;
         [SerializeField] private RiderCameraController cameraController;
         [SerializeField] private BoardSkin boardSkin;
@@ -22,8 +38,12 @@ namespace SnowRush.UI
 
         private static readonly float[] CameraScales = { 1f, 0.8f, 1.28f };
 
-        private readonly ImguiCanvas _canvas = new ImguiCanvas();
         private readonly FrontEnd _frontEnd = new FrontEnd();
+        private UguiCanvas _ugui;
+        private ImguiCanvas _imgui;
+        private ImguiHost _imguiHost;
+        private UnityUiCanvas _canvas;
+        private UiRenderer _activeRenderer;
         private int _trickSerial;
         private int _crashSerial;
         private TrickAward _lastTrick;
@@ -33,9 +53,11 @@ namespace SnowRush.UI
         private int _fpsFrames;
         private bool _subscribed;
 
-        private void Awake()
+        /// <summary>Rendu utilisé (modifiable en jeu : l'interface change de moteur à l'image suivante).</summary>
+        public UiRenderer InterfaceRenderer
         {
-            useGUILayout = false;
+            get => uiRenderer;
+            set => uiRenderer = value;
         }
 
         private void Start()
@@ -68,9 +90,45 @@ namespace SnowRush.UI
 
         private void OnDestroy()
         {
+            ReleaseRenderer();
             if (!_subscribed || game == null) return;
             game.TrickLanded -= OnTrick;
             game.Crashed -= OnCrash;
+        }
+
+        private void OnDisable()
+        {
+            // Pas d'interface figée à l'écran si le composant est coupé.
+            ReleaseRenderer();
+        }
+
+        private void EnsureRenderer()
+        {
+            if (_canvas != null && _activeRenderer == uiRenderer) return;
+            ReleaseRenderer();
+            _activeRenderer = uiRenderer;
+            if (uiRenderer == UiRenderer.Imgui)
+            {
+                _imgui = new ImguiCanvas();
+                _imguiHost = gameObject.AddComponent<ImguiHost>();
+                _imguiHost.Owner = this;
+                _canvas = _imgui;
+            }
+            else
+            {
+                _ugui = new UguiCanvas(transform);
+                _canvas = _ugui;
+            }
+        }
+
+        private void ReleaseRenderer()
+        {
+            if (_ugui != null) _ugui.Dispose();
+            if (_imguiHost != null) Destroy(_imguiHost);
+            _ugui = null;
+            _imgui = null;
+            _imguiHost = null;
+            _canvas = null;
         }
 
         private void OnTrick(TrickAward award)
@@ -83,6 +141,7 @@ namespace SnowRush.UI
 
         private void Update()
         {
+            EnsureRenderer();
             _canvas.SampleInput();
             _fpsFrames++;
             _fpsTimer += Time.unscaledDeltaTime;
@@ -94,12 +153,26 @@ namespace SnowRush.UI
             }
         }
 
-        private void OnGUI()
+        private void LateUpdate()
         {
-            if (Event.current.type != EventType.Repaint) return;
-            _canvas.BeginDraw();
-            _frontEnd.Draw(_canvas, this);
+            // Rendu uGUI : les écrans décrivent l'image après la logique de jeu de l'image, puis les couches du Canvas
+            // qui ont changé sont mises à jour (le Canvas dessine juste avant l'affichage).
+            if (_ugui == null || _canvas != _ugui) return;
+            _ugui.BeginFrame();
+            _frontEnd.Draw(_ugui, this);
+            _ugui.EndFrame();
         }
+
+        /// <summary>Rendu IMGUI de secours, appelé par <see cref="ImguiHost"/> depuis OnGUI.</summary>
+        internal void DrawImgui()
+        {
+            if (Event.current.type != EventType.Repaint || _imgui == null || _canvas != _imgui) return;
+            _imgui.BeginDraw();
+            _frontEnd.Draw(_imgui, this);
+        }
+
+        /// <summary>Appels de dessin de l'interface à la dernière image (rendu uGUI ; -1 avec l'IMGUI).</summary>
+        public int UiDrawCalls => _ugui != null ? _ugui.DrawCalls : -1;
 
         // ------------------------------------------------------------------ IGameSession
 

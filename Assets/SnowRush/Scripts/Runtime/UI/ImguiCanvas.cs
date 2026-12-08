@@ -1,28 +1,15 @@
 using System.Collections.Generic;
-using SnowRush.Controls;
 using UnityEngine;
-#if SNOWRUSH_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 namespace SnowRush.UI
 {
     /// <summary>
-    /// <see cref="UiCanvas"/> dessiné avec l'IMGUI de Unity (OnGUI) : rectangles arrondis natifs, images de
-    /// Resources/UI, polices Barlow. Les textes sont rendus à la taille réelle en pixels (nets sur tous les écrans).
-    /// Les doigts sont lus avec le même lecteur que les gestes du rider : un doigt peut diriger pendant qu'un autre
-    /// touche un bouton.
+    /// Ancien rendu de l'interface, avec l'IMGUI de Unity (OnGUI) : gardé en secours, le rendu normal est
+    /// <see cref="UguiCanvas"/> (réglage « Rendu de l'interface » de <see cref="GameUi"/>). Rectangles arrondis natifs,
+    /// images de Resources/UI, polices Barlow rendues à la taille réelle en pixels.
     /// </summary>
-    public sealed class ImguiCanvas : UiCanvas
+    public sealed class ImguiCanvas : UnityUiCanvas
     {
-        private static readonly string[] FontFiles =
-        {
-            "UI/Fonts/BarlowCondensed-BlackItalic",
-            "UI/Fonts/BarlowCondensed-ExtraBoldItalic",
-            "UI/Fonts/BarlowCondensed-Bold",
-            "UI/Fonts/BarlowCondensed-SemiBold",
-        };
-
         private static readonly Vector2[] OutlineDirections =
         {
             new Vector2(1f, 0f), new Vector2(-1f, 0f), new Vector2(0f, 1f), new Vector2(0f, -1f),
@@ -32,54 +19,8 @@ namespace SnowRush.UI
         private readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>();
         private readonly GUIStyle[] _styles = new GUIStyle[4];
         private readonly Stack<Matrix4x4> _matrices = new Stack<Matrix4x4>();
-        private readonly List<TouchSample> _touches = new List<TouchSample>(8);
-        private readonly Dictionary<int, Vector2> _previous = new Dictionary<int, Vector2>();
-        private readonly Dictionary<int, Vector2> _current = new Dictionary<int, Vector2>();
         private readonly GUIContent _content = new GUIContent();
         private bool _stylesReady;
-
-        /// <summary>Lit les doigts et la touche retour. À appeler une fois par image, dans Update.</summary>
-        public void SampleInput()
-        {
-            Time = UnityEngine.Time.unscaledTime;
-            DeltaTime = UnityEngine.Time.unscaledDeltaTime;
-            PixelsPerUnit = Mathf.Max(1, Screen.height) / VirtualHeight;
-            W = Screen.width / PixelsPerUnit;
-
-            TouchReader.Read(_touches, true);
-            _current.Clear();
-            foreach (var t in _touches) _current[t.Id] = ToVirtual(t.Position);
-
-            Pointers.Clear();
-            foreach (var pair in _current)
-                Pointers.Add(new UiPointer { Id = pair.Key, Position = pair.Value, Began = !_previous.ContainsKey(pair.Key) });
-            foreach (var pair in _previous)
-                if (!_current.ContainsKey(pair.Key))
-                    Pointers.Add(new UiPointer { Id = pair.Key, Position = pair.Value, Ended = true });
-            _previous.Clear();
-            foreach (var pair in _current) _previous[pair.Key] = pair.Value;
-
-            BackPressed = ReadBackKey();
-            var sa = Screen.safeArea;
-            Safe = new Rect(sa.x / PixelsPerUnit, (Screen.height - sa.yMax) / PixelsPerUnit, sa.width / PixelsPerUnit,
-                            sa.height / PixelsPerUnit);
-            BeginFrameInput();
-        }
-
-        private Vector2 ToVirtual(Vector2 pixelsBottomLeft)
-            => new Vector2(pixelsBottomLeft.x / PixelsPerUnit, (Screen.height - pixelsBottomLeft.y) / PixelsPerUnit);
-
-        private static bool ReadBackKey()
-        {
-#if SNOWRUSH_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-            var k = Keyboard.current;
-            return k != null && k.escapeKey.wasPressedThisFrame; // le bouton retour d'Android arrive comme Échap
-#elif ENABLE_LEGACY_INPUT_MANAGER
-            return Input.GetKeyDown(KeyCode.Escape);
-#else
-            return false;
-#endif
-        }
 
         /// <summary>Début du dessin, dans OnGUI (événement Repaint).</summary>
         public void BeginDraw()
@@ -108,9 +49,6 @@ namespace SnowRush.UI
                 };
             }
         }
-
-        private Rect ToPixels(Rect r)
-            => new Rect(r.x * PixelsPerUnit, r.y * PixelsPerUnit, r.width * PixelsPerUnit, r.height * PixelsPerUnit);
 
         private float Radius(Rect px, float radius)
             => Mathf.Clamp(radius * PixelsPerUnit, 0f, Mathf.Min(px.width, px.height) * 0.5f);
@@ -180,12 +118,6 @@ namespace SnowRush.UI
         public override void PopRotation()
         {
             GUI.matrix = _matrices.Count > 0 ? _matrices.Pop() : Matrix4x4.identity;
-        }
-
-        protected override void OnButtonDrawn(string id, Rect r)
-        {
-            // Un doigt posé sur un bouton ne dirige pas le rider.
-            UiTouchBlocker.DeclareGuiRect(id.GetHashCode(), ToPixels(r));
         }
 
         private GUIStyle Style(UiFont font, float size, UiAlign align)
