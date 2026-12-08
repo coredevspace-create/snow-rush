@@ -12,6 +12,10 @@ namespace SnowRush.Game
     /// en l'air dans l'axe de chaque tremplin. Placement reproductible (graine), jamais dans un obstacle.
     /// Ramassage sans physique : distance au trajet du rider entre deux images (aucune pièce « traversée » à grande
     /// vitesse), plus un aimant qui attire les pièces proches.
+    ///
+    /// Deux usages : avec une piste (champ « Slope »), les pièces de la Descente sont posées au démarrage ; sans
+    /// piste (mode Sans fin), le jeu ajoute des pièces par groupes (<see cref="Spawn"/>, un groupe = un segment) et les
+    /// retire quand le segment est recyclé (<see cref="ReleaseGroup"/>). Les objets des pièces sont réutilisés.
     /// </summary>
     public sealed class CoinField : MonoBehaviour
     {
@@ -45,10 +49,13 @@ namespace SnowRush.Game
         public event Action Collected;
         public int Total => _coins.Count;
         public int Remaining { get; private set; }
+        /// <summary>Hauteur des pièces au-dessus du sol (m).</summary>
+        public float CoinHeight => coinHeight;
 
         private sealed class Coin
         {
             public Transform Root;
+            public int Group;
             public Vector3 Home;
             public Vector3 Position;
             public float Phase;
@@ -59,6 +66,8 @@ namespace SnowRush.Game
 
         private const float PopDuration = 0.25f;
         private readonly List<Coin> _coins = new List<Coin>();
+        private readonly Stack<Coin> _pool = new Stack<Coin>();
+        private readonly List<Vector3> _kickerCoins = new List<Vector3>(8);
         private readonly Collider[] _overlaps = new Collider[16];
         private Mesh _mesh;
         private Material[] _materials;
@@ -88,6 +97,65 @@ namespace SnowRush.Game
             Remaining = _coins.Count;
             _hasLastBody = false;
         }
+
+        // ------------------------------------------------------------------ Pièces ajoutées par le jeu (mode Sans fin)
+
+        /// <summary>Ajoute une pièce (réutilise une pièce rendue si possible).</summary>
+        public void Spawn(Vector3 position, int group)
+        {
+            if (!EnsureAssets()) return;
+            var coin = _pool.Count > 0 ? _pool.Pop() : CreateCoin();
+            coin.Group = group;
+            coin.Home = coin.Position = position;
+            coin.TakenTime = -1f;
+            coin.Attracted = false;
+            coin.Phase = (_coins.Count + group * 3) * 0.7f;
+            coin.Root.position = position;
+            coin.Root.localScale = Vector3.one;
+            coin.Root.gameObject.SetActive(true);
+            _coins.Add(coin);
+            Remaining++;
+        }
+
+        /// <summary>Retire les pièces d'un groupe (segment recyclé) : elles retournent dans la réserve.</summary>
+        public void ReleaseGroup(int group)
+        {
+            for (int i = _coins.Count - 1; i >= 0; i--)
+            {
+                var coin = _coins[i];
+                if (coin.Group != group) continue;
+                Recycle(coin);
+                int last = _coins.Count - 1;
+                _coins[i] = _coins[last];
+                _coins.RemoveAt(last);
+            }
+        }
+
+        /// <summary>Retire toutes les pièces (nouvelle partie Sans fin).</summary>
+        public void ReleaseAll()
+        {
+            foreach (var coin in _coins) Recycle(coin);
+            _coins.Clear();
+            Remaining = 0;
+            _hasLastBody = false;
+        }
+
+        /// <summary>Pièces d'un tremplin : trois sur la rampe, quatre dans l'axe du saut (vitesse de décollage donnée).</summary>
+        public void SpawnKickerCoins(KickerRamp kicker, int group, float takeoffSpeed)
+        {
+            KickerCoinPositions(kicker, takeoffSpeed, _kickerCoins);
+            foreach (var p in _kickerCoins) Spawn(p, group);
+        }
+
+        private void Recycle(Coin coin)
+        {
+            if (coin.TakenTime < 0f) Remaining--;
+            coin.Attracted = false;
+            coin.Root.gameObject.SetActive(false);
+            _pool.Push(coin);
+        }
+
+        // ------------------------------------------------------------------ Ramassage
 
         private void Update()
         {
@@ -177,15 +245,23 @@ namespace SnowRush.Game
 
         // ------------------------------------------------------------------ Placement
 
-        private void Build()
+        private bool EnsureAssets()
         {
-            if (slope == null || coinMaterial == null)
+            if (_mesh != null) return true;
+            if (coinMaterial == null)
             {
-                Debug.LogWarning("[SnowRush] CoinField : piste ou matériau des pièces manquant, aucune pièce placée.", this);
-                return;
+                Debug.LogWarning("[SnowRush] CoinField : matériau des pièces manquant, aucune pièce placée.", this);
+                return false;
             }
             _mesh = CoinMesh.Create();
             _materials = new[] { coinMaterial, coinFaceMaterial != null ? coinFaceMaterial : coinMaterial };
+            return true;
+        }
+
+        private void Build()
+        {
+            // Sans piste : pièces ajoutées par le jeu (mode Sans fin).
+            if (slope == null || !EnsureAssets()) return;
 
             var rnd = new System.Random(seed);
             var zones = new List<Vector2>();
@@ -228,23 +304,30 @@ namespace SnowRush.Game
         /// <summary>Trois pièces sur la rampe, puis quatre dans l'axe du décollage (trajectoire à vitesse moyenne).</summary>
         private void PlaceKickerCoins(KickerRamp kicker)
         {
+            KickerCoinPositions(kicker, 17f, _kickerCoins);
+            foreach (var p in _kickerCoins) TryPlaceAt(p);
+        }
+
+        private void KickerCoinPositions(KickerRamp kicker, float takeoffSpeed, List<Vector3> output)
+        {
+            output.Clear();
             Transform t = kicker.transform;
             for (int i = 1; i <= 3; i++)
             {
                 float u = i / 4f;
-                TryPlaceAt(t.TransformPoint(new Vector3(0f, kicker.height * u * u, kicker.length * u)) + t.up * coinHeight);
+                output.Add(t.TransformPoint(new Vector3(0f, kicker.height * u * u, kicker.length * u)) + t.up * coinHeight);
             }
 
             float angle = kicker.TakeoffAngle * Mathf.Deg2Rad;
             Vector3 dir = t.TransformDirection(new Vector3(0f, Mathf.Sin(angle), Mathf.Cos(angle)));
             Vector3 lip = t.TransformPoint(new Vector3(0f, kicker.height, kicker.length)) + t.up * coinHeight;
             float gravity = player != null && player.Simulation != null ? player.Simulation.Config.AirGravity : 20f;
-            const float takeoffSpeed = 17f;
+            takeoffSpeed = Mathf.Max(5f, takeoffSpeed);
             for (int i = 1; i <= 4; i++)
             {
                 float d = i * 2.8f;
                 float time = d / takeoffSpeed;
-                TryPlaceAt(lip + dir * d + Vector3.down * (0.5f * gravity * time * time));
+                output.Add(lip + dir * d + Vector3.down * (0.5f * gravity * time * time));
             }
         }
 
@@ -270,9 +353,19 @@ namespace SnowRush.Game
 
         private void AddCoin(Vector3 position)
         {
+            var coin = CreateCoin();
+            coin.Root.position = position;
+            coin.Root.gameObject.SetActive(true);
+            coin.Home = coin.Position = position;
+            coin.Phase = _coins.Count * 0.7f;
+            _coins.Add(coin);
+        }
+
+        private Coin CreateCoin()
+        {
             var root = new GameObject("Coin").transform;
+            root.gameObject.SetActive(false);
             root.SetParent(transform, false);
-            root.position = position;
 
             var visual = new GameObject("Visual", typeof(MeshFilter), typeof(MeshRenderer));
             visual.transform.SetParent(root, false);
@@ -282,8 +375,7 @@ namespace SnowRush.Game
             renderer.sharedMaterials = _materials;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-
-            _coins.Add(new Coin { Root = root, Home = position, Position = position, Phase = _coins.Count * 0.7f });
+            return new Coin { Root = root };
         }
 
         private static bool InZone(List<Vector2> zones, float z)

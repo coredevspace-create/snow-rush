@@ -44,6 +44,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 5 | Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
 | 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
 | 7 | Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
+| 8 | Mode Sans fin (2/3) : piste construite autour du rider, segments recyclés, réserves d'objets | Étape E ci-dessous | rien encore (pas encore dans la scène) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -220,8 +221,22 @@ ajouts de cette nuit :
     (largement suffisant ; une partie dure rarement plus de 10 km) ;
   - **fin de partie à la troisième chute** (3 vies), pour une partie plus longue qu'une chute unique ;
   - le combo multiplie les figures et les points de distance, pas les pièces (10 points, comme en Descente).
-- **Reste à faire** : E2 piste dans Unity (segments recyclés, pooling des sapins, rochers, tremplins et pièces,
-  relief lointain), E3 boucle de jeu et interface (vies, niveau, records, carte SANS FIN débloquée), E4 scène et tests.
+- **E2 fait — la piste dans Unity** (`Level/EndlessTrack.cs`) :
+  - segments de 50 m construits de 100 m derrière à 1 200 m devant le rider ; un segment dépassé est **recyclé**
+    (même objet, même maillage recalculé, collider recuit) ; un segment par image au plus, sauf ceux autour du rider
+    (un derrière, deux devant), toujours construits tout de suite : jamais de trou sous la planche ;
+  - **réserves d'objets (pooling)** : un pool par modèle de sapin et de rocher, un pool de tremplins (le tremplin
+    reconstruit son maillage à sa nouvelle taille quand il est réactivé) ; tout est rendu au pool avec le segment ;
+  - **pièces par groupes** (`CoinField.Spawn` / `ReleaseGroup`, un groupe = un segment), objets des pièces réutilisés,
+    pièces en l'air au-dessus des tremplins calculées pour une vitesse de décollage qui monte avec la difficulté ;
+  - **relief lointain** en tronçons de 600 m (113 colonnes jusqu'à 3 km de l'axe, sans collider ni ombre), toujours
+    un peu sous la piste détaillée (pas de scintillement entre les deux) ;
+  - normales et tangentes calculées sur la fonction de hauteur (grille élargie d'une rangée) : deux segments voisins
+    ont les mêmes au raccord, la carte de normales de la neige est orientée correctement ; UV remis à zéro tous les
+    600 m (pas de flou de texture au bout de 20 km).
+  - Vérifié hors Unity : sur 175 tremplins, l'écart entre le dessous du tremplin et la neige ne dépasse pas 0,44 m
+    (caché par la « jupe » de 0,6 m du tremplin).
+- **Reste à faire** : E3 boucle de jeu et interface (vies, niveau, records, carte SANS FIN débloquée), E4 scène et tests.
 
 ## À tester en priorité dans Unity
 
@@ -313,7 +328,7 @@ ajouts de cette nuit :
 - [x] D Interface uGUI : Canvas maillé à la place de l'IMGUI (IMGUI en secours), logique et affichage séparés
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
   - [x] E1 génération pure de la piste, combo x1/x2/x3/x5/x10, records (tests)
-  - [ ] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
+  - [x] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
   - [ ] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
   - [ ] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
