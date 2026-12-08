@@ -115,7 +115,7 @@ namespace SnowRush.UI
                 UiKit.Bar(ui, new Rect(badge.x, badge.yMax + 10f, badge.width, 10f), left, UiTheme.Yellow);
             }
 
-            int best = Mathf.Max(s.Profile.BestScoreFor(s.Mode), 0);
+            int best = Mathf.Max(s.Profile.BestScoreFor(s.Map, s.Mode), 0);
             ui.Text(new Rect(sx, y + 112f, 600f, 40f), "RECORD : " + UiFormat.Number(best), 30f, UiTheme.Gold, UiFont.ExtraBold,
                     UiAlign.Left, UiTextFx.Outline);
         }

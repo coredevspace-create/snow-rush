@@ -45,8 +45,8 @@ namespace SnowRush.Simulation.Tests
             Assert.AreEqual(15000, profile.BestEndlessScore);
             Assert.AreEqual(3200f, profile.BestEndlessDistance);
             Assert.AreEqual(1, profile.EndlessRuns);
-            Assert.AreEqual(15000, profile.BestScoreFor(GameMode.Endless));
-            Assert.AreEqual(9000, profile.BestScoreFor(GameMode.Descente));
+            Assert.AreEqual(15000, profile.BestScoreFor(MapId.Alpes, GameMode.Endless));
+            Assert.AreEqual(9000, profile.BestScoreFor(MapId.Alpes, GameMode.Descente));
             Assert.IsTrue(rewards.NewBestScore);
             Assert.IsFalse(rewards.NewBestTime);
             Assert.AreEqual(10, profile.BestCombo, "les records de figures et de combo sont communs");
@@ -254,6 +254,72 @@ namespace SnowRush.Simulation.Tests
             score.OnCrash();
             Assert.AreEqual(1, score.Combo);
             Assert.AreEqual(4, score.PeakCombo, "le meilleur combo reste acquis après une chute");
+        }
+
+        [Test]
+        public void ApplyRun_KeepsRecordsPerMap()
+        {
+            var profile = new PlayerProfile();
+            var alpes = Run(score: 9000, time: 80f);
+            profile.ApplyRun(alpes);
+
+            var forest = Run(score: 7000, time: 120f);
+            forest.Map = MapId.Foret;
+            var rewards = profile.ApplyRun(forest);
+            Assert.IsTrue(rewards.NewBestScore, "premier score sur la carte : record");
+            Assert.IsTrue(rewards.NewBestTime);
+            Assert.AreEqual(9000, profile.BestScore, "le record des Alpes ne bouge pas");
+            Assert.AreEqual(80f, profile.BestTime);
+            Assert.AreEqual(7000, profile.BestScoreFor(MapId.Foret, GameMode.Descente));
+            Assert.AreEqual(120f, profile.BestTimeFor(MapId.Foret));
+            Assert.AreEqual(0, profile.BestScoreFor(MapId.Nuit, GameMode.Descente));
+            Assert.AreEqual(0f, profile.BestTimeFor(MapId.Nuit));
+            Assert.AreEqual(2, profile.RunsFinished, "les statistiques sont communes à toutes les cartes");
+
+            var slower = forest;
+            slower.Score = 6000;
+            slower.Time = 130f;
+            var second = profile.ApplyRun(slower);
+            Assert.IsFalse(second.NewBestScore);
+            Assert.IsFalse(second.NewBestTime);
+            Assert.AreEqual(120f, profile.BestTimeFor(MapId.Foret));
+
+            var night = new RunReport { Mode = GameMode.Endless, Map = MapId.Nuit, Score = 30000, Distance = 3500f, MaxCombo = 3 };
+            var third = profile.ApplyRun(night);
+            Assert.IsTrue(third.NewBestScore);
+            Assert.AreEqual(30000, profile.BestScoreFor(MapId.Nuit, GameMode.Endless));
+            Assert.AreEqual(3500f, profile.BestDistanceFor(MapId.Nuit));
+            Assert.AreEqual(0, profile.BestEndlessScore, "le Sans fin des Alpes ne bouge pas");
+            Assert.AreEqual(3500f, profile.BestEndlessDistanceAllMaps);
+            Assert.IsTrue(profile.UnlockedAchievements.Contains("endless3k"), "les succès comptent toutes les cartes");
+
+            var huge = Run(score: 26000, time: 140f);
+            huge.Map = MapId.Nuit;
+            profile.ApplyRun(huge);
+            Assert.AreEqual(26000, profile.BestDescenteScoreAllMaps);
+            Assert.IsTrue(profile.UnlockedAchievements.Contains("score25k"));
+        }
+
+        [Test]
+        public void Sanitize_RepairsTheMapAndItsRecords()
+        {
+            var profile = new PlayerProfile { Map = (int)MapId.GrandSommet };
+            profile.MapRecords.Add(new MapRecord { Map = (int)MapId.Foret, Mode = (int)GameMode.Descente, BestScore = -5, BestTime = -1f });
+            profile.MapRecords.Add(new MapRecord { Map = 42, Mode = 0 });
+            profile.MapRecords.Add(new MapRecord { Map = (int)MapId.Alpes, Mode = 0, BestScore = 100 });
+            profile.MapRecords.Add(null);
+            profile.Sanitize();
+            Assert.AreEqual((int)MapId.Alpes, profile.Map, "GRAND SOMMET n'est pas jouable : retour aux Alpes");
+            Assert.AreEqual(1, profile.MapRecords.Count);
+            Assert.AreEqual(0, profile.MapRecords[0].BestScore);
+            Assert.AreEqual(0f, profile.MapRecords[0].BestTime);
+
+            profile.SelectedMap = MapId.Nuit;
+            Assert.AreEqual(MapId.Nuit, profile.SelectedMap);
+            profile.MapRecords = null;
+            profile.Sanitize();
+            Assert.IsNotNull(profile.MapRecords);
+            Assert.AreEqual(MapId.Nuit, profile.SelectedMap);
         }
     }
 }

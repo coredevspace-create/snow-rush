@@ -196,6 +196,9 @@ namespace SnowRush.UI
 
         public GameMode Mode => game.Mode;
         public bool SelectMode(GameMode mode) => game.SelectMode(mode);
+        public MapId Map => game.Map.Id;
+        public bool SelectMap(MapId map) => game.SelectMap(map);
+        public bool MapPlayable(MapId map) => game.MapPlayable(MapCatalog.Get(map));
         public int Lives => game.Lives;
         public int MaxLives => game.MaxLives;
         public int DifficultyLevel => game.DifficultyLevel;

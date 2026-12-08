@@ -5,7 +5,8 @@ namespace SnowRush.UI
 {
     /// <summary>
     /// Menus : accueil, choix du mode, cartes, records, succès, paramètres et crédits. Ce qui n'existe pas encore est
-    /// affiché « BIENTÔT » et explique pourquoi, sans jamais simuler un achat ou une fonction absente.
+    /// affiché « BIENTÔT » et explique pourquoi, sans jamais simuler un achat ou une fonction absente. Les records
+    /// affichés sont ceux de la carte choisie (<see cref="MapCatalog"/>).
     /// </summary>
     public sealed class MenuScreens
     {
@@ -43,8 +44,9 @@ namespace SnowRush.UI
 
             UiKit.ProfileCard(ui, new Rect(x, safe.yMax - 36f - 132f, bw, 132f), profile);
 
-            // Colonne de droite : mode choisi et JOUER.
+            // Colonne de droite : mode et carte choisis, JOUER.
             var selected = ModeOf(s.Mode);
+            var map = MapCatalog.Get(s.Map);
             float rw = 480f;
             float rx = safe.xMax - m - rw - slide;
             var card = new Rect(rx, safe.y + 304f, rw, 316f);
@@ -55,11 +57,13 @@ namespace SnowRush.UI
             ui.Image(new Rect(face.x, face.y + face.height * 0.38f, face.width, face.height * 0.62f), "grad_v",
                      new Color(0.02f, 0.05f, 0.13f, 0.95f), UiFit.Stretch, 30f);
             ui.Border(face, new Color(1f, 1f, 1f, 0.35f), 3f, 30f);
-            UiKit.Tag(ui, new Vector2(face.x + 22f, face.y + 20f), "MODE", UiTheme.Blue, Color.white, 26f);
+            float modeTag = UiKit.Tag(ui, new Vector2(face.x + 22f, face.y + 20f), "MODE", UiTheme.Blue, Color.white, 26f);
+            UiKit.Tag(ui, new Vector2(face.x + 22f + modeTag + 12f, face.y + 20f), "CARTE " + map.Name, new Color(0.02f, 0.05f, 0.13f, 0.82f),
+                      UiTheme.Sky, 26f);
             ui.Text(new Rect(face.x + 26f, face.yMax - 142f, face.width - 52f, 76f), selected.Name, 70f, Color.white, UiFont.Black,
                     UiAlign.Left, UiTextFx.Shadow);
             ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f),
-                    "Record : " + UiFormat.Number(profile.BestScoreFor(s.Mode)), 32f, UiTheme.Gold, UiFont.ExtraBold);
+                    "Record : " + UiFormat.Number(profile.BestScoreFor(s.Map, s.Mode)), 32f, UiTheme.Gold, UiFont.ExtraBold);
             ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "CHANGER", 30f, UiTheme.Sky, UiFont.Black, UiAlign.Right);
             if (cardButton.Clicked) fe.Navigate(MenuPage.Modes, s);
 
@@ -140,7 +144,7 @@ namespace SnowRush.UI
 
         private static readonly ModeInfo[] Modes =
         {
-            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "1,2 km, figures et pièces jusqu'à l'arrivée",
+            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "Figures et pièces jusqu'à la ligne d'arrivée",
                            Available = true, Mode = GameMode.Descente },
             new ModeInfo { Name = "SANS FIN", Image = "card_endless", Description = "Une piste infinie, de plus en plus rapide. 3 vies.",
                            Available = true, Mode = GameMode.Endless },
@@ -167,7 +171,7 @@ namespace SnowRush.UI
         {
             var safe = ui.Safe;
             ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
-            if (UiKit.Header(ui, "CHOISIR UN MODE")) fe.Back(s);
+            if (UiKit.Header(ui, "CHOISIR UN MODE", "CARTE " + MapCatalog.Get(s.Map).Name)) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, s.Profile), s);
 
             float gap = 30f;
@@ -224,11 +228,11 @@ namespace SnowRush.UI
             if (mode.Available)
             {
                 var p = s.Profile;
-                ui.Text(new Rect(x, y + 4f, w, 38f), "Record : " + UiFormat.Number(p.BestScoreFor(mode.Mode)), 30f, UiTheme.Gold,
+                ui.Text(new Rect(x, y + 4f, w, 38f), "Record : " + UiFormat.Number(p.BestScoreFor(s.Map, mode.Mode)), 30f, UiTheme.Gold,
                         UiFont.ExtraBold);
                 string second = mode.Mode == GameMode.Endless
-                    ? "Plus longue distance : " + (p.BestEndlessDistance > 0f ? UiFormat.Distance(p.BestEndlessDistance) : "--")
-                    : "Meilleur temps : " + UiFormat.Time(p.BestTime);
+                    ? "Plus longue distance : " + BestDistanceText(p.BestDistanceFor(s.Map))
+                    : "Meilleur temps : " + UiFormat.Time(p.BestTimeFor(s.Map));
                 ui.Text(new Rect(x, y + 40f, w, 38f), second, 30f, Color.white, UiFont.Bold);
                 if (UiKit.Button(ui, "mode_play_" + mode.Name, play, "JOUER", "play", UiButtonStyle.Primary, true, 44f))
                 {
@@ -248,14 +252,6 @@ namespace SnowRush.UI
 
         // ------------------------------------------------------------------ Cartes
 
-        private static readonly (string name, string image, string info, bool available)[] Maps =
-        {
-            ("ALPES", "map_alpine", "Piste du Rocher · 1,2 km · sauts", true),
-            ("FORÊT", "map_forest", "Slalom entre les sapins", false),
-            ("GRAND SOMMET", "map_peak", "Pente raide et poudreuse", false),
-            ("NUIT", "map_night", "Descente sous les étoiles", false),
-        };
-
         public void DrawMaps(UiCanvas ui, IGameSession s, FrontEnd fe)
         {
             var safe = ui.Safe;
@@ -263,37 +259,76 @@ namespace SnowRush.UI
             if (UiKit.Header(ui, "MAPS")) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, s.Profile), s);
 
+            var maps = MapCatalog.All;
             float gap = 34f;
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1500f);
             float cw = (total - gap) / 2f;
             float ch = Mathf.Min(cw * 0.6f + 96f, (safe.yMax - 60f - (safe.y + 170f) - gap) / 2f);
             float x0 = ui.W * 0.5f - total * 0.5f, y0 = safe.y + 170f;
-            for (int i = 0; i < Maps.Length; i++)
+            for (int i = 0; i < maps.Length; i++)
             {
-                var map = Maps[i];
-                var r = new Rect(x0 + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap), cw, ch);
-                var state = ui.Button("map_" + i, r);
-                UiKit.Panel(ui, r, 28f, UiTheme.PanelSolid);
-                var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 106f);
-                ui.Image(image, map.image, map.available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 22f);
-                ui.Text(new Rect(r.x + 28f, image.yMax + 6f, r.width - 56f, 54f), map.name, 48f, Color.white, UiFont.Black);
-                ui.Text(new Rect(r.x + 28f, image.yMax + 52f, r.width - 56f, 40f), map.info, 28f, UiTheme.TextDim, UiFont.SemiBold);
-                if (map.available)
-                {
-                    ui.Border(r, UiTheme.Green, 4f, 28f);
-                    UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉE", UiTheme.Green, UiTheme.Ink, 26f);
-                    if (state.Clicked) fe.Back(s);
-                }
-                else
-                {
-                    UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, 26f);
-                    var lockR = UiCanvas.Centered(image.center, 90f, 90f);
-                    ui.Fill(lockR, new Color(0.02f, 0.05f, 0.12f, 0.75f), 45f);
-                    UiKit.Icon(ui, UiCanvas.Inset(lockR, 21f), "lock", Color.white);
-                    if (state.Clicked) fe.Toast("Cette carte est en préparation");
-                }
+                float appear = Ease(Mathf.Clamp01((fe.PageTime - i * 0.05f) / 0.3f));
+                var r = new Rect(x0 + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap) + 40f * (1f - appear), cw, ch);
+                DrawMapCard(ui, s, fe, r, maps[i]);
             }
         }
+
+        /// <summary>Carte : image, nom, présentation, record du mode choisi ; « BIENTÔT » si elle n'existe pas encore.</summary>
+        private static void DrawMapCard(UiCanvas ui, IGameSession s, FrontEnd fe, Rect r, MapDef map)
+        {
+            var state = ui.Button("map_" + (int)map.Id, r);
+            bool selected = map.Available && s.Map == map.Id;
+            UiKit.Panel(ui, r, 28f, UiTheme.PanelSolid);
+            var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 106f);
+            ui.Image(image, map.Image, map.Available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 22f);
+            float x = r.x + 28f, w = r.width - 56f;
+            ui.Text(new Rect(x, image.yMax + 6f, w, 54f), map.Name, 48f, Color.white, UiFont.Black);
+            ui.Text(new Rect(x, image.yMax + 52f, w, 40f), map.Info, 28f, UiTheme.TextDim, UiFont.SemiBold);
+
+            if (!map.Available)
+            {
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, 26f);
+                var lockR = UiCanvas.Centered(image.center, 90f, 90f);
+                ui.Fill(lockR, new Color(0.02f, 0.05f, 0.12f, 0.75f), 45f);
+                UiKit.Icon(ui, UiCanvas.Inset(lockR, 21f), "lock", Color.white);
+                if (state.Clicked) fe.Toast("Cette carte est en préparation");
+                return;
+            }
+
+            float tag = selected
+                ? UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉE", UiTheme.Yellow, UiTheme.Ink, 26f)
+                : UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "DISPONIBLE", UiTheme.Green, UiTheme.Ink, 26f);
+            if (map.ForceNight)
+                UiKit.Tag(ui, new Vector2(image.x + 16f + tag + 10f, image.y + 16f), "TOUJOURS DE NUIT", new Color(0.02f, 0.05f, 0.13f, 0.85f),
+                          UiTheme.Sky, 26f);
+            if (selected) ui.Border(r, UiTheme.Yellow, 4f, 28f);
+
+            // Record de la carte dans le mode choisi, en bas de l'image.
+            var p = s.Profile;
+            bool endless = s.Mode == GameMode.Endless;
+            int best = p.BestScoreFor(map.Id, s.Mode);
+            string second = endless ? BestDistanceText(p.BestDistanceFor(map.Id)) : UiFormat.Time(p.BestTimeFor(map.Id));
+            ui.Image(new Rect(image.x, image.yMax - 76f, image.width, 76f), "grad_v", new Color(0.02f, 0.05f, 0.13f, 0.9f),
+                     UiFit.Stretch, 22f);
+            ui.Text(new Rect(image.x + 18f, image.yMax - 62f, image.width - 36f, 50f),
+                    (endless ? "SANS FIN  " : "DESCENTE  ") + "Record : " + (best > 0 ? UiFormat.Number(best) : "--"), 30f,
+                    UiTheme.Gold, UiFont.ExtraBold);
+            ui.Text(new Rect(image.x + 18f, image.yMax - 62f, image.width - 36f, 50f), second, 30f, Color.white, UiFont.Bold,
+                    UiAlign.Right);
+
+            if (!state.Clicked) return;
+            if (s.SelectMap(map.Id))
+            {
+                if (!selected) fe.Toast("Carte " + map.Name + " choisie");
+                fe.Back(s);
+            }
+            else
+            {
+                fe.Toast("Carte " + map.Name + " absente de cette scène : relancez Snow Rush > Setup > 2 dans Unity");
+            }
+        }
+
+        private static string BestDistanceText(float meters) => meters > 0f ? UiFormat.Distance(meters) : "--";
 
         // ------------------------------------------------------------------ Records
 
@@ -302,7 +337,7 @@ namespace SnowRush.UI
             var safe = ui.Safe;
             var p = s.Profile;
             ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
-            if (UiKit.Header(ui, "RECORDS")) fe.Back(s);
+            if (UiKit.Header(ui, "RECORDS", "CARTE " + MapCatalog.Get(s.Map).Name)) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, p), s);
 
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1600f);
@@ -312,11 +347,10 @@ namespace SnowRush.UI
             string bestTrick = string.IsNullOrEmpty(p.BestTrickName) ? "--" : p.BestTrickName;
             var rows = new (string icon, string label, string value, Color color)[]
             {
-                ("trophy", "Record Descente", UiFormat.Number(p.BestScore), UiTheme.Yellow),
-                ("timer", "Meilleur temps", UiFormat.Time(p.BestTime), UiTheme.Sky),
-                ("all_inclusive", "Record Sans fin", UiFormat.Number(p.BestEndlessScore), UiTheme.Yellow),
-                ("trending", "Plus longue distance", p.BestEndlessDistance > 0f ? UiFormat.Distance(p.BestEndlessDistance) : "--",
-                 UiTheme.Sky),
+                ("trophy", "Record Descente", UiFormat.Number(p.BestScoreFor(s.Map, GameMode.Descente)), UiTheme.Yellow),
+                ("timer", "Meilleur temps", UiFormat.Time(p.BestTimeFor(s.Map)), UiTheme.Sky),
+                ("all_inclusive", "Record Sans fin", UiFormat.Number(p.BestScoreFor(s.Map, GameMode.Endless)), UiTheme.Yellow),
+                ("trending", "Plus longue distance", BestDistanceText(p.BestDistanceFor(s.Map)), UiTheme.Sky),
                 ("fire", "Meilleur combo", "x" + Mathf.Max(1, p.BestCombo), UiTheme.Orange),
                 ("star", "Meilleure figure", bestTrick, UiTheme.Yellow),
                 ("restart", "Plus grande rotation", p.BestSpin > 0 ? p.BestSpin + "°" : "--", UiTheme.Sky),
@@ -337,7 +371,8 @@ namespace SnowRush.UI
                 UiKit.StatRow(ui, r, rows[i].icon, rows[i].label, rows[i].value, rows[i].color);
             }
             ui.Text(new Rect(panel.x, panel.yMax + 10f, panel.width, 40f),
-                    "Records gardés sur cet appareil · classement en ligne bientôt", 28f, UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+                    "4 premiers records : carte choisie dans MAPS · gardés sur cet appareil · classement en ligne bientôt", 28f,
+                    UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
         }
 
         // ------------------------------------------------------------------ Succès

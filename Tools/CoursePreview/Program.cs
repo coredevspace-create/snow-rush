@@ -5,10 +5,11 @@ using System.IO.Compression;
 using SnowRush.Simulation;
 
 /// <summary>
-/// Usage : <c>dotnet run --project Tools/CoursePreview -- carte.png 0 1500 [pixels/m] [graine]</c>.
-/// Carte d'une portion de la piste Sans fin, redressée le long de son axe (la descente va vers le bas de l'image) :
+/// Usage : <c>dotnet run --project Tools/CoursePreview -- carte.png 0 1500 [pixels/m] [graine | alpes | foret | nuit] [descente]</c>.
+/// Carte d'une portion de la piste générée, redressée le long de son axe (la descente va vers le bas de l'image) :
 /// relief ombré (zone praticable, berges, bord du maillage), axe (rouge), couloir toujours libre (bleu),
-/// tremplins (orange) et leur élan/réception dégagés, sapins (vert), rochers (gris), pièces (jaune).
+/// tremplins (orange) et leur élan/réception dégagés, sapins (vert), rochers (gris), pièces (jaune),
+/// mâts d'éclairage (violet) et, avec « descente », la ligne d'arrivée de la carte (rouge).
 /// </summary>
 internal static class Program
 {
@@ -16,16 +17,31 @@ internal static class Program
     {
         if (args.Length < 3)
         {
-            Console.WriteLine("Usage : dotnet run --project Tools/CoursePreview -- carte.png <début m> <fin m> [pixels/m] [graine]");
+            Console.WriteLine("Usage : dotnet run --project Tools/CoursePreview -- carte.png <début m> <fin m> [pixels/m] [graine | alpes | foret | nuit] [descente]");
             return 1;
         }
         var inv = CultureInfo.InvariantCulture;
         string outPath = args[0];
         float z0 = float.Parse(args[1], inv), z1 = float.Parse(args[2], inv);
         float ppm = args.Length > 3 ? float.Parse(args[3], inv) : 2f;
-        int seed = args.Length > 4 ? int.Parse(args[4], inv) : 20261208;
+        int seed = 20261208;
+        EndlessCourseConfig config = null;
+        if (args.Length > 4 && !int.TryParse(args[4], NumberStyles.Integer, inv, out seed))
+        {
+            MapDef map = null;
+            foreach (var m in MapCatalog.All)
+                if (m.Available && Plain(m.Name) == Plain(args[4])) map = m;
+            if (map == null)
+            {
+                Console.WriteLine("Carte inconnue : " + args[4] + " (alpes, foret, nuit)");
+                return 1;
+            }
+            seed = map.Seed;
+            config = map.Course();
+            if (args.Length > 5 && args[5] == "descente" && map.GeneratedDescente) config.FinishZ = 8f + map.DescenteLength;
+        }
 
-        var course = new EndlessCourse(seed);
+        var course = new EndlessCourse(seed, config);
         var c = course.Config;
         float half = c.MeshHalfWidth + 10f;
         var img = new Image((int)(2f * half * ppm), (int)((z1 - z0) * ppm));
@@ -84,7 +100,11 @@ internal static class Program
                 coins++;
                 img.Disc(Px(coin.X, coin.Z), Py(coin.Z), MathF.Max(1f, 0.6f * ppm), 255, 200, 0);
             }
+            foreach (var l in seg.Lights) img.Disc(Px(l.X, l.Z), Py(l.Z), MathF.Max(1.5f, 0.8f * ppm), 170, 60, 220);
         }
+        if (course.HasFinish && c.FinishZ >= z0 && c.FinishZ <= z1)
+            for (float u = -c.RideHalfWidth - 4f; u <= c.RideHalfWidth + 4f; u += 0.25f)
+                img.Disc(Px(course.CenterX(c.FinishZ) + u, c.FinishZ), Py(c.FinishZ), 1.2f, 230, 20, 30);
         for (float z = z0; z < z1; z += 0.5f)
         {
             img.Disc(Px(course.CenterX(z), z), Py(z), 0.5f, 200, 60, 60);
@@ -99,6 +119,10 @@ internal static class Program
     }
 
     private static float Deg(float slope) => MathF.Atan(slope) * 180f / MathF.PI;
+
+    /// <summary>Nom sans accents ni majuscules (« FORÊT » → « foret »).</summary>
+    private static string Plain(string s)
+        => s.ToLowerInvariant().Replace('ê', 'e').Replace('é', 'e').Replace('è', 'e').Replace(' ', '_');
 
     /// <summary>Image RGB avec écriture PNG minimale (zlib de .NET, CRC32 calculé ici).</summary>
     private sealed class Image

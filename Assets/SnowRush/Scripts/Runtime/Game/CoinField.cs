@@ -48,6 +48,9 @@ namespace SnowRush.Game
                  "0,003 : une pièce disparaît au-delà de ~140 m (5 s d'avance à 100 km/h).")]
         [Range(0f, 0.02f)] [SerializeField] private float cullScreenHeight = 0.003f;
 
+        /// <summary>Pièces posées par tremplin : trois sur la rampe, quatre en l'air (<see cref="SpawnKickerCoins"/>).</summary>
+        public const int CoinsPerKicker = 7;
+
         /// <summary>Une pièce vient d'être ramassée.</summary>
         public event Action Collected;
         public int Total => _coins.Count;

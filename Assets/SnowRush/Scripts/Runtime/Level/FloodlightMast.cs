@@ -40,6 +40,20 @@ namespace SnowRush.Level
         public Renderer Beam => beam;
         public Renderer Glow => glow;
 
+        /// <summary>
+        /// Règle le point de lumière et la portée (repère du mât), et vise le faisceau vers le centre de la flaque
+        /// (sol supposé à la hauteur du pied du mât). Le faisceau doit être un enfant direct du mât.
+        /// </summary>
+        public void Configure(Vector3 point, float lightRange)
+        {
+            lightPoint = point;
+            range = lightRange;
+            if (beam == null) return;
+            Transform b = beam.transform;
+            Vector3 dir = new Vector3(point.x, 0f, point.z) - b.localPosition;
+            if (dir.sqrMagnitude > 1e-4f) b.localRotation = Quaternion.FromToRotation(Vector3.down, dir.normalized);
+        }
+
         /// <summary>Renseigne le faisceau et le halo (mâts construits par code).</summary>
         public void SetParts(Renderer beamRenderer, Renderer glowRenderer)
         {

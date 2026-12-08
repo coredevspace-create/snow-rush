@@ -10,7 +10,8 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    - `dotnet build Tools/RuntimeCompileCheck` (scripts du jeu) ;
    - `dotnet test Tools/SimulationTests` (physique, score, progression) ;
    - `dotnet test Tools/UiTests` (géométrie du rendu uGUI de l'interface) ;
-   - `dotnet run --project Tools/CoursePreview -- carte.png 0 1500` (carte de la piste du mode Sans fin, à regarder) ;
+   - `dotnet run --project Tools/CoursePreview -- carte.png 0 1500 2 foret descente` (piste générée d'une carte vue de
+     dessus, à regarder ; `alpes`, `foret` ou `nuit` ; `descente` ajoute la ligne d'arrivée) ;
    - les scripts Editor ne sont compilables qu'avec les DLL de Unity (vérification faite dans le bac à sable de la session).
 3. Reprendre à la première ligne non cochée de « Suite prévue », en bas de ce fichier.
 4. Règles : petits commits poussés sur `nuit/2026-12-08`, ce journal mis à jour à chaque commit, rien de faux
@@ -50,6 +51,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 11 | Scintillement de la neige : coordonnées du motif recentrées près de la caméra | Étape E ci-dessous | « À tester » 13 (dernier point) |
 | 12 | Cycle jour/nuit : réglage Auto / Jour / Nuit, heure du téléphone, ciel étoilé, lune, crépuscule | Étape F1 ci-dessous | « À tester » 15 |
 | 13 | Projecteurs de piste allumés la nuit : mâts, lampes, halos, faisceaux, flaques de lumière sur la neige | Étape F2 ci-dessous | « À tester » 16 |
+| 14 | Cartes FORÊT et NUIT jouables (Descente avec arrivée et Sans fin), choix de la carte, records par carte | Étape F3 ci-dessous | « À tester » 17 |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -321,6 +323,43 @@ ajouts de cette nuit :
     touche que le rider demande d'activer les « Rendering Layers » d'URP (coût sur mobile, non vérifiable sans Unity).
     À reconsidérer si le rider paraît trop sombre dans les flaques ;
   - mâts aussi le jour (éteints, vitre grise) : ils font partie du décor d'une station éclairée.
+- **F3 fait — cartes FORÊT et NUIT jouables** (premières versions) :
+  - **Catalogue** (`Simulation/MapCatalog.cs`, 7 tests) : ALPES, FORÊT et NUIT jouables ; GRAND SOMMET reste
+    « BIENTÔT » (aucune piste n'existe pour elle). La carte choisie est gardée dans le profil, même après
+    « Réinitialiser ».
+  - **ALPES** : inchangée (Descente : la piste faite à la main ; Sans fin : la piste générée d'avant, même graine).
+  - **FORÊT et NUIT** : les deux modes se jouent sur la piste générée (`EndlessTrack`) avec le profil de la carte.
+    La Descente en est le début, jusqu'à une arche d'arrivée (mâts rouges et banderole) : 1,4 km en FORÊT, 1,5 km en
+    NUIT. Les 25 derniers mètres avant l'arche sont dégagés ; après, plus rien sur la piste mais les sapins des berges
+    continuent (on freine entre eux). Le Sans fin reprend la même piste à l'identique, sans arrivée (testé).
+  - **FORÊT** : piste étroite (zone praticable de 48 m au lieu de 80) qui serpente davantage ; sapins sur la piste
+    (92 % des obstacles, 2,4 à 6 par segment de 50 m au lieu de 0,8 à 4,6 : un slalom), avec toujours un couloir libre
+    de 14 m puis 9 m de large qui ondule plus ; forêt dense sur les berges (28 sapins par segment au lieu de 16) ;
+    moins de tremplins (45 → 60 % des segments) et plus bas ; un peu moins rapide (66 → 92 km/h au lieu de
+    72 → 100). La nuit, des lampadaires plus bas (18 m) tous les 45 m, en flaques séparées. Bonus de temps sous 125 s.
+    Sur la Descente : 7 tremplins, 83 sapins ou rochers sur la piste, 126 pièces.
+  - **NUIT** : toujours de nuit, quel que soit le réglage Jour / nuit (projecteurs allumés, ciel étoilé) ; piste un
+    peu moins large que les Alpes (68 m praticables), projecteurs tous les 40 m qui éclairent presque toute la piste,
+    davantage de tremplins (80 → 95 % des segments). Bonus de temps sous 115 s. Sur la Descente : 13 tremplins,
+    50 obstacles, 123 pièces.
+  - **Records par carte** (`Simulation/Progression.cs`, 2 tests de plus) : record Descente, meilleur temps, record
+    Sans fin et plus longue distance sont gardés pour chaque carte (ceux des Alpes restent ceux d'avant, rien n'est
+    perdu). Le reste (combo, figures, pièces, distance totale, niveau) compte toutes les cartes ; les succès
+    « 25 000 points » et « 3 km en Sans fin » se gagnent sur n'importe quelle carte.
+  - **Interface** : l'écran MAPS vient du catalogue : SÉLECTIONNÉE / DISPONIBLE / BIENTÔT, « TOUJOURS DE NUIT » sur
+    NUIT, et le record de la carte dans le mode choisi (score et temps ou distance). Toucher une carte la choisit et
+    revient à l'accueil, qui affiche « CARTE FORÊT » à côté de « MODE ». Choix du mode, RECORDS, HUD (record à battre)
+    et écran de fin montrent les records de la carte jouée.
+  - **Outil** : `Tools/CoursePreview` prend le nom de la carte (`alpes`, `foret`, `nuit`) et `descente` (ligne
+    d'arrivée en rouge, mâts en violet) : c'est ainsi que j'ai réglé les deux cartes sans Unity.
+- **Décisions F3** :
+  - FORÊT et NUIT réutilisent la piste générée plutôt qu'une piste faite à la main comme les Alpes : un seul système
+    à maintenir, et la Descente est exactement le début du Sans fin de la même carte ;
+  - aucun nouveau modèle 3D (mêmes sapins et rochers, en plus grand nombre) ; arche d'arrivée en formes simples ;
+  - sur la Descente FORÊT/NUIT, vitesse plafond de la piste (elle monte avec la distance) et sortie de piste comme en
+    Sans fin, mais sans vies : le rider réapparaît, comme sur la Descente des Alpes ;
+  - dans une scène générée avant l'étape E (sans piste Sans fin), seule ALPES peut être choisie : toucher FORÊT ou
+    NUIT dit de régénérer la scène.
 
 ## À tester en priorité dans Unity
 
@@ -461,6 +500,29 @@ ajouts de cette nuit :
     - Me signaler : des flaques trop découpées (bandes trop marquées), un rider trop sombre dans la lumière, des
       faisceaux gênants, et les FPS la nuit sur téléphone.
 
+17. **Cartes FORÊT et NUIT** : régénérer la scène (Snow Rush → Setup → 2), Play, MAPS.
+    - Quatre cartes : ALPES et FORÊT disponibles, GRAND SOMMET « BIENTÔT » (cadenas, message « en préparation »),
+      NUIT avec « TOUJOURS DE NUIT ». Toucher FORÊT : message « Carte FORÊT choisie », retour à l'accueil avec
+      « CARTE FORÊT » à côté de « MODE », le rider posé au départ de la piste de la forêt.
+    - JOUER en DESCENTE sur FORÊT : piste étroite entre les sapins, un slalom avec toujours un passage libre, l'arche
+      d'arrivée au bout de 1,4 km (barre de progression du HUD), l'écran de fin avec le bonus de temps et
+      « Pièces collectées x / 126 ». Le rider freine ensuite entre les sapins.
+    - NUIT : la nuit tombe même en réglage JOUR (et revient au jour en repassant sur ALPES ou FORÊT), projecteurs tous
+      les 40 m.
+    - SANS FIN sur FORÊT ou NUIT : même début de piste, sans arche, de plus en plus rapide ; 3 vies.
+    - RECORDS : sous-titre « CARTE FORÊT », les quatre premiers chiffres sont ceux de la carte ; les records des
+      Alpes d'avant doivent être intacts (revenir sur ALPES).
+    - Réglages : dans `Assets/SnowRush/Scripts/Simulation/MapCatalog.cs` (code, pas de Play Mode), méthodes
+      `ForestCourse()` et `NightCourse()` : largeur (`RideHalfWidth`), nombre de sapins sur la piste
+      (`MinObstaclesPerSegment` / `MaxObstaclesPerSegment`, `TreeObstacleShare`), largeur du passage libre
+      (`CorridorStartHalfWidth` / `CorridorEndHalfWidth`), tremplins (`KickerStartChance`…), vitesse
+      (`StartSpeedKmh` / `MaxSpeedKmh`), projecteurs (`LightSpacing`, `LightReach`, `LightHeight`, `LightRange`) ; et
+      dans le catalogue : longueur de la Descente (`DescenteLength`), bonus de temps (`ParTime`), graine (`Seed` :
+      une autre piste). Après un changement, `dotnet run --project Tools/CoursePreview -- foret.png 0 1600 2 foret
+      descente` montre la nouvelle piste sans Unity.
+    - Me signaler : FORÊT trop difficile ou trop facile (passages trop étroits), la piste qui sort de l'écran dans les
+      virages serrés, l'arche d'arrivée mal placée ou trop simple, une NUIT trop sombre.
+
 ## Bloqué / à faire de votre côté
 
 - Rien pour l'instant.
@@ -480,6 +542,6 @@ ajouts de cette nuit :
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
   - [x] F1 cycle jour/nuit : `Simulation/DayCycle.cs`, `Level/DayNightCycle.cs`, `Shaders/SkyDayNight.shader`, réglage
   - [x] F2 projecteurs : `Level/Floodlights.cs`, `Level/FloodlightMast.cs`, `Level/FloodlightMeshes.cs`, `Editor/FloodlightBuilder.cs`, shaders
-  - [ ] F3 maps Forêt et Nuit jouables (profils de piste générée, choix de la carte, records par carte)
+  - [x] F3 maps Forêt et Nuit jouables : `Simulation/MapCatalog.cs`, `DescentGame` (carte, Descente avec arrivée), records par carte, écran MAPS
   - [ ] F4 génération de la scène, documentation, journal
 - [ ] G Sons générés, optimisation, nettoyage, documentation

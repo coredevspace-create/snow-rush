@@ -35,6 +35,12 @@ namespace SnowRush.UI
         GameMode Mode { get; }
         /// <summary>Choisit le mode (au menu). Faux si le mode n'est pas disponible dans cette scène.</summary>
         bool SelectMode(GameMode mode);
+        /// <summary>Carte jouée (<see cref="MapCatalog"/>), gardée dans le profil.</summary>
+        MapId Map { get; }
+        /// <summary>Choisit la carte (au menu). Faux si elle n'est pas jouable dans cette scène.</summary>
+        bool SelectMap(MapId map);
+        /// <summary>Vrai si la carte peut être choisie : disponible, et sa piste présente dans la scène.</summary>
+        bool MapPlayable(MapId map);
         /// <summary>Vies restantes (mode Sans fin ; 0 en Descente).</summary>
         int Lives { get; }
         /// <summary>Vies au départ (mode Sans fin ; 0 en Descente).</summary>

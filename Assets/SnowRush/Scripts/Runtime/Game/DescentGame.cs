@@ -17,16 +17,18 @@ namespace SnowRush.Game
     }
 
     /// <summary>
-    /// Boucle de jeu des deux modes :
+    /// Boucle de jeu des deux modes, sur la carte choisie (<see cref="MapCatalog"/>) :
     /// <list type="bullet">
     /// <item><b>Descente</b> : menu → compte à rebours → descente (figures, combo, pièces, chutes, pause) → arrivée (bonus
-    /// de temps, récompenses et records enregistrés dans le profil) → rejouer ou menu ;</item>
-    /// <item><b>Sans fin</b> (<see cref="EndlessTrack"/>) : même déroulé sur une piste générée sans fin, de plus en plus
-    /// rapide et chargée ; chaque mètre rapporte des points (× combo x1/x2/x3/x5/x10) ; trois vies, la partie s'arrête
-    /// à la troisième chute.</item>
+    /// de temps, récompenses et records enregistrés dans le profil) → rejouer ou menu. Sur ALPES, la piste faite à la
+    /// main ; sur FORÊT et NUIT, le début de la piste générée de la carte, jusqu'à son arche d'arrivée ;</item>
+    /// <item><b>Sans fin</b> (<see cref="EndlessTrack"/>) : même déroulé sur la piste générée de la carte, sans fin, de
+    /// plus en plus rapide et chargée ; chaque mètre rapporte des points (× combo x1/x2/x3/x5/x10) ; trois vies, la
+    /// partie s'arrête à la troisième chute.</item>
     /// </list>
-    /// Une partie abandonnée garde les pièces ramassées. Les écrans sont dessinés par l'interface
-    /// (<see cref="SnowRush.UI.GameUi"/>). Le mode choisi est gardé dans le profil.
+    /// La carte NUIT impose la nuit (<see cref="DayNightCycle.ForceNight"/>). Une partie abandonnée garde les pièces
+    /// ramassées. Les écrans sont dessinés par l'interface (<see cref="SnowRush.UI.GameUi"/>). Le mode et la carte
+    /// choisis sont gardés dans le profil, les records sont gardés par carte.
     /// </summary>
     [DefaultExecutionOrder(-40)] // juste après PlayerController
     public sealed class DescentGame : MonoBehaviour
@@ -36,19 +38,19 @@ namespace SnowRush.Game
         [SerializeField] private CoinField coins;
 
         [Header("Course")]
-        [Tooltip("Distance de la ligne d'arrivée depuis le haut de la piste (m).")]
+        [Tooltip("Descente des Alpes : distance de la ligne d'arrivée depuis le haut de la piste (m). Autres cartes : MapCatalog.")]
         [SerializeField] private float finishDistance = 1240f;
         [SerializeField] private float countdownSeconds = 3f;
         [Tooltip("Vitesse au départ (m/s).")]
         [SerializeField] private float startSpeed = 8f;
 
         [Header("Bonus de temps")]
-        [Tooltip("Chaque seconde gagnée sous ce temps rapporte des points à l'arrivée.")]
+        [Tooltip("Descente des Alpes : chaque seconde gagnée sous ce temps rapporte des points à l'arrivée. Autres cartes : MapCatalog.")]
         [SerializeField] private float parTime = 100f;
         [SerializeField] private int pointsPerSecondUnderPar = 30;
 
         [Header("Mode Sans fin")]
-        [Tooltip("Piste du mode Sans fin. Vide : seul le mode Descente est proposé.")]
+        [Tooltip("Piste générée (mode Sans fin, Descente des cartes FORÊT et NUIT). Vide : seule la Descente des Alpes est proposée.")]
         [SerializeField] private EndlessTrack endless;
         [Tooltip("Objets de la Descente cachés pendant le mode Sans fin (sapins, rochers, décor, arrivée) : rien à dessiner ni à tester. " +
                  "Éviter la piste et les tremplins, qui recalculent leur maillage à chaque réactivation.")]
@@ -57,12 +59,16 @@ namespace SnowRush.Game
         [Range(1, 9)] [SerializeField] private int endlessLives = 3;
         [Tooltip("Temps (s) entre la dernière chute et l'écran de fin (le rider finit sa culbute).")]
         [SerializeField] private float gameOverDelay = 1.8f;
-        [Tooltip("Au-delà de cet écart à l'axe de la piste (m), le rider est hors piste (la piste détaillée s'arrête à 100 m).")]
+        [Tooltip("Au-delà de cet écart à l'axe de la piste (m), le rider est hors piste (au plus : 8 m avant la fin de la piste détaillée).")]
         [SerializeField] private float endlessOutOfBounds = 92f;
 
         public GamePhase Phase { get; private set; } = GamePhase.Menu;
         /// <summary>Mode joué (choisi au menu, gardé dans le profil).</summary>
         public GameMode Mode { get; private set; } = GameMode.Descente;
+        /// <summary>Carte jouée (choisie au menu, gardée dans le profil).</summary>
+        public MapDef Map { get; private set; } = MapCatalog.Get(MapId.Alpes);
+        /// <summary>Vrai si la partie se joue sur la piste générée (Sans fin, ou Descente d'une carte générée).</summary>
+        public bool OnGeneratedTrack => Mode == GameMode.Endless || Map.GeneratedDescente;
         /// <summary>Partie en pause (le temps du jeu est arrêté).</summary>
         public bool Paused { get; private set; }
         public ScoreTracker Score { get; } = new ScoreTracker();
@@ -73,7 +79,15 @@ namespace SnowRush.Game
         public float PhaseTime { get; private set; }
         public int TimeBonus { get; private set; }
         /// <summary>Pièces posées sur la piste (Descente). Le mode Sans fin n'a pas de total : 0.</summary>
-        public int CoinsTotal => Mode == GameMode.Descente && coins != null ? coins.Total : 0;
+        public int CoinsTotal
+        {
+            get
+            {
+                if (Mode != GameMode.Descente) return 0;
+                if (Map.GeneratedDescente) return endless != null ? endless.CoinsOnCourse : 0;
+                return coins != null ? coins.Total : 0;
+            }
+        }
         /// <summary>
         /// Vitesse affichée (km/h). En l'air, seule l'avancée compte : la vitesse de chute d'un grand saut ne fait pas
         /// grimper le compteur.
@@ -92,14 +106,30 @@ namespace SnowRush.Game
         /// <summary>Plus grande vitesse de la partie en cours (km/h).</summary>
         public float MaxSpeedKmh { get; private set; }
         /// <summary>Distance parcourue depuis le départ (m). Sans fin : plus loin atteint (une réapparition ne la réduit pas).</summary>
-        public float Distance => Mode == GameMode.Endless
-            ? Mathf.Max(0f, _furthestZ - EndlessTrack.StartZ)
-            : Mathf.Clamp(DistanceDown(), 0f, finishDistance);
+        public float Distance
+        {
+            get
+            {
+                if (Mode == GameMode.Endless) return Mathf.Max(0f, _furthestZ - EndlessTrack.StartZ);
+                if (Map.GeneratedDescente) return Mathf.Clamp(_trackZ - EndlessTrack.StartZ, 0f, FinishDistance);
+                return Mathf.Clamp(DistanceDown(), 0f, finishDistance);
+            }
+        }
         /// <summary>Distance de l'arrivée (m) ; 0 en mode Sans fin.</summary>
-        public float FinishDistance => Mode == GameMode.Endless ? 0f : finishDistance;
+        public float FinishDistance
+        {
+            get
+            {
+                if (Mode == GameMode.Endless) return 0f;
+                return Map.GeneratedDescente ? Map.DescenteLength : finishDistance;
+            }
+        }
         public PlayerController Player => player;
         /// <summary>Vrai si la scène contient la piste du mode Sans fin.</summary>
         public bool EndlessAvailable => endless != null;
+
+        /// <summary>Vrai si la carte peut être jouée dans cette scène (disponible, et piste générée présente si besoin).</summary>
+        public bool MapPlayable(MapDef map) => map != null && map.Available && (endless != null || !map.GeneratedDescente);
         /// <summary>Vies restantes (mode Sans fin).</summary>
         public int Lives { get; private set; }
         /// <summary>Vies au départ (mode Sans fin ; 0 en Descente).</summary>
@@ -125,8 +155,12 @@ namespace SnowRush.Game
         private float _brakeCap;
         private bool _ready;
         private float _furthestZ = EndlessTrack.StartZ;
+        private float _trackZ = EndlessTrack.StartZ;
         private float _gameOverAt = -1f;
         private CoinField _endlessCoins;
+        private bool _courseSet;
+        private MapId _courseMap;
+        private bool _courseFinite;
 
         private void Start()
         {
@@ -153,6 +187,8 @@ namespace SnowRush.Game
             else _endlessCoins = null;
 
             Mode = endless != null ? ProfileStore.Profile.SelectedMode : GameMode.Descente;
+            var savedMap = MapCatalog.Get(ProfileStore.Profile.SelectedMap);
+            Map = MapPlayable(savedMap) ? savedMap : MapCatalog.Get(MapId.Alpes);
             _ready = true;
             if (coins != null) coins.EnsureBuilt(); // avant de cacher le décor de la Descente (pièces hors des obstacles)
             ApplyMode();
@@ -188,7 +224,7 @@ namespace SnowRush.Game
             if (!_ready) return;
             float dt = Time.deltaTime;
             PhaseTime += dt;
-            if (Mode == GameMode.Endless) FollowEndless();
+            if (OnGeneratedTrack) FollowEndless();
 
             switch (Phase)
             {
@@ -202,6 +238,7 @@ namespace SnowRush.Game
                     Score.Tick(dt, player.IsGrounded);
                     MaxSpeedKmh = Mathf.Max(MaxSpeedKmh, SpeedKmh);
                     if (Mode == GameMode.Endless) UpdateEndlessRun();
+                    else if (Map.GeneratedDescente) UpdateGeneratedDescente();
                     else if (DistanceDown() >= finishDistance) EnterFinished();
                     break;
 
@@ -252,6 +289,25 @@ namespace SnowRush.Game
             return true;
         }
 
+        /// <summary>
+        /// Choisit la carte (au menu seulement) : la piste de la carte est construite, le rider posé à son départ, la nuit
+        /// imposée sur NUIT ; le choix est gardé dans le profil. Faux si la carte n'est pas jouable dans cette scène.
+        /// </summary>
+        public bool SelectMap(MapId id)
+        {
+            if (!_ready) return false;
+            var map = MapCatalog.Get(id);
+            if (map.Id != id || !MapPlayable(map)) return false;
+            if (map == Map) return true;
+            if (Phase != GamePhase.Menu) return false;
+            Map = map;
+            ProfileStore.Profile.SelectedMap = id;
+            ProfileStore.Save();
+            ApplyMode();
+            HoldAtStart();
+            return true;
+        }
+
         /// <summary>Met la partie en pause (compte à rebours ou course) ou la reprend.</summary>
         public void SetPaused(bool paused)
         {
@@ -276,6 +332,7 @@ namespace SnowRush.Game
         private RunReport BuildReport(bool finished) => new RunReport
         {
             Mode = Mode,
+            Map = Map.Id,
             Finished = finished,
             Score = Score.Score,
             TimeBonus = TimeBonus,
@@ -292,7 +349,7 @@ namespace SnowRush.Game
             Backflips = Score.Backflips,
             Frontflips = Score.Frontflips,
             MaxSpeedKmh = MaxSpeedKmh,
-            Distance = finished && Mode == GameMode.Descente ? finishDistance : Distance,
+            Distance = finished && Mode == GameMode.Descente ? FinishDistance : Distance,
             DistancePoints = Score.DistancePoints,
         };
 
@@ -337,7 +394,10 @@ namespace SnowRush.Game
             SetPhase(GamePhase.Finished);
             _gameOverAt = -1f;
             if (Mode == GameMode.Descente)
-                TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, parTime - RunTime) * pointsPerSecondUnderPar));
+            {
+                float par = Map.GeneratedDescente ? Map.ParTime : parTime;
+                TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, par - RunTime) * pointsPerSecondUnderPar));
+            }
             LastReport = BuildReport(true);
             LastRewards = ProfileStore.Profile.ApplyRun(LastReport);
             ProfileStore.Save();
@@ -351,9 +411,10 @@ namespace SnowRush.Game
         private void HoldAtStart()
         {
             _furthestZ = EndlessTrack.StartZ;
+            _trackZ = EndlessTrack.StartZ;
             _gameOverAt = -1f;
             Lives = MaxLives;
-            if (Mode == GameMode.Endless) endless.ResetRun(); // piste du départ construite avant d'y poser le rider
+            if (OnGeneratedTrack) endless.ResetRun(); // piste du départ construite avant d'y poser le rider
             GetStart(out var position, out float heading);
             player.SetSpeedCap(_defaultSpeedCap);
             player.AutoRespawn = true;
@@ -365,7 +426,7 @@ namespace SnowRush.Game
 
         private void GetStart(out Vector3 position, out float heading)
         {
-            if (Mode == GameMode.Endless)
+            if (OnGeneratedTrack)
             {
                 position = endless.StartPosition;
                 heading = endless.StartHeading;
@@ -377,23 +438,43 @@ namespace SnowRush.Game
             }
         }
 
-        /// <summary>Montre la piste du mode choisi et cache l'autre ; règle le combo et la limite d'altitude.</summary>
+        /// <summary>
+        /// Montre la piste du mode et de la carte choisis et cache l'autre ; règle le combo, la limite d'altitude et la
+        /// nuit imposée par la carte.
+        /// </summary>
         private void ApplyMode()
         {
-            bool endlessMode = Mode == GameMode.Endless;
+            bool generated = OnGeneratedTrack;
             if (endless != null)
             {
-                endless.Visible = endlessMode;
-                endless.Streaming = endlessMode;
+                if (generated) ApplyCourse();
+                endless.Visible = generated;
+                endless.Streaming = generated;
             }
             if (descenteObjects != null)
             {
                 foreach (var go in descenteObjects)
-                    if (go != null && go != gameObject) go.SetActive(!endlessMode);
+                    if (go != null && go != gameObject) go.SetActive(!generated);
             }
-            Score.ComboLadder = endlessMode ? ScoreTracker.EndlessLadder : ScoreTracker.DescenteLadder;
-            // La piste Sans fin descend sans limite : la sortie de piste est surveillée ici (UpdateEndlessRun).
-            player.KillHeight = endlessMode ? float.NegativeInfinity : _defaultKillHeight;
+            Score.ComboLadder = Mode == GameMode.Endless ? ScoreTracker.EndlessLadder : ScoreTracker.DescenteLadder;
+            // La piste générée descend sans limite : la sortie de piste est surveillée ici (CheckOutOfBounds).
+            player.KillHeight = generated ? float.NegativeInfinity : _defaultKillHeight;
+            var cycle = DayNightCycle.Current;
+            if (cycle != null) cycle.ForceNight = Map.ForceNight;
+        }
+
+        /// <summary>Profil de piste de la carte ; Descente : parcours avec arrivée. Reconstruit seulement s'il change.</summary>
+        private void ApplyCourse()
+        {
+            bool finite = Mode == GameMode.Descente && Map.GeneratedDescente;
+            if (_courseSet && _courseMap == Map.Id && _courseFinite == finite) return;
+            var config = Map.Course != null ? Map.Course() : new EndlessCourseConfig();
+            if (finite) config.FinishZ = EndlessTrack.StartZ + Map.DescenteLength;
+            // ALPES : la graine réglée sur la piste (celle de la piste Sans fin d'origine).
+            endless.SetCourse(Map.Id == MapId.Alpes ? endless.DefaultSeed : Map.Seed, config);
+            _courseSet = true;
+            _courseMap = Map.Id;
+            _courseFinite = finite;
         }
 
         private void SetControls(bool enabledControls)
@@ -415,6 +496,7 @@ namespace SnowRush.Game
         private void FollowEndless()
         {
             float z = endless.LocalZ(player.transform.position);
+            _trackZ = z;
             endless.FocusZ = z;
             player.Simulation.TrackHeading = endless.Course.Heading(z);
         }
@@ -424,7 +506,7 @@ namespace SnowRush.Game
             Vector3 p = player.transform.position;
             float x = endless.LocalX(p), z = endless.LocalZ(p);
             var course = endless.Course;
-            // Vitesse plafond : 72 km/h au départ, jusqu'à 100 km/h avec la difficulté.
+            // Vitesse plafond : 72 km/h au départ, jusqu'à 100 km/h avec la difficulté (selon la carte).
             player.SetSpeedCap(course.SpeedCapKmh(Mathf.Max(z, 0f)) / 3.6f);
 
             if (!player.IsCrashed)
@@ -436,12 +518,30 @@ namespace SnowRush.Game
                     Score.OnDistance(z - _furthestZ);
                     _furthestZ = z;
                 }
-                bool outside = Mathf.Abs(x - course.CenterX(z)) > endlessOutOfBounds;
-                bool underground = p.y < endless.SurfacePoint(x, z).y - 12f;
-                if (outside || underground) player.Simulation.Crash(CrashReason.OutOfBounds);
+                CheckOutOfBounds(p, x, z);
             }
 
             if (_gameOverAt >= 0f && RunTime >= _gameOverAt) EnterFinished();
+        }
+
+        /// <summary>Descente d'une carte générée : vitesse plafond de la carte, sortie de piste, ligne d'arrivée.</summary>
+        private void UpdateGeneratedDescente()
+        {
+            Vector3 p = player.transform.position;
+            float x = endless.LocalX(p), z = endless.LocalZ(p);
+            player.SetSpeedCap(endless.Course.SpeedCapKmh(Mathf.Max(z, 0f)) / 3.6f);
+            if (!player.IsCrashed) CheckOutOfBounds(p, x, z);
+            if (z - EndlessTrack.StartZ >= FinishDistance) EnterFinished();
+        }
+
+        /// <summary>Trop loin de l'axe (la piste détaillée s'arrête) ou passé sous le terrain : chute, puis réapparition.</summary>
+        private void CheckOutOfBounds(Vector3 p, float x, float z)
+        {
+            var course = endless.Course;
+            float limit = Mathf.Min(endlessOutOfBounds, course.Config.MeshHalfWidth - 8f);
+            bool outside = Mathf.Abs(x - course.CenterX(z)) > limit;
+            bool underground = p.y < endless.SurfacePoint(x, z).y - 12f;
+            if (outside || underground) player.Simulation.Crash(CrashReason.OutOfBounds);
         }
 
         // ------------------------------------------------------------------ Événements du rider

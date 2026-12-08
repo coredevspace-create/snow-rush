@@ -18,7 +18,9 @@ namespace SnowRush.Level
     /// <item>relief lointain (vallée, collines, montagnes) en tronçons de 600 m à grandes mailles, sans collider ;</item>
     /// <item>le travail est étalé : quelques segments au plus par image, sauf autour du rider (jamais de trou sous lui).</item>
     /// </list>
-    /// Le jeu (<see cref="DescentGame"/>) active la piste en mode Sans fin et lui donne la position du rider.
+    /// Le jeu (<see cref="DescentGame"/>) active la piste en mode Sans fin, et pour la Descente des cartes générées
+    /// (FORÊT, NUIT) : il choisit le profil de la carte (<see cref="SetCourse"/>) et donne la position du rider. Un
+    /// parcours avec arrivée a son arche, et plus aucun obstacle ni pièce au-delà.
     /// Repère : la position de cet objet est l'origine du parcours (sa rotation et son échelle sont ignorées).
     /// </summary>
     [DefaultExecutionOrder(-45)]
@@ -55,6 +57,9 @@ namespace SnowRush.Level
         [SerializeField] private Material[] rockMaterials;
         [Tooltip("Mât d'éclairage modèle (inactif, avec FloodlightMast) : copié par paires le long de la piste. Vide : pas de mâts.")]
         [SerializeField] private GameObject floodlightTemplate;
+        [Tooltip("Arche d'arrivée des Descentes générées : mâts et banderole à damier.")]
+        [SerializeField] private Material finishPoleMaterial;
+        [SerializeField] private Material finishBannerMaterial;
 
         [Header("Performances")]
         [Tooltip("Les sapins plus petits que cette fraction de la hauteur de l'écran ne sont pas dessinés (0 = toujours). " +
@@ -75,7 +80,7 @@ namespace SnowRush.Level
         private bool _initialized;
         private bool _visible = true;
         private bool _pristine;
-        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot, _lightRoot;
+        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot, _lightRoot, _finishRoot;
 
         private readonly Dictionary<int, Section> _segments = new Dictionary<int, Section>();
         private readonly Stack<Section> _freeSegments = new Stack<Section>();
@@ -91,6 +96,12 @@ namespace SnowRush.Level
 
         /// <summary>Le parcours (fonction de hauteur, difficulté, contenu des segments).</summary>
         public EndlessCourse Course => _course ??= new EndlessCourse(seed);
+
+        /// <summary>Graine du parcours par défaut (carte ALPES).</summary>
+        public int DefaultSeed => seed;
+
+        /// <summary>Pièces du départ à l'arrivée (parcours avec arrivée) ; 0 sans arrivée.</summary>
+        public int CoinsOnCourse { get; private set; }
 
         /// <summary>Vrai : la piste se construit autour de <see cref="FocusZ"/> (mode Sans fin actif).</summary>
         public bool Streaming { get; set; }
@@ -131,6 +142,7 @@ namespace SnowRush.Level
                 _rockRoot.gameObject.SetActive(value);
                 _kickerRoot.gameObject.SetActive(value);
                 _lightRoot.gameObject.SetActive(value);
+                _finishRoot.gameObject.SetActive(value);
                 if (coins != null) coins.gameObject.SetActive(value);
             }
         }
@@ -182,6 +194,27 @@ namespace SnowRush.Level
         }
 
         /// <summary>
+        /// Change de parcours (carte, Descente avec arrivée ou Sans fin) : tout ce qui était construit est rendu aux
+        /// réserves ; la nouvelle piste se construit autour du départ au prochain <see cref="ResetRun"/>.
+        /// </summary>
+        public void SetCourse(int courseSeed, EndlessCourseConfig config)
+        {
+            Initialize();
+            var keys = new List<int>(_segments.Keys);
+            foreach (int k in keys) ReleaseSegment(k);
+            keys.Clear();
+            keys.AddRange(_chunks.Keys);
+            foreach (int k in keys) ReleaseChunk(k);
+            if (coins != null) coins.ReleaseAll();
+            _course = new EndlessCourse(courseSeed, config);
+            BuildGrids();
+            BuildFinish();
+            CoinsOnCourse = _course.CountCoins(CoinField.CoinsPerKicker);
+            _pristine = false;
+            FocusZ = StartZ;
+        }
+
+        /// <summary>
         /// Construit tout de suite la piste autour de <paramref name="localZ"/> (à appeler avant d'y téléporter le rider,
         /// par exemple pour une réapparition loin en arrière).
         /// </summary>
@@ -202,12 +235,9 @@ namespace SnowRush.Level
             _rockRoot = Child("Rochers");
             _kickerRoot = Child("Tremplins");
             _lightRoot = Child("Projecteurs");
-
-            var c = Course.Config;
-            int rows = Mathf.RoundToInt(c.SegmentLength / c.RowSpacing) + 1;
-            _segmentGrid = new Grid(Course.MeshColumns(), rows, c.RowSpacing, false);
-            int chunkRows = Mathf.RoundToInt(c.BackdropChunkLength / c.BackdropRowSpacing) + 1;
-            _chunkGrid = new Grid(Course.BackdropColumns(), chunkRows, c.BackdropRowSpacing, true);
+            _finishRoot = Child("Arrivée");
+            BuildGrids();
+            BuildFinish();
 
             int trees = treeMeshes != null ? treeMeshes.Length : 0;
             _treePools = new Pool[trees];
@@ -226,6 +256,62 @@ namespace SnowRush.Level
             _kickerPool = new Pool(CreateKicker);
             _lightPool = new Pool(CreateFloodlight);
             if (snowMaterial == null) Debug.LogWarning("[SnowRush] EndlessTrack : matériau de neige manquant.", this);
+        }
+
+        /// <summary>Grilles des segments et du relief (les colonnes dépendent de la largeur de la piste du parcours).</summary>
+        private void BuildGrids()
+        {
+            var c = Course.Config;
+            int rows = Mathf.RoundToInt(c.SegmentLength / c.RowSpacing) + 1;
+            _segmentGrid = new Grid(Course.MeshColumns(), rows, c.RowSpacing, false);
+            int chunkRows = Mathf.RoundToInt(c.BackdropChunkLength / c.BackdropRowSpacing) + 1;
+            _chunkGrid = new Grid(Course.BackdropColumns(), chunkRows, c.BackdropRowSpacing, true);
+        }
+
+        /// <summary>
+        /// Arche d'arrivée (parcours avec arrivée) : deux mâts rouges de part et d'autre de la zone praticable et une
+        /// banderole à damier, comme sur la Descente des Alpes. Sans collider : elle est au-dessus de la piste.
+        /// </summary>
+        private void BuildFinish()
+        {
+            for (int i = _finishRoot.childCount - 1; i >= 0; i--)
+            {
+                var child = _finishRoot.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child); else DestroyImmediate(child);
+            }
+            if (!Course.HasFinish) return;
+            var c = Course.Config;
+            float z = c.FinishZ, center = Course.CenterX(z), half = c.RideHalfWidth + 3f;
+            const float poleHeight = 9f;
+            Vector3 left = SurfacePoint(center - half, z), right = SurfacePoint(center + half, z);
+            foreach (var ground in new[] { left, right })
+            {
+                var pole = Primitive(PrimitiveType.Cylinder, "Mât d'arrivée", finishPoleMaterial);
+                pole.transform.position = ground + Vector3.up * (poleHeight * 0.5f - 0.5f);
+                pole.transform.localScale = new Vector3(0.45f, poleHeight * 0.5f, 0.45f);
+            }
+            var banner = Primitive(PrimitiveType.Cube, "Banderole d'arrivée", finishBannerMaterial);
+            Vector3 across = right - left;
+            banner.transform.SetPositionAndRotation(
+                (left + right) * 0.5f + Vector3.up * (poleHeight - 1.7f + Mathf.Abs(across.y) * 0.5f),
+                Quaternion.LookRotation(Vector3.Cross(new Vector3(across.x, 0f, across.z).normalized, Vector3.up), Vector3.up));
+            banner.transform.localScale = new Vector3(new Vector2(across.x, across.z).magnitude, 2.2f, 0.25f);
+        }
+
+        private GameObject Primitive(PrimitiveType type, string name, Material material)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            var col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                if (Application.isPlaying) Destroy(col); else DestroyImmediate(col);
+            }
+            go.transform.SetParent(_finishRoot, true);
+            var r = go.GetComponent<Renderer>();
+            if (material != null) r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.On;
+            return go;
         }
 
         private Transform Child(string name)
@@ -432,6 +518,10 @@ namespace SnowRush.Level
             var go = _lightPool.Acquire();
             float yaw = Course.Heading(l.Z) * Mathf.Rad2Deg + (l.Side < 0 ? 0f : 180f);
             go.transform.SetPositionAndRotation(SurfacePoint(l.X, l.Z) - Vector3.up * 0.15f, Quaternion.Euler(0f, yaw, 0f));
+            // Flaque réglée par le profil de la carte (piste plus ou moins large, mâts plus ou moins serrés).
+            var c = Course.Config;
+            var mast = go.GetComponent<FloodlightMast>();
+            if (mast != null) mast.Configure(new Vector3(c.LightReach, c.LightHeight, 0f), c.LightRange);
             go.SetActive(true);
             section.Items.Add(new Item { Pool = _lightPool, Go = go });
         }

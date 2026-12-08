@@ -113,8 +113,8 @@ namespace SnowRush.UI
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "fire", "Meilleur combo", "x" + Mathf.Max(1, report.MaxCombo),
                 UiTheme.Orange, null);
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "star", "Meilleure figure", bestTrick, UiTheme.Yellow, null);
-            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel",
-                UiFormat.Number(profile.BestScoreFor(report.Mode)), UiTheme.Green, null);
+            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel · " + MapCatalog.Get(report.Map).Name,
+                UiFormat.Number(profile.BestScoreFor(report.Map, report.Mode)), UiTheme.Green, null);
         }
 
         private static void Row(UiCanvas ui, Rect r, string icon, string label, string value, Color color, string note)

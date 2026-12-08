@@ -58,6 +58,8 @@ namespace SnowRush.Simulation
         public float ObstacleRampLength = 200f;
         public float MinObstaclesPerSegment = 0.8f;
         public float MaxObstaclesPerSegment = 4.6f;
+        /// <summary>Part des sapins parmi les obstacles de la piste (le reste : rochers).</summary>
+        public float TreeObstacleShare = 0.6f;
         /// <summary>Demi-largeur du couloir toujours libre (au départ, puis au maximum de difficulté).</summary>
         public float CorridorStartHalfWidth = 10f;
         public float CorridorEndHalfWidth = 5.5f;
@@ -77,6 +79,15 @@ namespace SnowRush.Simulation
         public int EdgeTreesPerSegment = 4;
         public float BankRocksPerSegment = 1.5f;
 
+        // ------------------------------------------------------------------ Arrivée
+        /// <summary>
+        /// Ligne d'arrivée (distance depuis l'origine du parcours) : la piste continue au-delà (on y freine), mais sans
+        /// obstacle, tremplin ni pièce à partir de <see cref="FinishClearance"/> m avant. 0 = parcours sans fin.
+        /// </summary>
+        public float FinishZ = 0f;
+        /// <summary>Longueur dégagée avant l'arrivée (m) : aucun obstacle ni réception de tremplin sur la ligne.</summary>
+        public float FinishClearance = 25f;
+
         // ------------------------------------------------------------------ Projecteurs
         /// <summary>Espacement des paires de mâts d'éclairage le long de la piste (0 = aucun mât).</summary>
         public float LightSpacing = 50f;
@@ -84,6 +95,14 @@ namespace SnowRush.Simulation
         public float LightEdgeOffset = 3.2f;
         /// <summary>Distance du premier mât depuis l'origine du parcours.</summary>
         public float LightStart = 45f;
+        /// <summary>
+        /// Flaques de lumière (rendu) : la lumière part d'un point situé à <see cref="LightReach"/> m du mât vers la piste,
+        /// à <see cref="LightHeight"/> m de haut, et porte à <see cref="LightRange"/> m. Plus la portée est grande par
+        /// rapport à l'espacement des mâts, moins il y a de pénombre entre deux paires.
+        /// </summary>
+        public float LightReach = 30f;
+        public float LightHeight = 22f;
+        public float LightRange = 45f;
 
         // ------------------------------------------------------------------ Relief lointain
         public float BackdropChunkLength = 600f;
@@ -231,6 +250,12 @@ namespace SnowRush.Simulation
         public int Seed { get; }
         public EndlessCourseConfig Config { get; }
         public float SegmentLength => Config.SegmentLength;
+
+        /// <summary>Vrai si le parcours a une arrivée (<see cref="EndlessCourseConfig.FinishZ"/>).</summary>
+        public bool HasFinish => Config.FinishZ > 0f;
+
+        /// <summary>Vrai si du contenu (obstacle, pièce, tremplin et sa réception) peut se trouver en <paramref name="z"/>.</summary>
+        public bool ContentAllowed(float z) => !HasFinish || z < Config.FinishZ - Config.FinishClearance;
 
         // ------------------------------------------------------------------ Difficulté
 
@@ -513,7 +538,7 @@ namespace SnowRush.Simulation
             float width = 4.5f + height;
             float limit = c.RideHalfWidth - width * 0.5f - 2f;
             float center = CenterX(z);
-            kicker = new EndlessKicker
+            var k = new EndlessKicker
             {
                 X = SimMath.Clamp(CorridorX(z), center - limit, center + limit),
                 Z = z,
@@ -522,7 +547,29 @@ namespace SnowRush.Simulation
                 Height = height,
                 Heading = MathF.Atan(CorridorSlope(z)),
             };
+            // Parcours avec arrivée : la réception d'un tremplin ne déborde jamais sur la ligne.
+            if (!ContentAllowed(k.ZoneEnd)) return false;
+            kicker = k;
             return true;
+        }
+
+        /// <summary>
+        /// Nombre de pièces du départ jusqu'à l'arrivée (parcours avec arrivée) : pièces au sol, plus
+        /// <paramref name="coinsPerKicker"/> par tremplin (celles de la rampe et du saut, posées par le jeu).
+        /// </summary>
+        public int CountCoins(int coinsPerKicker, EndlessSegment scratch = null)
+        {
+            if (!HasFinish) return 0;
+            scratch ??= new EndlessSegment();
+            int total = 0;
+            int last = SegmentIndex(Config.FinishZ, Config.SegmentLength);
+            for (int i = 0; i <= last; i++)
+            {
+                Generate(i, scratch);
+                total += scratch.Coins.Count;
+                if (scratch.HasKicker) total += coinsPerKicker;
+            }
+            return total;
         }
 
         /// <summary>Remplit <paramref name="output"/> avec le contenu du segment (toujours le même pour un même indice).</summary>
@@ -598,7 +645,7 @@ namespace SnowRush.Simulation
             {
                 var o = new EndlessObstacle
                 {
-                    Kind = rnd.Next01() < 0.6f ? EndlessObstacleKind.Tree : EndlessObstacleKind.Rock,
+                    Kind = rnd.Next01() < c.TreeObstacleShare ? EndlessObstacleKind.Tree : EndlessObstacleKind.Rock,
                     Z = rnd.Range(start + 2f, end - 2f),
                     Yaw = rnd.Range(0f, 360f),
                     Variant = rnd.Next(1024),
@@ -609,6 +656,7 @@ namespace SnowRush.Simulation
                 SizeObstacle(ref o, ref rnd, onBank: false);
                 o.X = CenterX(o.Z) + rnd.Range(-c.RideHalfWidth + 1.5f, c.RideHalfWidth - 1.5f);
 
+                if (!ContentAllowed(o.Z)) continue;
                 if (BlocksKicker(kickers, o.X, o.Z, o.Radius)) continue;
                 if (MathF.Abs(o.X - CorridorX(o.Z)) < CorridorHalfWidth(o.Z) + o.Radius) continue;
                 if (TooClose(output.Obstacles, o.X, o.Z, o.Radius, 4f)) continue;
@@ -706,8 +754,9 @@ namespace SnowRush.Simulation
             }
         }
 
-        private static void TryAddCoin(EndlessSegment output, float x, float z)
+        private void TryAddCoin(EndlessSegment output, float x, float z)
         {
+            if (!ContentAllowed(z)) return;
             foreach (var o in output.Obstacles)
             {
                 float dx = o.X - x, dz = o.Z - z, r = o.Radius + 1.5f;

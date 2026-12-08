@@ -91,6 +91,8 @@ namespace SnowRush.Simulation
     public struct RunReport
     {
         public GameMode Mode;
+        /// <summary>Carte jouée (records à part pour chaque carte).</summary>
+        public MapId Map;
         /// <summary>Descente : ligne d'arrivée franchie. Sans fin : partie allée à son terme (plus de vies).</summary>
         public bool Finished;
         public int Score;
@@ -157,11 +159,27 @@ namespace SnowRush.Simulation
             new AchievementDef { Id = "coins1000", Name = "Trésor", Description = "Ramasser 1 000 pièces au total", Icon = "coin", Gems = 15, Target = 1000, Progress = p => p.TotalCoins },
             new AchievementDef { Id = "clean_run", Name = "Sans faute", Description = "Terminer une descente sans chute", Icon = "check_circle", Gems = 10, Target = 1, Progress = p => p.CleanRuns },
             new AchievementDef { Id = "speed100", Name = "Fusée", Description = "Atteindre 100 km/h", Icon = "speed", Gems = 5, Target = 100, Progress = p => (int)p.BestSpeedKmh },
-            new AchievementDef { Id = "score25k", Name = "Grand score", Description = "Marquer 25 000 points en une descente", Icon = "trophy", Gems = 15, Target = 25000, Progress = p => p.BestScore },
+            new AchievementDef { Id = "score25k", Name = "Grand score", Description = "Marquer 25 000 points en une descente", Icon = "trophy", Gems = 15, Target = 25000, Progress = p => p.BestDescenteScoreAllMaps },
             new AchievementDef { Id = "runs10", Name = "Pisteur", Description = "Terminer 10 descentes", Icon = "finish", Gems = 10, Target = 10, Progress = p => p.RunsFinished },
             new AchievementDef { Id = "level5", Name = "Habitué", Description = "Atteindre le niveau 5", Icon = "medal", Gems = 10, Target = 5, Progress = p => p.Level },
-            new AchievementDef { Id = "endless3k", Name = "Longue route", Description = "Parcourir 3 km d'une traite en mode Sans fin", Icon = "all_inclusive", Gems = 15, Target = 3000, Progress = p => (int)p.BestEndlessDistance },
+            new AchievementDef { Id = "endless3k", Name = "Longue route", Description = "Parcourir 3 km d'une traite en mode Sans fin", Icon = "all_inclusive", Gems = 15, Target = 3000, Progress = p => (int)p.BestEndlessDistanceAllMaps },
         };
+    }
+
+    /// <summary>Records d'une carte dans un mode (cartes autres qu'ALPES, dont les records sont les champs historiques du profil).</summary>
+    [Serializable]
+    public sealed class MapRecord
+    {
+        /// <summary><see cref="MapId"/>.</summary>
+        public int Map;
+        /// <summary><see cref="GameMode"/>.</summary>
+        public int Mode;
+        public int BestScore;
+        /// <summary>Descente : meilleur temps jusqu'à l'arrivée (s), 0 si jamais terminée.</summary>
+        public float BestTime;
+        /// <summary>Sans fin : plus longue distance (m).</summary>
+        public float BestDistance;
+        public int Runs;
     }
 
     /// <summary>
@@ -183,13 +201,16 @@ namespace SnowRush.Simulation
         public List<string> UnlockedAchievements = new List<string>();
 
         // Records et statistiques.
-        /// <summary>Meilleur score en mode Descente.</summary>
+        /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
         public int BestScore;
+        /// <summary>Meilleur temps de la Descente (carte ALPES).</summary>
         public float BestTime;
-        /// <summary>Meilleur score en mode Sans fin.</summary>
+        /// <summary>Meilleur score en mode Sans fin (carte ALPES).</summary>
         public int BestEndlessScore;
-        /// <summary>Plus longue distance (m) parcourue en une partie Sans fin.</summary>
+        /// <summary>Plus longue distance (m) parcourue en une partie Sans fin (carte ALPES).</summary>
         public float BestEndlessDistance;
+        /// <summary>Records des autres cartes, par carte et par mode.</summary>
+        public List<MapRecord> MapRecords = new List<MapRecord>();
         public int EndlessRuns;
         public int BestCombo;
         public int BestTrickPoints;
@@ -218,6 +239,8 @@ namespace SnowRush.Simulation
         public int Mode;
         /// <summary>Jour / nuit (<see cref="TimeOfDayMode"/>) : 0 = selon l'heure du téléphone, 1 = jour, 2 = nuit.</summary>
         public int TimeOfDay;
+        /// <summary>Dernière carte choisie (<see cref="MapId"/>).</summary>
+        public int Map;
 
         public GameMode SelectedMode
         {
@@ -231,8 +254,77 @@ namespace SnowRush.Simulation
             set => TimeOfDay = (int)value;
         }
 
-        /// <summary>Record de score du mode demandé.</summary>
-        public int BestScoreFor(GameMode mode) => mode == GameMode.Endless ? BestEndlessScore : BestScore;
+        /// <summary>Carte choisie (ALPES si la carte enregistrée n'est pas jouable).</summary>
+        public MapId SelectedMap
+        {
+            get => MapCatalog.Playable(Map).Id;
+            set => Map = (int)value;
+        }
+
+        /// <summary>Record de score d'une carte dans un mode.</summary>
+        public int BestScoreFor(MapId map, GameMode mode)
+        {
+            if (map == MapId.Alpes) return mode == GameMode.Endless ? BestEndlessScore : BestScore;
+            var r = FindRecord(map, mode);
+            return r != null ? r.BestScore : 0;
+        }
+
+        /// <summary>Meilleur temps de la Descente d'une carte (0 si jamais terminée).</summary>
+        public float BestTimeFor(MapId map)
+        {
+            if (map == MapId.Alpes) return BestTime;
+            var r = FindRecord(map, GameMode.Descente);
+            return r != null ? r.BestTime : 0f;
+        }
+
+        /// <summary>Plus longue distance en Sans fin sur une carte (m).</summary>
+        public float BestDistanceFor(MapId map)
+        {
+            if (map == MapId.Alpes) return BestEndlessDistance;
+            var r = FindRecord(map, GameMode.Endless);
+            return r != null ? r.BestDistance : 0f;
+        }
+
+        /// <summary>Meilleur score en Descente, toutes cartes confondues.</summary>
+        public int BestDescenteScoreAllMaps
+        {
+            get
+            {
+                int best = BestScore;
+                foreach (var r in MapRecords)
+                    if (r.Mode == (int)GameMode.Descente) best = Math.Max(best, r.BestScore);
+                return best;
+            }
+        }
+
+        /// <summary>Plus longue distance en Sans fin, toutes cartes confondues (m).</summary>
+        public float BestEndlessDistanceAllMaps
+        {
+            get
+            {
+                float best = BestEndlessDistance;
+                foreach (var r in MapRecords)
+                    if (r.Mode == (int)GameMode.Endless) best = Math.Max(best, r.BestDistance);
+                return best;
+            }
+        }
+
+        private MapRecord FindRecord(MapId map, GameMode mode)
+        {
+            if (MapRecords == null) return null;
+            foreach (var r in MapRecords)
+                if (r.Map == (int)map && r.Mode == (int)mode) return r;
+            return null;
+        }
+
+        private MapRecord RecordFor(MapId map, GameMode mode)
+        {
+            var r = FindRecord(map, mode);
+            if (r != null) return r;
+            r = new MapRecord { Map = (int)map, Mode = (int)mode };
+            MapRecords.Add(r);
+            return r;
+        }
 
         public int Level => Levels.LevelFromXp(Xp);
 
@@ -246,6 +338,15 @@ namespace SnowRush.Simulation
             OwnedBoards ??= new List<string>();
             OwnedRiders ??= new List<string>();
             UnlockedAchievements ??= new List<string>();
+            MapRecords ??= new List<MapRecord>();
+            MapRecords.RemoveAll(r => r == null || r.Map == (int)MapId.Alpes || !Enum.IsDefined(typeof(MapId), r.Map)
+                                      || (r.Mode != (int)GameMode.Descente && r.Mode != (int)GameMode.Endless));
+            foreach (var r in MapRecords)
+            {
+                r.BestScore = Math.Max(0, r.BestScore);
+                r.BestTime = Math.Max(0f, r.BestTime);
+                r.BestDistance = Math.Max(0f, r.BestDistance);
+            }
             BestTrickName ??= "";
             Name = string.IsNullOrWhiteSpace(Name) ? "Rider" : Name.Trim();
             if (!OwnedBoards.Contains(BoardCatalog.DefaultBoard)) OwnedBoards.Add(BoardCatalog.DefaultBoard);
@@ -256,6 +357,7 @@ namespace SnowRush.Simulation
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
             if (TimeOfDay < 0 || TimeOfDay > (int)TimeOfDayMode.Night) TimeOfDay = (int)TimeOfDayMode.Auto;
+            Map = (int)MapCatalog.Playable(Map).Id;
             BestEndlessDistance = Math.Max(0f, BestEndlessDistance);
             // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
             if (Quality < -1) Quality = -1;
@@ -329,33 +431,48 @@ namespace SnowRush.Simulation
             {
                 // Sans fin : records à part ; pas d'arrivée, donc ni temps ni « descente terminée ».
                 EndlessRuns++;
-                if (run.Score > BestEndlessScore)
+                int bestScore = BestScoreFor(run.Map, GameMode.Endless);
+                float bestDistance = BestDistanceFor(run.Map);
+                bool newScore = run.Score > bestScore, newDistance = run.Distance > bestDistance;
+                if (newScore) rewards.NewBestScore = bestScore > 0 || run.Score > 0;
+                if (newDistance) rewards.NewBestDistance = bestDistance > 0f;
+                if (run.Map == MapId.Alpes)
                 {
-                    rewards.NewBestScore = BestEndlessScore > 0 || run.Score > 0;
-                    BestEndlessScore = run.Score;
+                    if (newScore) BestEndlessScore = run.Score;
+                    if (newDistance) BestEndlessDistance = run.Distance;
                 }
-                if (run.Distance > BestEndlessDistance)
+                else
                 {
-                    rewards.NewBestDistance = BestEndlessDistance > 0f;
-                    BestEndlessDistance = run.Distance;
+                    var r = RecordFor(run.Map, GameMode.Endless);
+                    r.Runs++;
+                    if (newScore) r.BestScore = run.Score;
+                    if (newDistance) r.BestDistance = run.Distance;
                 }
             }
             else
             {
+                int bestScore = BestScoreFor(run.Map, GameMode.Descente);
+                float bestTime = BestTimeFor(run.Map);
+                bool newScore = run.Score > bestScore;
+                bool newTime = run.Finished && (bestTime <= 0f || run.Time < bestTime);
                 if (run.Finished)
                 {
                     RunsFinished++;
                     if (run.Crashes == 0) CleanRuns++;
-                    if (BestTime <= 0f || run.Time < BestTime)
-                    {
-                        rewards.NewBestTime = true;
-                        BestTime = run.Time;
-                    }
                 }
-                if (run.Score > BestScore)
+                if (newTime) rewards.NewBestTime = true;
+                if (newScore) rewards.NewBestScore = bestScore > 0 || run.Score > 0;
+                if (run.Map == MapId.Alpes)
                 {
-                    rewards.NewBestScore = BestScore > 0 || run.Score > 0;
-                    BestScore = run.Score;
+                    if (newTime) BestTime = run.Time;
+                    if (newScore) BestScore = run.Score;
+                }
+                else
+                {
+                    var r = RecordFor(run.Map, GameMode.Descente);
+                    r.Runs++;
+                    if (newTime) r.BestTime = run.Time;
+                    if (newScore) r.BestScore = run.Score;
                 }
             }
             if (run.MaxCombo > BestCombo)
