@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Carte vue de dessus d'une portion de la piste du mode Sans fin (sans Unity), pour régler la génération.
+    Commande : voir Program.cs (dotnet run, projet Tools/CoursePreview, puis : carte.png 0 1500).
+    Arguments : fichier PNG, début et fin (m depuis le départ), [pixels par mètre = 2], [graine = 20261208].
+    Les sources de la simulation sont celles du projet Unity (aucune copie).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/SnowRush/Scripts/Simulation/**/*.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

@@ -90,6 +90,8 @@ namespace SnowRush.Simulation
     /// <summary>Bilan d'une descente, fourni par le mode de jeu.</summary>
     public struct RunReport
     {
+        public GameMode Mode;
+        /// <summary>Descente : ligne d'arrivée franchie. Sans fin : partie allée à son terme (plus de vies).</summary>
         public bool Finished;
         public int Score;
         public int TimeBonus;
@@ -107,6 +109,8 @@ namespace SnowRush.Simulation
         public int Frontflips;
         public float MaxSpeedKmh;
         public float Distance;
+        /// <summary>Points rapportés par la distance (mode Sans fin).</summary>
+        public int DistancePoints;
     }
 
     /// <summary>Ce que la descente a rapporté (affiché sur l'écran de fin).</summary>
@@ -117,9 +121,12 @@ namespace SnowRush.Simulation
         public int LevelAfter;
         public int CoinsGained;
         public int GemsGained;
+        /// <summary>Record de score du mode joué (Descente ou Sans fin).</summary>
         public bool NewBestScore;
         public bool NewBestTime;
         public bool NewBestCombo;
+        /// <summary>Plus longue distance du mode Sans fin.</summary>
+        public bool NewBestDistance;
         public readonly List<AchievementDef> NewAchievements = new List<AchievementDef>();
         public bool LevelUp => LevelAfter > LevelBefore;
     }
@@ -153,6 +160,7 @@ namespace SnowRush.Simulation
             new AchievementDef { Id = "score25k", Name = "Grand score", Description = "Marquer 25 000 points en une descente", Icon = "trophy", Gems = 15, Target = 25000, Progress = p => p.BestScore },
             new AchievementDef { Id = "runs10", Name = "Pisteur", Description = "Terminer 10 descentes", Icon = "finish", Gems = 10, Target = 10, Progress = p => p.RunsFinished },
             new AchievementDef { Id = "level5", Name = "Habitué", Description = "Atteindre le niveau 5", Icon = "medal", Gems = 10, Target = 5, Progress = p => p.Level },
+            new AchievementDef { Id = "endless3k", Name = "Longue route", Description = "Parcourir 3 km d'une traite en mode Sans fin", Icon = "all_inclusive", Gems = 15, Target = 3000, Progress = p => (int)p.BestEndlessDistance },
         };
     }
 
@@ -175,8 +183,14 @@ namespace SnowRush.Simulation
         public List<string> UnlockedAchievements = new List<string>();
 
         // Records et statistiques.
+        /// <summary>Meilleur score en mode Descente.</summary>
         public int BestScore;
         public float BestTime;
+        /// <summary>Meilleur score en mode Sans fin.</summary>
+        public int BestEndlessScore;
+        /// <summary>Plus longue distance (m) parcourue en une partie Sans fin.</summary>
+        public float BestEndlessDistance;
+        public int EndlessRuns;
         public int BestCombo;
         public int BestTrickPoints;
         public string BestTrickName = "";
@@ -200,6 +214,17 @@ namespace SnowRush.Simulation
         public bool ShowFps;
         /// <summary>Distance de la caméra : 0 = normale, 1 = proche, 2 = large.</summary>
         public int CameraView;
+        /// <summary>Dernier mode choisi (<see cref="GameMode"/>), proposé au menu.</summary>
+        public int Mode;
+
+        public GameMode SelectedMode
+        {
+            get => Mode == (int)GameMode.Endless ? GameMode.Endless : GameMode.Descente;
+            set => Mode = (int)value;
+        }
+
+        /// <summary>Record de score du mode demandé.</summary>
+        public int BestScoreFor(GameMode mode) => mode == GameMode.Endless ? BestEndlessScore : BestScore;
 
         public int Level => Levels.LevelFromXp(Xp);
 
@@ -221,6 +246,8 @@ namespace SnowRush.Simulation
             if (RiderCatalog.Find(EquippedRider) == null || !OwnedRiders.Contains(EquippedRider)) EquippedRider = RiderCatalog.DefaultRider;
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
+            if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
+            BestEndlessDistance = Math.Max(0f, BestEndlessDistance);
             // Les anciennes versions enregistraient l'indice d'un niveau Unity (jusqu'à 5) : ramené à 0..2.
             if (Quality < -1) Quality = -1;
             if (Quality > 2) Quality = 2;
@@ -289,20 +316,38 @@ namespace SnowRush.Simulation
             var rewards = new RunRewards { LevelBefore = Level };
 
             Runs++;
-            if (run.Finished)
+            if (run.Mode == GameMode.Endless)
             {
-                RunsFinished++;
-                if (run.Crashes == 0) CleanRuns++;
-                if (BestTime <= 0f || run.Time < BestTime)
+                // Sans fin : records à part ; pas d'arrivée, donc ni temps ni « descente terminée ».
+                EndlessRuns++;
+                if (run.Score > BestEndlessScore)
                 {
-                    rewards.NewBestTime = true;
-                    BestTime = run.Time;
+                    rewards.NewBestScore = BestEndlessScore > 0 || run.Score > 0;
+                    BestEndlessScore = run.Score;
+                }
+                if (run.Distance > BestEndlessDistance)
+                {
+                    rewards.NewBestDistance = BestEndlessDistance > 0f;
+                    BestEndlessDistance = run.Distance;
                 }
             }
-            if (run.Score > BestScore)
+            else
             {
-                rewards.NewBestScore = BestScore > 0 || run.Score > 0;
-                BestScore = run.Score;
+                if (run.Finished)
+                {
+                    RunsFinished++;
+                    if (run.Crashes == 0) CleanRuns++;
+                    if (BestTime <= 0f || run.Time < BestTime)
+                    {
+                        rewards.NewBestTime = true;
+                        BestTime = run.Time;
+                    }
+                }
+                if (run.Score > BestScore)
+                {
+                    rewards.NewBestScore = BestScore > 0 || run.Score > 0;
+                    BestScore = run.Score;
+                }
             }
             if (run.MaxCombo > BestCombo)
             {

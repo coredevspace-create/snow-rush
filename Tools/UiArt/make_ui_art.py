@@ -42,6 +42,7 @@ ICONS = {
     "snowboard": "e513", "timer": "e425", "bolt": "ea0b", "tune": "e429", "volume": "e050", "info": "e88e",
     "back": "e5c4", "finish": "f06e", "fire": "e80e", "trending": "e8e5", "gift": "e8b1", "unlock": "e898",
     "restart": "f053", "vibration": "e62d", "goggles": "e8f4",
+    "favorite": "e87d", "heart_broken": "eac2", "all_inclusive": "eb3d",
 }
 for name, code in ICONS.items():
     add(f"{OUT_UI}/Icons/ico_{name}.png", 128, 128,

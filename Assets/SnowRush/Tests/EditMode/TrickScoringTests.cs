@@ -156,6 +156,70 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void EndlessLadder_Goes1_2_3_5_10()
+        {
+            var score = new ScoreTracker { ComboLadder = ScoreTracker.EndlessLadder };
+            Assert.AreEqual(1, score.Combo);
+            Assert.AreEqual(2, score.NextCombo);
+            var seen = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 6; i++)
+            {
+                var award = score.OnLanding(Jump(spin: 180), false).Value;
+                seen.Add(award.Combo);
+            }
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 5, 10, 10 }, seen, "multiplicateur appliqué à chaque figure");
+            Assert.AreEqual(10, score.Combo);
+            Assert.AreEqual(10, score.PeakCombo);
+
+            score.OnCrash();
+            Assert.AreEqual(1, score.Combo, "une chute fait retomber à x1");
+            score.OnLanding(Jump(), false);
+            score.OnLanding(Jump(), false);
+            Assert.AreEqual(3, score.Combo);
+            score.OnLanding(Jump(quality: LandingQuality.Sloppy), false);
+            Assert.AreEqual(1, score.Combo, "une réception ratée aussi");
+            Assert.AreEqual(10, score.PeakCombo, "le record de combo reste acquis");
+
+            score.Reset();
+            Assert.AreEqual(1, score.Combo);
+            Assert.AreEqual(1, score.PeakCombo);
+            CollectionAssert.AreEqual(ScoreTracker.EndlessLadder, score.ComboLadder, "Reset garde l'échelle");
+        }
+
+        [Test]
+        public void ChangingLadder_ResetsTheCombo()
+        {
+            var score = new ScoreTracker();
+            score.OnLanding(Jump(), false);
+            score.OnLanding(Jump(), false);
+            Assert.AreEqual(3, score.Combo);
+            score.ComboLadder = ScoreTracker.EndlessLadder;
+            Assert.AreEqual(1, score.Combo);
+            score.ComboLadder = null;
+            CollectionAssert.AreEqual(ScoreTracker.DescenteLadder, score.ComboLadder, "échelle vide → Descente");
+        }
+
+        [Test]
+        public void Distance_ScoresOnePointPerMeter_TimesCombo()
+        {
+            var score = new ScoreTracker { ComboLadder = ScoreTracker.EndlessLadder };
+            Assert.AreEqual(0, score.OnDistance(0.6f));
+            Assert.AreEqual(1, score.OnDistance(0.6f), "les fractions de mètre s'additionnent");
+            Assert.AreEqual(0, score.OnDistance(-5f), "reculer ne fait rien perdre ni gagner");
+            Assert.AreEqual(10, score.OnDistance(10f));
+            int before = score.Score;
+
+            score.OnLanding(Jump(), false);
+            score.OnLanding(Jump(), false);
+            score.OnLanding(Jump(), false);
+            Assert.AreEqual(5, score.Combo);
+            int tricks = score.Score - before;
+            Assert.AreEqual(100, score.OnDistance(20f), "x5 : 20 m = 100 points");
+            Assert.AreEqual(before + tricks + 100, score.Score);
+            Assert.AreEqual(111, score.DistancePoints);
+        }
+
+        [Test]
         public void Coins_AndBonus_AddToScore()
         {
             var score = new ScoreTracker();

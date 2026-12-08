@@ -10,6 +10,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
    - `dotnet build Tools/RuntimeCompileCheck` (scripts du jeu) ;
    - `dotnet test Tools/SimulationTests` (physique, score, progression) ;
    - `dotnet test Tools/UiTests` (géométrie du rendu uGUI de l'interface) ;
+   - `dotnet run --project Tools/CoursePreview -- carte.png 0 1500` (carte de la piste du mode Sans fin, à regarder) ;
    - les scripts Editor ne sont compilables qu'avec les DLL de Unity (vérification faite dans le bac à sable de la session).
 3. Reprendre à la première ligne non cochée de « Suite prévue », en bas de ce fichier.
 4. Règles : petits commits poussés sur `nuit/2026-12-08`, ce journal mis à jour à chaque commit, rien de faux
@@ -42,6 +43,7 @@ La branche `claude/admiring-cerf-g1crs1` n'a pas été touchée.
 | 4 | Animations : cinq grabs, culbute à la chute, déséquilibre après une réception ratée | Étape C1 ci-dessous | « À tester » 10 |
 | 5 | Riders sélectionnables : quatre tenues, bonnet, sac à dos, déblocage avec les pièces | Étape C3 ci-dessous | « À tester » 11 |
 | 6 | Interface rendue par un Canvas uGUI à la place de l'IMGUI (IMGUI gardé en secours) | Étape D ci-dessous | « À tester » 12 |
+| 7 | Mode Sans fin (1/3) : génération de la piste, combo x1/x2/x3/x5/x10, records Sans fin | Étape E ci-dessous | rien encore (logique seule, testée) |
 
 ### Étape A1-A3 : caméra et vitesse
 
@@ -190,6 +192,37 @@ ajouts de cette nuit :
     option, elles sont converties par le code ;
   - l'IMGUI reste disponible (secours) tant que le rendu uGUI n'a pas été validé sur téléphone.
 
+### Étape E : mode Sans fin (en cours)
+
+- **E1 fait — génération de la piste** (`Simulation/EndlessCourse.cs`, code pur, 17 tests dans
+  `Tests/EditMode/EndlessCourseTests.cs`) :
+  - une seule fonction de hauteur, continue et lisse : les segments (50 m) l'échantillonnent sur les mêmes colonnes,
+    donc deux segments voisins partagent exactement leurs sommets (**aucun trou**) et les normales sont calculées sur la
+    fonction elle-même (**aucune couture de lumière**). La pente est l'intégrale exacte d'une pente qui varie en douceur
+    (**aucune cassure**) : départ adouci (≈ 4°), puis 12° → 19° avec la distance, et une lente alternance de passages
+    raides et doux ; rouleaux et bruit comme la Descente ; berges en cuvette, puis collines et montagnes au loin ;
+  - virages de plus en plus marqués (axe sinueux, jamais plus de 25° par rapport à la pente) ;
+  - **difficulté** = 1 − exp(−distance / 2 500 m) : niveau 1 → 10, vitesse plafond 72 → 100 km/h, obstacles de 0,8 à
+    4,6 par segment (aucun avant 150 m), tremplins de 1,4 m à 3,6 m de haut, couloir libre de 20 m → 11 m de large ;
+  - un **couloir sinueux reste toujours libre** d'obstacles (testé sur 20 km) ; les tremplins sont posés dessus, jamais
+    deux à la suite, le premier à 100-130 m ; leur élan et leur réception sont dégagés ; lignes de pièces le long du
+    couloir, trois pièces sur l'élan de chaque tremplin ; forêt, sapins de lisière et rochers sur les berges ;
+  - tout dépend de la graine et du numéro du segment : un segment recréé est identique (pooling sans surprise).
+  - **Combo du mode Sans fin** : échelle x1 → x2 → x3 → x5 → x10 (`ScoreTracker.EndlessLadder`, la Descente garde
+    x1 → x10) ; chaque mètre parcouru rapporte 1 point × combo (`OnDistance`).
+  - **Profil** : records à part pour le mode Sans fin (score, plus longue distance, nombre de parties), mode choisi
+    mémorisé, succès « Longue route » (3 km d'une traite). Icônes cœur, cœur brisé et infini ajoutées (Material Icons).
+  - Outil `Tools/CoursePreview` : carte vue de dessus d'une portion de piste (PNG) pour régler la génération.
+- **Décisions** :
+  - la piste Sans fin est placée dans la **même scène**, loin de la Descente (x = 7 000 m, au-delà de la distance
+    d'affichage) : pas de chargement de scène, mêmes réglages de rendu, même rider ;
+  - **pas d'origine flottante** : à 20 km de descente, la précision des flottants reste de l'ordre du millimètre
+    (largement suffisant ; une partie dure rarement plus de 10 km) ;
+  - **fin de partie à la troisième chute** (3 vies), pour une partie plus longue qu'une chute unique ;
+  - le combo multiplie les figures et les points de distance, pas les pièces (10 points, comme en Descente).
+- **Reste à faire** : E2 piste dans Unity (segments recyclés, pooling des sapins, rochers, tremplins et pièces,
+  relief lointain), E3 boucle de jeu et interface (vies, niveau, records, carte SANS FIN débloquée), E4 scène et tests.
+
 ## À tester en priorité dans Unity
 
 1. **Caméra** (Play, JOUER) : le rider doit être vu de dos, assez grand, ses pieds vers le bas de l'écran.
@@ -279,5 +312,9 @@ ajouts de cette nuit :
 - [x] C Rider : animations (chute, réception, grabs), 4 riders sélectionnables (tenues, bonnet, sac à dos)
 - [x] D Interface uGUI : Canvas maillé à la place de l'IMGUI (IMGUI en secours), logique et affichage séparés
 - [ ] E Mode Sans fin par segments, pooling, difficulté progressive, combo x1/x2/x3/x5/x10
+  - [x] E1 génération pure de la piste, combo x1/x2/x3/x5/x10, records (tests)
+  - [ ] E2 piste dans Unity : `Level/EndlessTrack.cs` (segments recyclés, pools, relief lointain), `CoinField` par groupes
+  - [ ] E3 boucle de jeu (`DescentGame` : mode, 3 vies, vitesse, cap) et interface (carte SANS FIN, HUD, résultats, records)
+  - [ ] E4 génération de la scène (`PlaygroundSceneBuilder`), vérifications, journal
 - [ ] F Maps Forêt et Nuit, cycle jour/nuit (Auto / Toujours jour / Toujours nuit)
 - [ ] G Sons générés, optimisation, nettoyage, documentation

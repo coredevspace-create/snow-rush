@@ -26,6 +26,58 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void ApplyRun_Endless_KeepsItsOwnRecords()
+        {
+            var profile = new PlayerProfile();
+            profile.ApplyRun(Run(score: 9000, time: 80f));
+            int finishedBefore = profile.RunsFinished;
+
+            var endless = new RunReport
+            {
+                Mode = GameMode.Endless, Finished = true, Score = 15000, Coins = 30, Time = 200f, MaxCombo = 10,
+                Crashes = 3, Distance = 3200f, MaxSpeedKmh = 95f,
+            };
+            var rewards = profile.ApplyRun(endless);
+
+            Assert.AreEqual(9000, profile.BestScore, "le record de la Descente ne change pas");
+            Assert.AreEqual(80f, profile.BestTime);
+            Assert.AreEqual(finishedBefore, profile.RunsFinished, "une partie Sans fin n'est pas une descente terminée");
+            Assert.AreEqual(15000, profile.BestEndlessScore);
+            Assert.AreEqual(3200f, profile.BestEndlessDistance);
+            Assert.AreEqual(1, profile.EndlessRuns);
+            Assert.AreEqual(15000, profile.BestScoreFor(GameMode.Endless));
+            Assert.AreEqual(9000, profile.BestScoreFor(GameMode.Descente));
+            Assert.IsTrue(rewards.NewBestScore);
+            Assert.IsFalse(rewards.NewBestTime);
+            Assert.AreEqual(10, profile.BestCombo, "les records de figures et de combo sont communs");
+            Assert.AreEqual(50 + 150, rewards.XpGained);
+            Assert.AreEqual(30 + 15000 / 250, rewards.CoinsGained);
+            Assert.IsTrue(profile.UnlockedAchievements.Contains("endless3k"), "succès Longue route (3 km)");
+
+            var shorter = endless;
+            shorter.Score = 4000;
+            shorter.Distance = 900f;
+            var second = profile.ApplyRun(shorter);
+            Assert.IsFalse(second.NewBestScore);
+            Assert.IsFalse(second.NewBestDistance);
+            Assert.AreEqual(3200f, profile.BestEndlessDistance);
+            shorter.Distance = 4000f;
+            Assert.IsTrue(profile.ApplyRun(shorter).NewBestDistance);
+        }
+
+        [Test]
+        public void SelectedMode_IsSavedAndSanitized()
+        {
+            var profile = new PlayerProfile();
+            Assert.AreEqual(GameMode.Descente, profile.SelectedMode);
+            profile.SelectedMode = GameMode.Endless;
+            Assert.AreEqual(1, profile.Mode);
+            profile.Mode = 42;
+            profile.Sanitize();
+            Assert.AreEqual(GameMode.Descente, profile.SelectedMode);
+        }
+
+        [Test]
         public void ApplyRun_RecordsBestsAndGivesRewards()
         {
             var profile = new PlayerProfile();
