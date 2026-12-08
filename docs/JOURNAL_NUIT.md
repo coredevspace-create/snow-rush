@@ -27,8 +27,19 @@ Le détail est dans « Fait, commit par commit » (un numéro de commit par lign
 
 ### 2. À tester en premier, dans cet ordre
 
-Avant tout : `git pull`, ouvrir le projet dans Unity, puis **Snow Rush → Setup → 2. Générer la scène d'essai** (la
-scène n'est pas versionnée : sans cette commande, rien de nouveau n'apparaît). Ensuite :
+Avant tout, **passer sur la branche de la nuit** : le travail est sur `nuit/2026-12-08`, pas sur votre branche
+`claude/admiring-cerf-g1crs1` (laissée intacte) ; un simple `git pull` sur votre branche n'apporte donc rien.
+
+1. Arrêter le mode Play dans Unity.
+2. Dans un terminal, dans le dossier du projet : `git fetch origin` puis `git checkout nuit/2026-12-08`
+   (GitHub Desktop : *Fetch origin*, puis *Current branch* → `nuit/2026-12-08`).
+3. Revenir dans Unity et attendre la fin de la compilation.
+4. **Snow Rush → Setup → 2. Générer la scène d'essai (Phase 1)** : la scène n'est pas versionnée, sans cette commande
+   les nouveaux objets n'apparaissent pas.
+
+Bonne version si : sur l'accueil, la carte du mode affiche « CARTE ALPES » à côté de « MODE » ; PARAMÈTRES contient
+« Jour / nuit » et « Volume des sons » ; la hiérarchie contient `TrackDecor`, `Floodlights`, `DayNight`, `GameAudio`
+et `EndlessTrack`. Ensuite :
 
 1. **Sensation de jeu** : Play → JOUER en Descente sur ALPES. Caméra, vitesse vers 80-88 km/h, chute dans un sapin
    (« À tester » 1 à 4). C'est ce qui change le plus le ressenti.
