@@ -8,14 +8,13 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
 
 - **Temps 1 : fait.** La liste des 25 images à générer a été donnée à l'utilisateur : noms exacts, usages, formats et
   prompts. Elle est rangée dans [`Assets/SnowRush/Art/Incoming/README.md`](../Assets/SnowRush/Art/Incoming/README.md).
-- **Images reçues : 20 sur 25.** L'utilisateur les a envoyées dans la conversation ; elles sont rangées telles
-  quelles (`.webp` ou `.jpg`, octets d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste.
-  Icônes, coffres et planches ont déjà un vrai fond transparent ; les fonds font 1344 × 756, les cartes FREERIDE et
-  SNOWPARK 1152 × 864.
-- **Manquent encore 5 images** : `ui_logo`, `ui_bg_menu_day`, `ui_bg_menu_night`, `ui_mode_endless`,
-  `ui_mode_descent`. L'utilisateur a demandé d'**attendre ces 5 images avant de commencer** le Temps 2.
+- **Images reçues : 25 sur 25.** Envoyées dans la conversation, rangées telles quelles (`.webp` ou `.jpg`, octets
+  d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste. Icônes, coffres, planches et logo ont un
+  vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
+  Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
+- **Temps 2 commencé** (autonomie totale).
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
-  « Décisions »). À appliquer au début du Temps 2.
+  « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
   arrivé dans `Assets/SnowRush/Art/Incoming/` (images envoyées dans la conversation : les y ranger sous leur nom),
   puis suivre le « Plan du Temps 2 » ci-dessous. Une image manquante est remplacée par une version provisoire propre,
@@ -104,7 +103,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | # | Commit | Contenu |
 |---|---|---|
 | 1 | `a5b4d2e` | Temps 1 : branche créée, journal de la nuit 1 archivé, liste des 25 images et dossier de dépôt |
-| 2 | (ce commit) | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
+| 2 | `c54a8fa` | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
+| 3 | (ce commit) | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
 
 ## Décisions
 
