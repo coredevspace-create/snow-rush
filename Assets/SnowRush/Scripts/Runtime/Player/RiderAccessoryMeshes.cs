@@ -154,13 +154,18 @@ namespace SnowRush.Player
                         }
                         else
                         {
-                            Vector3 du = point(u + e, v) - point(u - e, v);
-                            Vector3 dv = point(u, Mathf.Min(1f, v + e)) - point(u, Mathf.Max(0f, v - e));
-                            n = Vector3.Cross(du, dv).normalized;
+                            // Dérivées, et non simples différences : sur le revers du bonnet (bande de quelques
+                            // millimètres), le produit des différences valait ~1e-7, sous le seuil de
+                            // Vector3.normalized (1e-5), qui rendait alors des normales nulles. URP les normalise
+                            // par pixel : NaN, que le bloom étalait sur tout l'écran (aperçu de Braise tout blanc).
+                            float v0 = Mathf.Max(0f, v - e), v1 = Mathf.Min(1f, v + e);
+                            Vector3 du = (point(u + e, v) - point(u - e, v)) / (2f * e);
+                            Vector3 dv = (point(u, v1) - point(u, v0)) / (v1 - v0);
+                            n = Vector3.Cross(du, dv);
                             if (reverse) n = -n;
                         }
                         _vertices.Add(p);
-                        _normals.Add(n);
+                        _normals.Add(UnitNormal(n, p));
                         _uvs.Add(new Vector2(u * uvScale.x, v * uvScale.y));
                     }
                 }
@@ -234,6 +239,20 @@ namespace SnowRush.Player
             }
 
             private static float Abs(Vector3 v) => Mathf.Abs(v.x) + Mathf.Abs(v.y) + Mathf.Abs(v.z);
+
+            /// <summary>
+            /// Normale unitaire, sans le seuil de <see cref="Vector3.normalized"/> (qui rend zéro sous 1e-5) ; si elle
+            /// est vraiment nulle ou invalide : direction depuis le centre de l'accessoire, sinon le haut.
+            /// Une normale nulle donne des NaN dans l'éclairage d'URP.
+            /// </summary>
+            internal static Vector3 UnitNormal(Vector3 n, Vector3 position)
+            {
+                double length = Math.Sqrt((double)n.x * n.x + (double)n.y * n.y + (double)n.z * n.z);
+                if (length > 1e-12 && !double.IsInfinity(length)) return n / (float)length;
+                double radial = Math.Sqrt((double)position.x * position.x + (double)position.y * position.y + (double)position.z * position.z);
+                if (radial > 1e-12 && !double.IsInfinity(radial)) return position / (float)radial;
+                return Vector3.up;
+            }
 
             /// <summary>Coordonnées le long d'une face : arrondi (pas angulaires réguliers), partie plate, arrondi.</summary>
             private static float[] Axis(float half, float inner, float radius, int steps)

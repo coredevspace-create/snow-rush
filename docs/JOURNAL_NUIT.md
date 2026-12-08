@@ -13,7 +13,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
 - **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
-  pas notre code). Suivant : P1b, puis P1c, P1d.
+  pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée). Suivant : P1b (rider visible la nuit,
+  qui éclairera aussi l'aperçu de nuit), puis P1d.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -107,7 +108,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 2 | `c54a8fa` | 20 images reçues rangées dans le dossier de dépôt ; noms des riders prévus |
 | 3 | `719c271` | 5 dernières images (logo, fonds du menu, cartes Sans fin et Descente) |
 | 4 | `c8040ad` | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
-| 5 | (ce commit) | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
+| 5 | `2da0a00` | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
+| 6 | (ce commit) | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -192,6 +194,25 @@ sans fin ; la sortie de piste y est surveillée par le jeu.
 **S'il gêne** (facultatif, non vérifié ici) : mettre Unity à jour vers le dernier correctif 6.6, ou essayer de
 décocher Edit > Project Settings > Editor > Asset Pipeline > « Parallel Import » (imports un peu plus lents).
 
+## P1c : aperçu de Braise tout blanc
+
+**Ce n'était pas un réglage d'exposition.** La capture montre un écran blanc avec un vignettage, et une seule forme
+noire : une bande courbe, à la place du revers du bonnet de Braise. Braise est le seul rider qui porte le bonnet.
+
+**Cause** : les normales du revers du bonnet étaient toutes nulles (203 sur 203). Elles étaient calculées par
+différences sur une bande de quelques millimètres ; leur produit valait environ 1e-7, sous le seuil de
+`Vector3.normalized` (1e-5), qui rend alors un vecteur nul. URP normalise la normale à chaque pixel : 0/0 donne un
+NaN. Le bloom remplace ce NaN par sa valeur maximale (65 472) et l'étale sur tout l'écran : tout devient blanc, sauf
+les pixels NaN eux-mêmes, qui restent noirs (la bande du revers).
+
+**Correction** : dérivées au lieu de simples différences, et normalisation sans seuil, avec un repli si la normale
+est vraiment nulle (`RiderAccessoryMeshes`). Recalcul hors Unity : 0 normale invalide. Les autres maillages faits par
+code ont été relus : aucun autre calcul de normale de ce type. Test Unity ajouté (`AccessoryMeshTests` : bonnet et
+sac à dos n'ont que des normales unitaires).
+
+L'éclairage de l'aperçu de nuit (rider sombre sur fond sombre) est traité avec P1b : la lumière qui suit le rider
+sert aussi dans les menus.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -228,6 +249,9 @@ décocher Edit > Project Settings > Editor > Asset Pipeline > « Parallel Import
    le collider n'a pas été trouvé.
 4. Réglage : dans `Assets/SnowRush/Settings/Gameplay/SnowboardPhysics_Default`, « Respawn Immunity » doit valoir 1,5.
    S'il vaut 0, le mettre à 1,5.
+
+**P1c, aperçu de Braise** : Personnalisation > Riders > Braise, de jour puis de nuit (Paramètres > Jour / nuit) :
+le rider s'affiche normalement, avec son bonnet rouge, sans écran blanc. Test Runner : `AccessoryMeshTests` vert.
 
 **P1e, erreur de la Console** : cliquer sur l'erreur « BeginImportAsyncTask… » et vérifier que sa pile d'appels ne
 cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
