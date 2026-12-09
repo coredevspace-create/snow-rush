@@ -96,6 +96,13 @@ namespace SnowRush.UI
         /// <summary>Rotation du rider sur lui-même dans les menus (degrés, aperçu qu'on fait tourner au doigt) ; 0 = de face.</summary>
         float PreviewYaw { set; }
         ShowcaseView Showcase { set; }
+        /// <summary>
+        /// Fond illustré derrière le rider dans les menus (image de Resources/UI) ; null : le décor 3D (en course,
+        /// écran de fin).
+        /// </summary>
+        string Backdrop { set; }
+        /// <summary>Le décor est de nuit (réglage Jour / nuit, heure réelle, carte NUIT).</summary>
+        bool IsNight { get; }
         /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité, jour/nuit...).</summary>
         void ApplySettings();
         /// <summary>Moment de la journée affiché par le décor (« jour », « crépuscule », « nuit », « aube ») ; null sans cycle.</summary>

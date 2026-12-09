@@ -63,6 +63,20 @@ namespace SnowRush.UI
 
         private bool ShowcasePage => Page == MenuPage.Customize || Page == MenuPage.Shop;
 
+        /// <summary>
+        /// Fond illustré derrière le rider : la boutique et la personnalisation ont leur pièce du chalet ; l'accueil et
+        /// les autres pages du menu, la montagne de jour ou de nuit (comme l'éclairage du rider).
+        /// </summary>
+        public static string BackdropOf(MenuPage page, IGameSession s)
+        {
+            switch (page)
+            {
+                case MenuPage.Shop: return "bg_shop";
+                case MenuPage.Customize: return "bg_customize";
+                default: return s.IsNight ? "bg_menu_night" : "bg_menu_day";
+            }
+        }
+
         public void Draw(UiCanvas ui, IGameSession s)
         {
             if (s.Phase != _lastPhase) OnPhaseChanged(ui, s);
@@ -74,16 +88,19 @@ namespace SnowRush.UI
             {
                 case SessionPhase.Menu:
                     s.Showcase = ShowcasePage ? ShowcaseView.Customize : ShowcaseView.Menu;
+                    s.Backdrop = BackdropOf(Page, s);
                     DrawMenuPage(ui, s);
                     s.PreviewYaw = ShowcasePage ? Turntable.Yaw : 0f;
                     break;
                 case SessionPhase.Countdown:
                 case SessionPhase.Running:
                     s.Showcase = ShowcaseView.None;
+                    s.Backdrop = null;
                     _hud.Draw(ui, s, this);
                     break;
                 case SessionPhase.Finished:
                     s.Showcase = ShowcaseView.None;
+                    s.Backdrop = null;
                     _results.Draw(ui, s, this);
                     break;
             }

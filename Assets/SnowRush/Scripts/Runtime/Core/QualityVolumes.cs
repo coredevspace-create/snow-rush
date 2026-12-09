@@ -17,6 +17,7 @@ namespace SnowRush.Core
         [SerializeField] private GameObject[] nightVolumes = new GameObject[0];
 
         private bool _night;
+        private bool _suspended;
 
         /// <summary>Ambiance de nuit (volumes de nuit, s'il y en a).</summary>
         public bool Night
@@ -26,6 +27,21 @@ namespace SnowRush.Core
             {
                 if (_night == value) return;
                 _night = value;
+                if (isActiveAndEnabled) Apply(GraphicsQuality.Current);
+            }
+        }
+
+        /// <summary>
+        /// Post-traitement coupé (aucun volume allumé) : la vitrine des menus montre un fond illustré, qui doit garder
+        /// ses vraies couleurs (le tonemapping et l'étalonnage le terniraient).
+        /// </summary>
+        public bool Suspended
+        {
+            get => _suspended;
+            set
+            {
+                if (_suspended == value) return;
+                _suspended = value;
                 if (isActiveAndEnabled) Apply(GraphicsQuality.Current);
             }
         }
@@ -41,8 +57,8 @@ namespace SnowRush.Core
         private void Apply(int tier)
         {
             bool night = _night && HasAny(nightVolumes);
-            Activate(volumes, night ? -1 : tier);
-            Activate(nightVolumes, night ? tier : -1);
+            Activate(volumes, night || _suspended ? -1 : tier);
+            Activate(nightVolumes, night && !_suspended ? tier : -1);
         }
 
         /// <summary>Allume l'objet du niveau <paramref name="tier"/> (aucun si -1) et éteint les autres.</summary>

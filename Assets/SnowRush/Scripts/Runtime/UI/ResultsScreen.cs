@@ -31,7 +31,9 @@ namespace SnowRush.UI
             var profile = s.Profile;
             var safe = ui.Safe;
 
-            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), UiCanvas.WithAlpha(UiTheme.Dim, appear));
+            // Fond de l'arrivée (arche, chalet), en fondu sur la vue de la course, assombri pour la lecture.
+            ui.Image(new Rect(0f, 0f, ui.W, ui.H), "bg_results", UiCanvas.WithAlpha(Color.white, appear), UiFit.Cover);
+            ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.01f, 0.03f, 0.08f, 0.42f * appear));
             UiKit.EdgeShade(ui, new Rect(0f, 0f, ui.W, 260f), false, new Color(0.02f, 0.05f, 0.13f, 0f));
 
             ui.Image(new Rect(safe.x + 26f, safe.y + 8f, 300f, 184f), "logo", UiCanvas.WithAlpha(Color.white, appear), UiFit.Contain);

@@ -17,9 +17,9 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus), P1d
   (BOUTIQUE et PERSONNALISATION séparées, en trois commits : logique, vignettes, puis les deux écrans avec le rider
   qu'on fait tourner au doigt), images 1/3 (les 25 images préparées pour le jeu, réglages d'import mobile, CREDITS ;
-  logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés). Suivant :
-  images 2/3 (fonds de l'accueil, de la boutique et de la personnalisation derrière le rider 3D, fond de l'écran de
-  fin), puis P2 et P3.
+  logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés), images 2/3
+  (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
+  fin). Suivant : images 3/3 (icônes illustrées restantes), puis P2 et P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -119,7 +119,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 8 | `03b5072` | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
 | 9 | `5abf7fa` | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
 | 10 | `23c6b85` | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
-| 11 | (ce commit) | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
+| 11 | `80365ff` | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
+| 12 | (ce commit) | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -375,6 +376,34 @@ SNOWPARK et FREERIDE (BIENTÔT, grisées avec cadenas), planches Gold Rush, Écl
 planche 3D). `make_ui_art.py` ne dessine plus ce que les images remplacent (sinon le relancer les écraserait).
 Restent pour la suite : fonds d'écran (images 2/3), coffres, cadeau, missions, trophée et fond des récompenses (P2).
 
+## Images 2/3 : fonds derrière le rider 3D
+
+Dans les menus, le rider reste **le vrai rider 3D** (tenue, planche, rotation au doigt) ; derrière lui, l'image
+illustrée remplace le décor 3D :
+
+| Page | Image | Point d'appui (pieds du rider) |
+|---|---|---|
+| Accueil et autres pages du menu, de jour | `bg_menu_day` | la neige au premier plan, au centre |
+| Les mêmes, de nuit (réglage Jour / nuit, heure réelle) | `bg_menu_night` | idem |
+| BOUTIQUE | `bg_shop` | le plancher du chalet, devant le comptoir |
+| PERSONNALISATION | `bg_customize` | l'estrade, à gauche de la grille |
+| Écran de fin (Descente et Sans fin) | `bg_results` | (fond de l'interface, pas de rider) |
+
+**Comment** (`Camera/ShowcaseBackdrop.cs`, shader `Resources/Shaders/ShowcaseBackdrop.shader`) :
+
+- l'image est une plaque attachée à la caméra, loin derrière le rider, à la taille exacte du champ de vision ;
+  cadrée en remplissage (comme `UiFit.Cover`), puis glissée (et grossie de 20 % au plus pour l'estrade) pour que son
+  point d'appui tombe sous la planche, où qu'elle soit à l'écran (les pages vitrines décalent le rider à gauche) ;
+- la caméra ne rend plus que le calque du rider (`RiderLighting.RiderLayer`, déjà utilisé par sa lumière) et ne
+  dessine plus le ciel : le décor 3D, invisible, ne coûte plus rien dans les menus ;
+- une ombre douce, dans le plan de la planche, pose le rider sur le sol de l'image ;
+- le post-traitement est coupé pendant ce temps (`QualityVolumes.Suspended`) : l'image garde ses couleurs
+  (le tonemapping ACES et l'exposition de la nuit la terniraient) ;
+- tout est rétabli dès qu'on lance une course (et à l'écran de fin, où l'on voit l'arrivée en 3D, sous
+  `bg_results` en fondu, assombri pour la lecture des chiffres).
+
+Sans le shader, un avertissement est écrit dans la Console et les menus gardent le décor 3D (rien ne casse).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -438,6 +467,22 @@ Restent pour la suite : fonds d'écran (images 2/3), coffres, cadeau, missions, 
   on n'accorde pas d'adjectif avec eux.
 - **P1d, monnaie insuffisante** : le bouton ACHETER reste touchable et dit combien il manque (« Il te manque 50
   pièces : ramasse-les en descente »), sans pression ni minuterie.
+- **Images 2/3, fonds derrière le vrai rider 3D** plutôt qu'un portrait : le rider reste celui qu'on habille et qu'on
+  fait tourner. L'image se cale sur ses pieds (point d'appui de chaque fond) au lieu de l'inverse : le cadrage de la
+  caméra, réglé pour l'interface, ne bouge pas.
+- **Images 2/3, la caméra ne voit que le rider pendant les menus** : calque déjà utilisé par sa lumière (aucun calque
+  ni objet à changer). Gain : le décor 3D n'est plus dessiné dans les menus (batterie, chauffe).
+- **Images 2/3, plaque dessinée avec les objets transparents** (file 2501, profondeur écrite et testée) et caméra sur
+  fond uni : en file « Background », le ciel d'URP (dessiné après les objets opaques là où rien n'a été dessiné) et la
+  profondeur préparée à l'avance (depth priming) l'auraient recouverte ou écartée.
+- **Images 2/3, post-traitement coupé derrière l'image** : les fonds sont déjà étalonnés ; ACES les assombrissait et
+  désaturait. Le rider perd l'étalonnage dans les menus seulement (à vérifier : voir « À tester »).
+- **Images 2/3, fond de nuit choisi comme l'éclairage du rider** (`DayNightCycle.IsNight`) : un rider éclairé de nuit
+  devant un fond de jour (ou l'inverse) se verrait.
+- **Images 2/3, toutes les pages du menu ont un fond** (pas seulement l'accueil) : même décor sous les panneaux, et
+  le décor 3D n'est jamais dessiné pour rien.
+- **Images 2/3, écran de fin** : `bg_results` en fondu par-dessus l'arrivée en 3D, voile bleu nuit à 42 % pour que
+  les chiffres restent lisibles (vérifié sur les aperçus, Descente et Sans fin).
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -509,6 +554,23 @@ cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
 4. Boutique > Snowboards : Gold Rush, Éclair et Minuit avec leurs nouveaux dessins ; en les essayant, la planche 3D
    montre le même dessin, ses liserés le long des bords (nez de la planche = haut du dessin).
 5. Console : aucun message « Image d'interface introuvable ».
+
+**Images 2/3, fonds derrière le rider** :
+
+1. Accueil, de jour : la montagne illustrée derrière le rider, qui se tient debout sur la neige du premier plan,
+   avec une ombre douce sous la planche. Aucun décor 3D (piste, sapins, ciel) ne doit apparaître autour.
+2. Paramètres > Jour / nuit : Nuit → fond de nuit (aurore, lune) ; Jour → fond de jour.
+3. BOUTIQUE : le chalet, le rider debout devant le comptoir ; PERSONNALISATION : le rider sur l'estrade, à gauche de
+   la grille. En le faisant tourner, le rider reste posé, l'ombre tourne avec la planche. Si les pieds ne tombent
+   pas sur l'estrade, me le dire (réglage : `FramingOf` dans `ShowcaseBackdrop.cs`, point d'appui en fraction de
+   l'image depuis le coin haut gauche).
+4. JOUER : la piste 3D, le ciel et le post-traitement reviennent dès le compte à rebours. Écran de fin : l'image de
+   l'arrivée apparaît en fondu, les chiffres restent lisibles. MENU : de nouveau le fond illustré.
+5. Couleurs du rider dans les menus : sans post-traitement, il peut paraître un peu plus clair qu'avant. S'il est
+   trop clair, me le dire (la lumière de vitrine de `RiderLighting` se règle).
+6. Console : aucun « Shader du fond des menus introuvable » ni « Fond des menus introuvable ».
+7. Hiérarchie, pendant le menu : la caméra porte un composant `ShowcaseBackdrop` et deux enfants « Fond des menus »
+   et « Ombre du rider (menus) », éteints pendant la course.
 
 ## Bloqué
 

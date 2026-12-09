@@ -52,6 +52,7 @@ namespace SnowRush.UI
         private int _crashSerial;
         private TrickAward _lastTrick;
         private ShowcaseView _showcase = (ShowcaseView)(-1);
+        private ShowcaseBackdrop _backdrop;
         private float _previewYawTarget, _previewYaw;
         private bool _previewYawApplied;
         private Transform _rigTransform;
@@ -325,6 +326,23 @@ namespace SnowRush.UI
                 else cameraController.SetShowcaseFraming(new Vector3(3.1f * facing, 1.35f, 1.2f), 0f);
             }
         }
+
+        public string Backdrop
+        {
+            set
+            {
+                if (_backdrop == null)
+                {
+                    if (string.IsNullOrEmpty(value) || cameraController == null || game == null || game.Player == null) return;
+                    var rig = game.Player.GetComponentInChildren<RiderRig>();
+                    _backdrop = ShowcaseBackdrop.For(cameraController.GetComponent<Camera>(), rig);
+                    if (_backdrop == null) return;
+                }
+                _backdrop.Show(value);
+            }
+        }
+
+        public bool IsNight => dayNight != null && dayNight.IsNight;
 
         public void ApplySettings()
         {
