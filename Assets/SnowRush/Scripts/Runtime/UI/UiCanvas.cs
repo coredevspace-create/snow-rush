@@ -38,6 +38,8 @@ namespace SnowRush.UI
         Record,
         /// <summary>« Presque ! » (record manqué de peu).</summary>
         Almost,
+        /// <summary>Passage d'un écran à l'autre (rideau).</summary>
+        Swipe,
     }
 
     /// <summary>Effet de lisibilité d'un texte posé sur la neige ou sur une image.</summary>

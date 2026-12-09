@@ -90,8 +90,10 @@ DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → l
   menus (`RiderCameraController.Showcase` : le rider de face derrière les menus) et à la planche du rider ; il
   implémente `IGameSession`, la seule chose que les écrans voient du jeu.
 - `FrontEnd` choisit l'écran selon la phase et la page : `MenuScreens` (menu principal, modes, cartes, records,
-  succès, paramètres, crédits), `CustomizeScreen`, `HudScreen` (HUD, compte à rebours, pause), `ResultsScreen` ;
-  plus les fenêtres « bientôt » et les messages. Widgets communs et couleurs : `UiKit`, `UiTheme` ; nombres, distances
+  succès, paramètres, crédits), `CustomizeScreen`, `ShopScreen`, `RewardsScreen` (cadeaux), `MissionsScreen`,
+  `RoadScreen`, `CollectionScreen`, `HudScreen` (HUD, compte à rebours, pause), `ResultsScreen` ; plus le plein écran
+  des récompenses (`RewardOverlay`), les fenêtres « bientôt », les messages et le rideau de passage d'un écran à
+  l'autre (`ScreenWipe` : la page change quand il couvre l'écran). Widgets communs et couleurs : `UiKit`, `UiTheme` ; nombres, distances
   et temps à la française : `UiFormat` ; paragraphes : `UiTextWrap`. Les deux derniers gardent leurs textes en cache
   (l'interface est redessinée à chaque image : une valeur qui ne change pas ne recrée rien pour le ramasse-miettes).
 - Logique et affichage sont séparés : la logique (partie, profil, achats, score) est dans `DescentGame` et la

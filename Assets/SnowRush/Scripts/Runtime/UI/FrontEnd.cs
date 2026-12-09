@@ -74,6 +74,13 @@ namespace SnowRush.UI
         private ShopTab _shopTab = ShopTab.Offers;
         private string _shopFocus;
 
+        /// <summary>Rideau de passage entre deux écrans ; la page demandée s'affiche quand il couvre l'écran.</summary>
+        private readonly ScreenWipe _wipe = new ScreenWipe();
+        private bool _pendingNav;
+        private MenuPage _pendingPage;
+        private ShopTab _pendingShopTab;
+        private string _pendingShopFocus;
+
         /// <summary>Aperçu 3D du rider qu'on fait tourner au doigt (boutique et personnalisation).</summary>
         public ShowcaseTurntable Turntable { get; } = new ShowcaseTurntable();
 
@@ -100,10 +107,17 @@ namespace SnowRush.UI
         public void Draw(UiCanvas ui, IGameSession s)
         {
             if (s.Phase != _lastPhase) OnPhaseChanged(ui, s);
+            if (_wipe.Update(ui.DeltaTime) && _pendingNav)
+            {
+                // Le rideau couvre l'écran : la page change derrière lui.
+                _pendingNav = false;
+                Switch(_pendingPage, s, _pendingShopTab, _pendingShopFocus);
+            }
             PageTime += ui.DeltaTime;
 
             bool modal = _modalTitle != null;
-            ui.InputEnabled = !modal && !Rewards.Active;
+            bool passing = _wipe.Active;
+            ui.InputEnabled = !modal && !Rewards.Active && !passing;
             switch (s.Phase)
             {
                 case SessionPhase.Menu:
@@ -126,11 +140,12 @@ namespace SnowRush.UI
                     _results.Draw(ui, s, this);
                     break;
             }
-            ui.InputEnabled = !modal;
+            ui.InputEnabled = !modal && !passing;
             if (s.Phase == SessionPhase.Menu) Rewards.Draw(ui, s);
             ui.InputEnabled = true;
 
             if (modal) DrawModal(ui, s);
+            _wipe.Draw(ui);
             DrawToast(ui);
             if (s.Profile.ShowFps)
                 ui.Text(new Rect(ui.Safe.center.x - 100f, ui.Safe.yMax - 44f, 200f, 40f), Mathf.RoundToInt(s.Fps) + " FPS", 28f,
@@ -141,6 +156,12 @@ namespace SnowRush.UI
         {
             var previous = _lastPhase;
             _lastPhase = s.Phase;
+            _pendingNav = false;
+            // Départ d'une course (JOUER, REJOUER) et retour au menu : la bande part de l'écran couvert et cache la coupe
+            // de caméra. Pas à l'arrivée : l'écran de fin a sa propre entrée (« ARRIVÉE ! »).
+            if (s.Phase == SessionPhase.Countdown && (int)previous >= 0) _wipe.Start(true, true);
+            else if (s.Phase == SessionPhase.Menu && (int)previous >= 0) _wipe.Start(false, true);
+            else _wipe.Stop();
             if (s.Phase == SessionPhase.Countdown) _hud.Reset(s);
             if (s.Phase == SessionPhase.Finished) _results.Reset();
             if (s.Phase != SessionPhase.Menu) Rewards.Hide();
@@ -178,7 +199,31 @@ namespace SnowRush.UI
 
         // ------------------------------------------------------------------ Navigation
 
+        /// <summary>
+        /// Va sur une page du menu. Au menu, le rideau passe d'abord : la page change quand il couvre l'écran (sortie de
+        /// l'ancienne page sous la bande, entrée de la nouvelle derrière elle).
+        /// </summary>
         public void Navigate(MenuPage page, IGameSession s)
+        {
+            if (page == (_pendingNav ? _pendingPage : Page)) return;
+            if (_lastPhase != SessionPhase.Menu)
+            {
+                Switch(page, s, _shopTab, _shopFocus);
+                return;
+            }
+            // Le rideau arrive déjà : il suffit de changer de destination ; sinon, un nouveau passage.
+            if (!_wipe.Covering) _wipe.Start(Depth(page) >= Depth(Page), false);
+            _pendingNav = true;
+            _pendingPage = page;
+            _pendingShopTab = _shopTab;
+            _pendingShopFocus = _shopFocus;
+        }
+
+        /// <summary>Profondeur d'une page (accueil 0, pages 1, sous-pages 2) : le rideau avance ou revient.</summary>
+        private static int Depth(MenuPage page)
+            => page == MenuPage.Main ? 0 : page == MenuPage.Credits || page == MenuPage.Collection ? 2 : 1;
+
+        private void Switch(MenuPage page, IGameSession s, ShopTab shopTab, string shopFocus)
         {
             if (page == Page) return;
             if (page == MenuPage.Settings) _returnPage = Page == MenuPage.Credits ? _returnPage : Page;
@@ -190,7 +235,7 @@ namespace SnowRush.UI
                 Turntable.Reset();
             }
             if (page == MenuPage.Customize) _customize.Open(s);
-            if (page == MenuPage.Shop) _shop.Open(s, _shopTab, _shopFocus);
+            if (page == MenuPage.Shop) _shop.Open(s, shopTab, shopFocus);
             if (page == MenuPage.Road) _road.Open();
             Page = page;
             PageTime = 0f;

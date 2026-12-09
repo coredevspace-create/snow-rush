@@ -24,8 +24,9 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   calendrier de 7 jours ; 3. missions et multiplicateur permanent ; 4. route des sommets ; 5. collection et sets ;
   6. « jus » (sons des récompenses, NOUVEAU RECORD, « PRESQUE ! », montée de niveau). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) sont arrivées avec les étapes 2 à 4.
-- **Prochaine étape : P3** (identité visuelle, animations d'écran, décor, sons, optimisation mobile), puis le bilan
-  final.
+- **P3 en cours**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
+  2. identité et animations d'entrée et de sortie des écrans (rideau aux couleurs du jeu : fait) ; 3. caméra et
+  vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface) ; puis le bilan final.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -137,7 +138,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 20 | `c99aede` | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
 | 21 | `e5c2c22` | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
 | 22 | `12a4322` | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
-| 23 | (ce commit) | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
+| 23 | `54ce967` | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
+| 24 | (ce commit) | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -627,6 +629,26 @@ défilent, cartes qui pulsent, pastilles rouges (CADEAUX, MISSIONS, ROUTE, PERSO
 **Bannières** (`UiKit.Banner`) : titre et valeur réduits si besoin pour rester sur le coup de pinceau (ruban étroit
 d'un écran 4:3). En 4:3, l'étiquette « NIVEAU SUPÉRIEUR ! » ne chevauche plus l'XP (le niveau est dans le badge).
 
+## P3 : identité, animations d'écran, décor, sons, optimisation
+
+**uGUI à la place de l'IMGUI** : déjà fait la nuit dernière (étape D), vérifié : tout est dessiné par le Canvas uGUI
+(`UguiCanvas`) ; l'IMGUI ne reste qu'en secours, à choisir à la main dans l'inspecteur de `GameUi` (`Ui Renderer`),
+jamais par défaut.
+
+### 1 : passage d'un écran à l'autre (`UI/ScreenWipe.cs`)
+
+- Entre deux pages du menu, une large bande bleu nuit inclinée balaie l'écran : bande bleue et deux bandes jaunes
+  devant, lignes de vitesse et logo SNOW RUSH dedans, deux liserés glace derrière. L'ancienne page part sous la bande
+  (sortie) ; la page change à l'image où la bande couvre tout l'écran (0,13 s) ; la nouvelle apparaît derrière elle
+  (entrée, avec ses propres animations). 0,28 s en tout : elle accélère en entrant, freine en sortant.
+- Sens : de droite à gauche quand on avance (accueil → page → sous-page), de gauche à droite quand on revient.
+- Départ d'une course (JOUER, REJOUER, recommencer) et retour au menu : la bande part de l'écran déjà couvert, le logo
+  reste visible un instant puis elle s'en va (0,36 s) : elle cache la coupe de caméra. Elle ne retarde rien : la course
+  démarre au même moment qu'avant (REJOUER toujours en moins de 2 s). Pas de rideau à l'arrivée (l'écran de fin a son
+  entrée « ARRIVÉE ! »).
+- Pendant le passage, les boutons ne réagissent pas (pas de double toucher) ; les messages courts restent au-dessus.
+- Son : souffle bref qui descend (`SoundId.Swipe`, calculé par code), plus doux au retour.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -759,6 +781,10 @@ d'un écran 4:3). En 4:3, l'étiquette « NIVEAU SUPÉRIEUR ! » ne chevauche pl
   culpabilise ni de compte à rebours ; pas de « presque » quand il n'y a pas encore de record.
 - **P2, une fête à la fois** : record d'abord, niveau ensuite ; les particules passent derrière les tampons pour que
   le texte reste lisible.
+- **P3, un rideau plutôt qu'une animation de sortie par écran** : l'interface est dessinée en mode immédiat, une
+  page à la fois ; redessiner l'ancienne page pendant sa sortie aurait rejoué ses effets (aperçu du rider, essayage).
+  Le rideau cache le changement, donne la sortie et l'entrée à toutes les pages d'un coup, et porte l'identité du jeu
+  (bleu nuit, jaune, glace, logo). Court (0,28 s) pour ne jamais faire attendre.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -925,6 +951,16 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    monte (note plus haute).
 7. Inspecteur de `GameAudio` : curseur `Reward Volume` (0,5) ; les sons suivent aussi le volume des paramètres.
 8. Écran 4:3 : l'étiquette « NIVEAU SUPÉRIEUR ! » ne chevauche plus l'XP ; rubans RECORD et PRESQUE lisibles.
+
+**P3, 1 : rideau entre les écrans** :
+
+1. Accueil → BOUTIQUE : la bande bleu nuit (bandes jaunes devant, logo au centre) passe de droite à gauche, la
+   boutique apparaît derrière ; souffle bref. Retour : la bande passe de gauche à droite.
+2. Toucher deux fois très vite un bouton du menu : une seule navigation (les boutons sont inactifs pendant le passage).
+3. JOUER puis REJOUER : l'écran est bleu nuit avec le logo un instant, puis la bande part vers la gauche et découvre le
+   compte à rebours ; la coupe de caméra ne se voit plus. Le départ n'est pas plus lent qu'avant.
+4. MENU depuis l'écran de fin, ou QUITTER depuis la pause : la bande découvre l'accueil de gauche à droite.
+5. Écran très large (20:9) et 4:3 : la bande couvre bien tout l'écran au moment du changement (aucun coin visible).
 
 ## Bloqué
 

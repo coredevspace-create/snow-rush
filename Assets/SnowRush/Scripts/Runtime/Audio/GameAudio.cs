@@ -17,7 +17,7 @@ namespace SnowRush.Audio
     /// <item>sons brefs : saut, réception (plus lourde si elle est approximative), chute, pièce (de plus en plus aiguë
     /// quand les pièces s'enchaînent), figure, compte à rebours et départ, arrivée ou fin de partie, boutons ;</item>
     /// <item>sons des écrans (<see cref="UiCanvas.PlaySound"/>) : récompense, coffre, montée de niveau, record,
-    /// « presque ! », compteur qui défile.</item>
+    /// « presque ! », compteur qui défile, passage d'un écran à l'autre.</item>
     /// </list>
     /// Sons en 2D (la caméra suit le rider). Volume général : réglage « Volume des sons » des paramètres
     /// (<see cref="AudioListener.volume"/>, appliqué par l'interface). En pause, tout se tait sauf les boutons.
@@ -41,7 +41,7 @@ namespace SnowRush.Audio
         [SerializeField, Range(0f, 1f)] private float countdownVolume = 0.45f;
         [SerializeField, Range(0f, 1f)] private float finishVolume = 0.55f;
         [SerializeField, Range(0f, 1f)] private float clickVolume = 0.3f;
-        [Tooltip("Sons des récompenses : cadeau, coffre, montée de niveau, record, « presque ! », compteurs.")]
+        [Tooltip("Sons des écrans : cadeau, coffre, montée de niveau, record, « presque ! », compteurs ; passage d'un écran à l'autre (plus doux).")]
         [SerializeField, Range(0f, 1f)] private float rewardVolume = 0.5f;
 
         [Header("Glisse et vent")]
@@ -315,6 +315,7 @@ namespace SnowRush.Audio
                 UiSound.ChestOpen => (SoundId.ChestOpen, 1f),
                 UiSound.LevelUp => (SoundId.LevelUp, 1f),
                 UiSound.Record => (SoundId.Record, 1f),
+                UiSound.Swipe => (SoundId.Swipe, 0.35f),
                 _ => (SoundId.Almost, 0.7f),
             };
             Play(id, rewardVolume * volume, pitch);

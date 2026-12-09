@@ -45,6 +45,8 @@ namespace SnowRush.Simulation
         Record,
         /// <summary>« Presque ! » : deux notes douces qui montent, pour encourager.</summary>
         Almost,
+        /// <summary>Passage d'un écran à l'autre : souffle bref qui descend (la bande passe).</summary>
+        Swipe,
     }
 
     /// <summary>
@@ -91,6 +93,7 @@ namespace SnowRush.Simulation
                 SoundId.LevelUp => LevelUpFanfare(rate, rng),
                 SoundId.Record => RecordFanfare(rate, rng),
                 SoundId.Almost => AlmostChime(rate),
+                SoundId.Swipe => SwipeWhoosh(rate, rng),
                 _ => new float[1],
             };
             if (!IsLoop(id)) FadeEdges(s, rate);
@@ -307,6 +310,13 @@ namespace SnowRush.Simulation
             var s = Buffer(0.6f, rate);
             AddNote(s, rate, 0f, 659.25f, 0.12f, 0.5f, length: 0.12f); // mi
             AddNote(s, rate, 0.13f, 783.99f, 0.25f, 0.6f);             // sol : ça monte, on y est presque
+            return s;
+        }
+
+        private static float[] SwipeWhoosh(int rate, Rng rng)
+        {
+            var s = Buffer(0.34f, rate);
+            AddSwoosh(s, rate, rng, 0f, 0.32f, 1f, 1700f, 450f); // du clair au sourd : quelque chose passe devant
             return s;
         }
 
