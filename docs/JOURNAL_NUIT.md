@@ -33,10 +33,12 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, lire le « Bilan
   final » ci-dessous, puis « À tester dans Unity » (détail étape par étape) et « La suite ».
+- **Pour tester dans Unity :** d'abord passer sur la branche `nuit/2026-12-09` (un `git pull` sur `nuit/2026-12-08`
+  n'apporte rien) : marche à suivre et repères de la bonne version en tête de « À tester en priorité dans Unity ».
 
 ## Bilan final (fin du Temps 2)
 
-Toutes les priorités de la consigne sont traitées et poussées sur `nuit/2026-12-09` (28 commits, détail dans « Fait,
+Toutes les priorités de la consigne sont traitées et poussées sur `nuit/2026-12-09` (29 commits, détail dans « Fait,
 commit par commit ») :
 
 - **P1, corrections** : chute au départ, erreur de la Console (bug de Unity, pas notre code), aperçu blanc de Braise,
@@ -58,9 +60,27 @@ mesurées écran par écran, sons contrôlés sur spectrogramme.
 
 ### À tester en priorité dans Unity (ordre conseillé)
 
+**Avant tout, passer sur la branche `nuit/2026-12-09`.** Le travail de cette nuit n'est pas sur `nuit/2026-12-08` :
+un `git pull` sur cette branche-là n'apporte rien. Signes que Unity montre encore l'ancienne version : riders GLACIER,
+BRAISE et AURORE, onglets Accessoires et Sac à dos marqués BIENTÔT, 133 tests dans le Test Runner.
+
+1. Fermer Unity.
+2. GitHub Desktop : *Fetch origin*, puis *Current branch* → `nuit/2026-12-09` (s'il propose de garder des
+   modifications locales : *Leave my changes on nuit/2026-12-08*). Ou dans un terminal, dans le dossier du projet :
+   `git fetch origin` puis `git checkout nuit/2026-12-09` ; si Git refuse à cause de « local changes » : `git stash`,
+   puis relancer le `checkout`.
+3. Rouvrir le projet et attendre la fin de l'import (25 nouvelles images). Inutile de régénérer la scène : sa seule
+   nouveauté (les balises) s'ajoute toute seule. Quelques avertissements jaunes « A meta data file (.meta) exists but
+   its asset … can't be found » sont normaux : ce sont les anciennes images remplacées, Unity fait le ménage tout seul.
+
+Bonne version si : l'accueil montre les tuiles CADEAUX, MISSIONS et ROUTE ; PERSONNALISATION montre CHASE, SKYE, BLAZE
+et NOVA, avec les onglets BONNETS et SACS À DOS disponibles ; le Test Runner compte 218 tests (185 de la simulation, 26 de
+l'interface, 7 qui demandent Unity : `AccessoryMeshTests` et les 5 `Ground_…`).
+
 1. **Ouvrir le projet** sur la branche et laisser recompiler : aucune erreur dans la Console ; le message « Balises de
    bord de piste ajoutées… » une seule fois (la scène se met à jour toute seule).
-2. **Tests** : `Window > General > Test Runner`, onglet EditMode, `Run All` : tout au vert (sinon, copier le message).
+2. **Tests** : `Window > General > Test Runner`, onglet EditMode, `Run All` : 218 tests, tout au vert (sinon, copier
+   le message).
 3. **Départ** (P1a) : jouer FORÊT et NUIT en Descente et en Sans fin, puis ALPES : le rider part sans tomber.
 4. **Une boucle complète** : JOUER → arrivée (tics du score, tampons, récompenses) → REJOUER (moins de 2 s) → MENU →
    CADEAUX, MISSIONS, ROUTE, COLLECTION, BOUTIQUE (essayage, achat confirmé), PERSONNALISATION.
@@ -196,7 +216,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 25 | `9fdf624` | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
 | 26 | `4e03981` | P3, 3 : balises orange et noires de bord de piste sur la piste générée (Sans fin, FORÊT, NUIT), 1 test |
 | 27 | `c542b7f` | P3, 4 : sons, souffle à chaque demi-tour en l'air, signal du nouveau niveau en Sans fin, 1 test |
-| 28 | (ce commit) | Bilan final du Temps 2 : journal (fait, à tester en priorité, ce qui bloque, la suite), feuille de route |
+| 28 | `77bcc99` | Bilan final du Temps 2 : journal (fait, à tester en priorité, ce qui bloque, la suite), feuille de route |
+| 29 | (ce commit) | Journal : passer sur la branche `nuit/2026-12-09` avant de tester, repères de la bonne version (218 tests) |
 
 ## P1a : chute au départ (diagnostic et correction)
 
