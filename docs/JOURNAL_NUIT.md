@@ -16,8 +16,10 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
   qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus), P1d
   (BOUTIQUE et PERSONNALISATION séparées, en trois commits : logique, vignettes, puis les deux écrans avec le rider
-  qu'on fait tourner au doigt). Suivant : les images (traitement, import, CREDITS, remplacement de l'interface
-  provisoire), puis P2 et P3.
+  qu'on fait tourner au doigt), images 1/3 (les 25 images préparées pour le jeu, réglages d'import mobile, CREDITS ;
+  logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés). Suivant :
+  images 2/3 (fonds de l'accueil, de la boutique et de la personnalisation derrière le rider 3D, fond de l'écran de
+  fin), puis P2 et P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -116,7 +118,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 7 | `a2f4bf5` | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
 | 8 | `03b5072` | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
 | 9 | `5abf7fa` | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
-| 10 | (ce commit) | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
+| 10 | `23c6b85` | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
+| 11 | (ce commit) | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -344,6 +347,34 @@ son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
   grille ; compteur « 3/12 ») et 1 test de collection (`ShopTests`). Écrans vérifiés en aperçu hors Unity : offres,
   essai, confirmation, achat, rayons, joueur débutant sans assez de pièces, personnalisation.
 
+## Images : préparation et import
+
+**Script** : `python3 Tools/UiArt/import_incoming.py` relit `Art/Incoming` et écrit dans `Resources/UI` (liste
+complète, image par image, dans [`CREDITS.md`](../CREDITS.md)) :
+
+- détourées (`.webp`) : marges transparentes retirées ; icônes (pièce, gemme, cadeau, missions, trophée) en carré
+  256 px, coffres en carré 512 px avec **le même cadrage pour le coffre fermé et le coffre ouvert** (pas de saut à
+  l'ouverture), logo 768 px de large ; réduction en alpha prémultiplié (pas de liseré sombre autour des formes) ;
+- planches : vignette 200 × 720 (même cadre que les planches dessinées) et **texture du dessus de la planche 3D
+  « déroulée » sur sa forme** : chaque ligne du dessin, de carre à carre, est étirée sur la largeur de la planche du
+  jeu (`BoardMesh`), pour que les liserés suivent exactement les bords ;
+- opaques (`.jpg`) : fonds, cartes des pistes et des modes **copiés sans recompression** (l'interface les recadre en
+  remplissage centré) ; cartes larges de l'accueil (`card_*_wide`) recadrées sur le rider, la Descente et le Sans fin
+  ayant leur rider loin du centre.
+
+**Import Unity** (`Editor/UiTextureImporter.cs`, posé à chaque import, les `.meta` n'étant pas versionnés) : type
+Sprite (cadre plein), mipmaps, bords non répétés ; sur Android et iOS, ASTC 4×4 pour les images détourées (bords
+nets), 6×6 pour les illustrations opaques et les textures de planche ; taille maximale 2048 (aucune image ne la
+dépasse : les tailles sont réglées par le script). Les originaux d'`Art/Incoming` sont importés en 512 px sans
+mipmaps : ce sont des sources, jamais chargées par le jeu. Version du réglage passée à 2 : Unity réimporte les images
+déjà importées.
+
+**Remplacés dans l'interface** : logo (accueil, écran de fin), pièce et gemme (partout), cartes des modes (écran des
+modes ; version large sur la carte de l'accueil), cartes des pistes (dont GRAND SOMMET, grisée avec cadenas), cartes
+SNOWPARK et FREERIDE (BIENTÔT, grisées avec cadenas), planches Gold Rush, Éclair et Minuit (vignettes, boutique,
+planche 3D). `make_ui_art.py` ne dessine plus ce que les images remplacent (sinon le relancer les écraserait).
+Restent pour la suite : fonds d'écran (images 2/3), coffres, cadeau, missions, trophée et fond des récompenses (P2).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -354,7 +385,18 @@ son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
   dessinées par code.
 - **Noms des fichiers** en minuscules sans accent (`ui_…`, `tex_board_…`) ; `.webp` et `.jpg` acceptés et convertis.
 - **Images d'origine gardées telles quelles** dans `Incoming/` (`.webp` compris, que Unity ignore) : c'est la source.
-  Les versions utilisées par le jeu seront produites à partir d'elles (recadrées, à la bonne taille, en `.png`).
+  Les versions utilisées par le jeu sont produites à partir d'elles par `Tools/UiArt/import_incoming.py`.
+- **Images opaques gardées en `.jpg`** (et non converties en `.png` comme prévu) : copiées octet pour octet, sans
+  perte ; Unity les recompresse de toute façon (ASTC sur mobile) ; le dépôt reste léger (0,2 à 0,3 Mo par image au
+  lieu de 1,5 Mo en PNG). Les images détourées sont en `.png`.
+- **Cartes de l'accueil : une version large par mode**, recadrée sur le rider. Recadrer au centre coupait la tête du
+  rider de la Descente et la planche de celui du Sans fin.
+- **Texture de planche déroulée sur la forme 3D** plutôt que plaquée : les dessins reçus ont leur propre contour et
+  des liserés le long des bords ; plaqués tels quels, ils seraient tombés à côté des carres de la planche du jeu,
+  plus fine.
+- **Import : type Sprite + ASTC** (demande : « Sprite, compression mobile, tailles »). L'interface charge toujours
+  la texture de l'image (un Sprite garde sa texture) ; les textures de planche restent en type Default (c'est une
+  texture 3D, vue en biais : filtrage anisotrope).
 - **Noms des riders, style américain** (demande de l'utilisateur) : des prénoms et surnoms courts, comme dans Subway
   Surfers, sans reprendre les siens. Kaki → **Chase** (le rider du départ), Glacier → **Skye** (blanc et bleu
   glacier), Braise → **Blaze** (rouge braise et noir), Aurore → **Nova** (violet et turquoise, épique). Les
@@ -454,6 +496,19 @@ cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
    équipé remet son bonnet ; « + N EN BOUTIQUE » ouvre la boutique sur le bon rayon ; Effets et Poses : BIENTÔT.
 7. Quitter le jeu et le relancer : l'équipement est gardé, et les offres du jour sont les mêmes le même jour. Avec une
    ancienne sauvegarde où Braise était équipé, il garde son bonnet.
+
+**Images 1/3** :
+
+1. Après la récupération, Unity réimporte les images de `Resources/UI` (quelques secondes). Sélectionner
+   `Resources/UI/coin` : Texture Type = Sprite (2D and UI) ; onglet Android : Override coché, ASTC 4×4. Sur
+   `Resources/UI/bg_shop` : ASTC 6×6.
+2. Accueil : nouveau logo ; pièce et gemme dans la barre du haut ; carte du mode avec l'image large (le rider entier
+   visible).
+3. CHANGER (écran des modes) : quatre images, SNOWPARK et FREERIDE grisées avec un cadenas ; MAPS : quatre images,
+   GRAND SOMMET grisée avec un cadenas.
+4. Boutique > Snowboards : Gold Rush, Éclair et Minuit avec leurs nouveaux dessins ; en les essayant, la planche 3D
+   montre le même dessin, ses liserés le long des bords (nez de la planche = haut du dessin).
+5. Console : aucun message « Image d'interface introuvable ».
 
 ## Bloqué
 

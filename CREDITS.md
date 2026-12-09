@@ -20,8 +20,9 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
 
 ## Créé pour le projet (aucune licence tierce)
 
-- Interface : logo, pinceaux, cartes des modes et des pistes, avatar, designs des planches, icône du bonnet
-  (`Tools/UiArt`).
+- Interface dessinée par code : pinceaux, couronne Premium, dégradés, avatar, designs de 8 planches, icône du bonnet
+  (`Tools/UiArt/make_ui_art.py`).
+- Images illustrées de l'interface : voir la section suivante.
 - Pièces, planche 3D, sapins (texture de branches générée), montagnes, tremplins, décor de piste (filets,
   balises, banderoles, arche de départ, drapeaux) : modélisés par code ; textures du décor générées par
   `Tools/ArtGen/generate_decor_textures.py` (police Barlow, ci-dessus).
@@ -38,6 +39,45 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
 - **Sons** (glisse, carre, vent, saut, réceptions, chute, pièces, figures, compte à rebours, arrivée, boutons) :
   calculés par le code du jeu au lancement (`Scripts/Simulation/SoundSynth.cs` : bruits filtrés et notes), aucun
   fichier audio ni enregistrement extérieur. Pour les écouter : `dotnet run --project Tools/SoundPreview -- dossier`.
+
+## Images illustrées de l'interface (créées pour le projet)
+
+Générées par IA par le propriétaire du projet, d'après les prompts de `Assets/SnowRush/Art/Incoming/README.md`
+(originaux conservés dans ce dossier, jamais chargés par le jeu). Aucune ressource tierce n'y est intégrée ; aucune
+attribution demandée. À garder en tête : les conditions d'utilisation de l'outil de génération employé doivent
+autoriser l'usage commercial (à vérifier une fois, avec le compte qui a généré les images).
+
+Préparation (marges transparentes retirées, recadrage selon l'usage, tailles mobiles, texture de planche déroulée sur
+la forme 3D) : `python3 Tools/UiArt/import_incoming.py`. Réglages d'import Unity (Sprite, ASTC 4×4 ou 6×6 sur
+mobile) : `Assets/SnowRush/Editor/UiTextureImporter.cs`.
+
+| Image reçue (`Art/Incoming`) | Fichier du jeu (`Resources/UI`) | Usage |
+|---|---|---|
+| `ui_logo.webp` | `logo.png` (768 × 691) | Logo : accueil, écran de fin |
+| `ui_icon_coin.webp` | `coin.png` (256 × 256) | Pièce : barre du haut, HUD, boutique, récompenses |
+| `ui_icon_gem.webp` | `gem.png` (256 × 256) | Gemme : barre du haut, boutique, succès |
+| `ui_icon_gift.webp` | `gift.png` (256 × 256) | Récompense du jour |
+| `ui_icon_missions.webp` | `missions.png` (256 × 256) | Missions |
+| `ui_icon_trophy.webp` | `trophy.png` (256 × 256) | Route de progression, records, succès |
+| `ui_chest_closed.webp` | `chest_closed.png` (512 × 512) | Coffre gratuit, fermé |
+| `ui_chest_open.webp` | `chest_open.png` (512 × 512, même cadrage que fermé) | Coffre ouvert |
+| `ui_bg_menu_day.jpg` | `bg_menu_day.jpg` (copie) | Fond de l'accueil, de jour |
+| `ui_bg_menu_night.jpg` | `bg_menu_night.jpg` (copie) | Fond de l'accueil, de nuit |
+| `ui_bg_shop.jpg` | `bg_shop.jpg` (copie) | Fond de la boutique |
+| `ui_bg_customize.jpg` | `bg_customize.jpg` (copie) | Fond de la personnalisation |
+| `ui_bg_results.jpg` | `bg_results.jpg` (copie) | Fond de l'écran de fin |
+| `ui_bg_rewards.jpg` | `bg_rewards.jpg` (copie) | Fond des écrans de récompense |
+| `ui_map_alpes.jpg` | `map_alpine.jpg` (copie) | Carte ALPES |
+| `ui_map_foret.jpg` | `map_forest.jpg` (copie) | Carte FORÊT |
+| `ui_map_nuit.jpg` | `map_night.jpg` (copie) | Carte NUIT |
+| `ui_map_sommet.jpg` | `map_peak.jpg` (copie) | Carte GRAND SOMMET (BIENTÔT) |
+| `ui_mode_descent.jpg` | `card_descente.jpg` (copie), `card_descente_wide.jpg` (recadrée) | Mode DESCENTE : écran des modes, carte de l'accueil |
+| `ui_mode_endless.jpg` | `card_endless.jpg` (copie), `card_endless_wide.jpg` (recadrée) | Mode SANS FIN |
+| `ui_mode_snowpark.jpg` | `card_snowpark.jpg` (copie), `card_snowpark_wide.jpg` (recadrée) | Mode SNOWPARK (BIENTÔT) |
+| `ui_mode_freeride.jpg` | `card_freeride.jpg` (copie), `card_freeride_wide.jpg` (recadrée) | Mode FREERIDE (BIENTÔT) |
+| `tex_board_gold_rush.webp` | `Boards/board_gold_rush.png`, `Boards/boardtex_gold_rush.png` | Planche Gold Rush : vignette et dessus de la planche 3D |
+| `tex_board_lightning.webp` | `Boards/board_lightning.png`, `Boards/boardtex_lightning.png` | Planche Éclair |
+| `tex_board_midnight.webp` | `Boards/board_midnight.png`, `Boards/boardtex_midnight.png` | Planche Minuit |
 
 ## Règles
 

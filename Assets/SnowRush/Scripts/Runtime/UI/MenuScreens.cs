@@ -49,7 +49,7 @@ namespace SnowRush.UI
             var cardButton = ui.Button("main_mode", card);
             var face = cardButton.Pressed ? new Rect(card.x, card.y + 4f, card.width, card.height) : card;
             ui.Fill(new Rect(face.x, face.y + 8f, face.width, face.height), new Color(0f, 0.01f, 0.05f, 0.3f), 30f);
-            ui.Image(face, selected.Image, Color.white, UiFit.Cover, 30f);
+            ui.Image(face, selected.Wide, Color.white, UiFit.Cover, 30f);
             ui.Image(new Rect(face.x, face.y + face.height * 0.38f, face.width, face.height * 0.62f), "grad_v",
                      new Color(0.02f, 0.05f, 0.13f, 0.95f), UiFit.Stretch, 30f);
             ui.Border(face, new Color(1f, 1f, 1f, 0.35f), 3f, 30f);
@@ -132,7 +132,8 @@ namespace SnowRush.UI
 
         private struct ModeInfo
         {
-            public string Name, Image, Description;
+            /// <summary>Image de l'écran des modes (presque carrée) et sa version large pour la carte de l'accueil.</summary>
+            public string Name, Image, Wide, Description;
             public bool Available;
             /// <summary>Mode de jeu correspondant (modes disponibles seulement).</summary>
             public GameMode Mode;
@@ -140,12 +141,14 @@ namespace SnowRush.UI
 
         private static readonly ModeInfo[] Modes =
         {
-            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Description = "Figures et pièces jusqu'à la ligne d'arrivée",
-                           Available = true, Mode = GameMode.Descente },
-            new ModeInfo { Name = "SANS FIN", Image = "card_endless", Description = "Une piste infinie, de plus en plus rapide. 3 vies.",
-                           Available = true, Mode = GameMode.Endless },
-            new ModeInfo { Name = "SNOWPARK", Image = "card_snowpark", Description = "Modules, rails et sauts à enchaîner" },
-            new ModeInfo { Name = "FREERIDE", Image = "card_freeride", Description = "Hors-piste en poudreuse, zones à explorer" },
+            new ModeInfo { Name = "DESCENTE", Image = "card_descente", Wide = "card_descente_wide",
+                           Description = "Figures et pièces jusqu'à la ligne d'arrivée", Available = true, Mode = GameMode.Descente },
+            new ModeInfo { Name = "SANS FIN", Image = "card_endless", Wide = "card_endless_wide",
+                           Description = "Une piste infinie, de plus en plus rapide. 3 vies.", Available = true, Mode = GameMode.Endless },
+            new ModeInfo { Name = "SNOWPARK", Image = "card_snowpark", Wide = "card_snowpark_wide",
+                           Description = "Modules, rails et sauts à enchaîner" },
+            new ModeInfo { Name = "FREERIDE", Image = "card_freeride", Wide = "card_freeride_wide",
+                           Description = "Hors-piste en poudreuse, zones à explorer" },
         };
 
         private static ModeInfo ModeOf(GameMode mode)
