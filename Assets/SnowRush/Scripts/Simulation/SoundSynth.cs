@@ -47,6 +47,10 @@ namespace SnowRush.Simulation
         Almost,
         /// <summary>Passage d'un écran à l'autre : souffle bref qui descend (la bande passe).</summary>
         Swipe,
+        /// <summary>Rotation en l'air (vrille ou flip) : souffle bref, un par demi-tour.</summary>
+        AirSwish,
+        /// <summary>Mode Sans fin, nouveau niveau de difficulté : élan qui monte et trois notes vives.</summary>
+        SpeedUp,
     }
 
     /// <summary>
@@ -94,6 +98,8 @@ namespace SnowRush.Simulation
                 SoundId.Record => RecordFanfare(rate, rng),
                 SoundId.Almost => AlmostChime(rate),
                 SoundId.Swipe => SwipeWhoosh(rate, rng),
+                SoundId.AirSwish => AirSwish(rate, rng),
+                SoundId.SpeedUp => SpeedUpCue(rate, rng),
                 _ => new float[1],
             };
             if (!IsLoop(id)) FadeEdges(s, rate);
@@ -317,6 +323,24 @@ namespace SnowRush.Simulation
         {
             var s = Buffer(0.34f, rate);
             AddSwoosh(s, rate, rng, 0f, 0.32f, 1f, 1700f, 450f); // du clair au sourd : quelque chose passe devant
+            return s;
+        }
+
+        private static float[] AirSwish(int rate, Rng rng)
+        {
+            var s = Buffer(0.26f, rate);
+            AddSwoosh(s, rate, rng, 0f, 0.24f, 0.8f, 650f, 1500f);    // l'air fendu par la planche : clair, qui monte
+            AddSwoosh(s, rate, rng, 0.01f, 0.22f, 0.35f, 260f, 420f); // le corps qui tourne : plus sourd
+            return s;
+        }
+
+        private static float[] SpeedUpCue(int rate, Rng rng)
+        {
+            var s = Buffer(0.95f, rate);
+            AddSwoosh(s, rate, rng, 0f, 0.46f, 0.45f, 400f, 2400f);        // élan : le souffle monte
+            AddNote(s, rate, 0.28f, 659.25f, 0.1f, 0.4f, length: 0.08f); // mi, la, mi aigu : ça accélère
+            AddNote(s, rate, 0.36f, 880f, 0.1f, 0.45f, length: 0.08f);
+            AddNote(s, rate, 0.44f, 1318.51f, 0.32f, 0.55f);
             return s;
         }
 

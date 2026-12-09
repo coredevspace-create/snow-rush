@@ -38,10 +38,13 @@ namespace SnowRush.Audio
         [SerializeField, Range(0f, 1f)] private float crashVolume = 0.85f;
         [SerializeField, Range(0f, 1f)] private float coinVolume = 0.35f;
         [SerializeField, Range(0f, 1f)] private float trickVolume = 0.4f;
+        [Tooltip("Souffle de chaque demi-tour en l'air (vrille ou flip), plus aigu quand le rider tourne vite.")]
+        [SerializeField, Range(0f, 1f)] private float spinVolume = 0.4f;
         [SerializeField, Range(0f, 1f)] private float countdownVolume = 0.45f;
         [SerializeField, Range(0f, 1f)] private float finishVolume = 0.55f;
         [SerializeField, Range(0f, 1f)] private float clickVolume = 0.3f;
-        [Tooltip("Sons des écrans : cadeau, coffre, montée de niveau, record, « presque ! », compteurs ; passage d'un écran à l'autre (plus doux).")]
+        [Tooltip("Sons des écrans : cadeau, coffre, montée de niveau, record, « presque ! », compteurs, nouveau niveau du " +
+                 "mode Sans fin ; passage d'un écran à l'autre (plus doux).")]
         [SerializeField, Range(0f, 1f)] private float rewardVolume = 0.5f;
 
         [Header("Glisse et vent")]
@@ -85,6 +88,7 @@ namespace SnowRush.Audio
         private int _countdownStep;
         private float _coinSemitones;
         private float _lastCoinTime = -100f;
+        private int _airSwishes;
         private float _glideLevel, _carveLevel, _windLevel;
 
         /// <summary>Ajoute les sons à la partie si la scène n'en a pas (scène générée avant les sons).</summary>
@@ -195,9 +199,30 @@ namespace SnowRush.Audio
             _carveLevel += (carveTarget - _carveLevel) * k;
             _windLevel += (windTarget - _windLevel) * k * 0.5f; // le vent change plus lentement
 
+            UpdateAirSwish(sim, airborne);
             SetLoop(_glide, _glideLevel, Mathf.Lerp(glidePitch.x, glidePitch.y, glide01) * surfacePitch);
             SetLoop(_carve, _carveLevel, Mathf.Lerp(0.9f, 1.1f, carve) * surfacePitch);
             SetLoop(_wind, _windLevel, Mathf.Lerp(windPitch.x, windPitch.y, Ramp(speed, windSpeed)));
+        }
+
+        /// <summary>
+        /// Rotations en l'air : un souffle au milieu de chaque demi-tour (vrille et flip comptés ensemble : 90°, 270°…),
+        /// plus aigu quand ça tourne vite. Un ollie sans rotation reste silencieux.
+        /// </summary>
+        private void UpdateAirSwish(SnowboardPhysics sim, bool airborne)
+        {
+            if (!airborne || sim == null)
+            {
+                _airSwishes = 0;
+                return;
+            }
+            var air = sim.Air;
+            float turned = Mathf.Abs(air.SpinAngle) + Mathf.Abs(air.FlipAngle);
+            int swishes = Mathf.FloorToInt((turned + 90f) / 180f);
+            if (swishes <= _airSwishes) return;
+            _airSwishes = swishes;
+            float rate = Mathf.Abs(air.SpinRate) + Mathf.Abs(air.FlipRate);
+            Play(SoundId.AirSwish, spinVolume, Mathf.Lerp(0.9f, 1.15f, Mathf.InverseLerp(300f, 900f, rate)) * UnityEngine.Random.Range(0.97f, 1.03f));
         }
 
         private static void SetLoop(AudioSource source, float volume, float pitch)
@@ -316,6 +341,7 @@ namespace SnowRush.Audio
                 UiSound.LevelUp => (SoundId.LevelUp, 1f),
                 UiSound.Record => (SoundId.Record, 1f),
                 UiSound.Swipe => (SoundId.Swipe, 0.35f),
+                UiSound.SpeedUp => (SoundId.SpeedUp, 0.8f),
                 _ => (SoundId.Almost, 0.7f),
             };
             Play(id, rewardVolume * volume, pitch);

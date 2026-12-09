@@ -40,6 +40,8 @@ namespace SnowRush.UI
         Almost,
         /// <summary>Passage d'un écran à l'autre (rideau).</summary>
         Swipe,
+        /// <summary>Mode Sans fin : nouveau niveau de difficulté (bannière « NIVEAU N »).</summary>
+        SpeedUp,
     }
 
     /// <summary>Effet de lisibilité d'un texte posé sur la neige ou sur une image.</summary>

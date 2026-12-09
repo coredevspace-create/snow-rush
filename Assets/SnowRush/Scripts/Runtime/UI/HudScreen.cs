@@ -71,7 +71,11 @@ namespace SnowRush.UI
                 if (s.MaxLives > 0) _lifeLostTime = now;
             }
             int level = s.DifficultyLevel;
-            if (level > _levelShown && s.Phase == SessionPhase.Running && _levelShown > 0) _levelTime = now;
+            if (level > _levelShown && s.Phase == SessionPhase.Running && _levelShown > 0)
+            {
+                _levelTime = now;
+                UiCanvas.PlaySound(UiSound.SpeedUp); // avec la bannière « NIVEAU N »
+            }
             _levelShown = level;
             var score = s.Score;
             if (score.Combo > _comboShown) _comboPulseTime = now;

@@ -124,6 +124,24 @@ namespace SnowRush.Simulation.Tests
             Assert.Greater(Goertzel(tick, 0, tick.Length, 2093.0), 20.0 * Goertzel(tick, 0, tick.Length, 1500.0), "note du tic");
         }
 
+        [Test]
+        public void AirSwish_IsAShortBreath_AndSpeedUpEndsOnItsHighNote()
+        {
+            // Souffle des rotations : bref (il revient à chaque demi-tour, environ toutes les 0,3 s), dans le médium.
+            var swish = SoundSynth.Generate(SoundId.AirSwish);
+            Assert.Less(swish.Length, SoundSynth.SampleRate * 3 / 10);
+            Assert.That(MeanFrequency(swish), Is.InRange(300f, 2500f), "souffle, ni grondement ni sifflement");
+
+            // Nouveau niveau du mode Sans fin : plus long que « presque », plus court que la montée de niveau du profil,
+            // et il finit sur son mi aigu (1 318,5 Hz), une fois l'élan passé.
+            int Len(SoundId id) => SoundSynth.Generate(id).Length;
+            Assert.Greater(Len(SoundId.SpeedUp), Len(SoundId.Almost));
+            Assert.Less(Len(SoundId.SpeedUp), Len(SoundId.LevelUp));
+            var cue = SoundSynth.Generate(SoundId.SpeedUp);
+            int from = (int)(0.47f * SoundSynth.SampleRate), to = (int)(0.7f * SoundSynth.SampleRate);
+            Assert.Greater(Goertzel(cue, from, to, 1318.51), 10.0 * Goertzel(cue, from, to, 1100.0), "dernière note : mi aigu");
+        }
+
         private static float Rms(float[] s, int from, int to)
         {
             double sum = 0.0;

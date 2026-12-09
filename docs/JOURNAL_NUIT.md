@@ -27,8 +27,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
 - **P3 en cours**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
   2. identité et animations d'entrée et de sortie des écrans (rideau aux couleurs du jeu : fait) ; 3. caméra et
   vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface : fait, 0 octet par image
-  dans tous les menus) ; 5. décor : balises de bord de piste sur la piste générée (fait) ; 6. sons (souffle des
-  rotations en l'air, montée de difficulté du Sans fin) ; puis le bilan final.
+  dans tous les menus) ; 5. décor : balises de bord de piste sur la piste générée (fait) ; 6. sons : souffle des
+  rotations en l'air, signal du nouveau niveau du Sans fin (fait) ; puis le bilan final.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -143,7 +143,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 23 | `54ce967` | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
 | 24 | `55c1d28` | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
 | 25 | `9fdf624` | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
-| 26 | (ce commit) | P3, 3 : balises orange et noires de bord de piste sur la piste générée (Sans fin, FORÊT, NUIT), 1 test |
+| 26 | `4e03981` | P3, 3 : balises orange et noires de bord de piste sur la piste générée (Sans fin, FORÊT, NUIT), 1 test |
+| 27 | (ce commit) | P3, 4 : sons, souffle à chaque demi-tour en l'air, signal du nouveau niveau en Sans fin, 1 test |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -714,6 +715,21 @@ maintenant les mêmes balises :
 Test : balises des deux côtés, à la bonne distance du bord, espacement régulier, jamais dans le décor, contenu
 inchangé sans elles, arrêt après l'arrivée.
 
+### 4 : sons
+
+Les sons couvraient déjà la glisse, la carre, le vent, les sauts, les réceptions, les chutes, les pièces, les figures,
+le départ, l'arrivée, les boutons, les récompenses et le passage d'écran. Deux moments restaient muets :
+
+- **Rotations en l'air** (`SoundId.AirSwish`, 0,26 s) : un souffle au milieu de chaque demi-tour (90°, 270°…, vrille
+  et flip comptés ensemble), plus aigu quand le rider tourne vite. Un ollie sans rotation reste silencieux. Réglage
+  `Spin Volume` (0,4) dans `GameAudio`.
+- **Nouveau niveau du mode Sans fin** (`SoundId.SpeedUp`, 0,95 s) : un élan qui monte puis mi, la, mi aigu, joué avec
+  la bannière « NIVEAU N · JUSQU'À … KM/H » (`UiSound.SpeedUp`, volume des sons des écrans).
+
+Calculés par code comme les autres (aucun fichier audio), vérifiés sur spectrogramme (bande du souffle entre 0,5 et
+2,5 kHz, notes nettes, pas d'écrêtage). Test : souffle bref et dans le médium, signal plus long que « presque » et plus
+court que la montée de niveau, qui finit sur son mi aigu.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -856,6 +872,9 @@ inchangé sans elles, arrêt après l'arrivée.
   la berge boisée tient ce rôle.
 - **P3, mise à jour automatique de la scène pour les balises** : comme la réparation du rider, une scène déjà générée
   reçoit le matériau des balises à son ouverture (une seule fois) ; régénérer la scène n'est pas nécessaire.
+- **P3, sons : le souffle suit les demi-tours, pas le temps passé en l'air** : il rythme la figure (deux pour un
+  360, quatre pour un 360 avec flip) et se tait sur un simple saut ; le signal du nouveau niveau passe par
+  l'interface pour tomber en même temps que la bannière.
 - **P3, optimisation mesurée avant d'être faite** : l'outil d'aperçu compte les octets alloués par image et par écran
   (même code que le jeu) ; seules les causes trouvées ainsi ont été corrigées, sans réécrire l'interface. Les textes qui
   changent vraiment (chrono au dixième, distance, vitesse) restent recréés : quelques dizaines d'octets par image, sans
@@ -1058,6 +1077,14 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    projecteurs.
 4. Frôler ou toucher une balise : pas de chute.
 5. Inspecteur d'`EndlessTrack` : champ `Marker Material` (vide : pas de balises) et `Marker Cull Screen Height`.
+
+**P3, 4 : sons** (son allumé) :
+
+1. Sauter et faire un 360 : deux souffles pendant la rotation ; un backflip : deux aussi ; un 360 + flip : quatre.
+   Un ollie sans rotation : aucun souffle.
+2. Tourner plus vite (vrille maintenue) : souffles un peu plus aigus.
+3. Mode Sans fin : à chaque bannière « NIVEAU N », élan qui monte et trois notes. Rien pendant la pause.
+4. Inspecteur de `GameAudio` : curseur `Spin Volume` (0,4) ; le signal de niveau suit `Reward Volume`.
 
 ## Bloqué
 
