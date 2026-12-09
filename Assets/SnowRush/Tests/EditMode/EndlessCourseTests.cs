@@ -379,6 +379,57 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void Markers_LineBothEdgesInQuincunx_ClearOfTheDecor()
+        {
+            var course = Course();
+            var c = course.Config;
+            var seg = new EndlessSegment();
+            int left = 0, right = 0;
+            for (int k = 0; k < 120; k++)
+            {
+                course.Generate(k, seg);
+                foreach (var m in seg.Markers)
+                {
+                    Assert.That(m.Z, Is.GreaterThanOrEqualTo(seg.StartZ).And.LessThan(seg.EndZ));
+                    Assert.AreEqual(c.RideHalfWidth + c.MarkerEdgeOffset, (m.X - course.CenterX(m.Z)) * m.Side, 1e-3f,
+                                    "juste au-delà du bord de la zone praticable");
+                    // Quinconce : à gauche tous les écarts depuis MarkerStart, à droite décalé d'un demi-écart.
+                    float steps = (m.Z - c.MarkerStart - (m.Side > 0 ? c.MarkerSpacing * 0.5f : 0f)) / c.MarkerSpacing;
+                    Assert.AreEqual(MathF.Round(steps), steps, 1e-3f, "espacement régulier");
+                    foreach (var o in seg.Obstacles)
+                    {
+                        float dx = o.X - m.X, dz = o.Z - m.Z;
+                        Assert.Greater(MathF.Sqrt(dx * dx + dz * dz), o.Radius + EndlessCourse.MarkerRadius, $"segment {k} : balise dans le décor");
+                    }
+                    if (m.Side < 0) left++;
+                    else right++;
+                }
+            }
+            // 6 km : 240 balises au plus à gauche, 239 à droite ; quelques-unes sautées (rocher ou sapin sur le bord).
+            Assert.That(left, Is.InRange(216, 240), "gauche");
+            Assert.That(right, Is.InRange(215, 239), "droite");
+
+            // Le contenu tiré au hasard ne change pas avec ou sans balises.
+            var bare = new EndlessCourse(Seed, new EndlessCourseConfig { MarkerSpacing = 0f });
+            var other = new EndlessSegment();
+            for (int k = 0; k < 12; k++)
+            {
+                course.Generate(k, seg);
+                bare.Generate(k, other);
+                Assert.AreEqual(0, other.Markers.Count, "piste sans balises");
+                Assert.AreEqual(seg.Obstacles.Count, other.Obstacles.Count);
+                Assert.AreEqual(seg.Coins.Count, other.Coins.Count);
+            }
+
+            var withFinish = new EndlessCourse(Seed, new EndlessCourseConfig { FinishZ = 1000f });
+            for (int k = 0; k < 30; k++)
+            {
+                withFinish.Generate(k, seg);
+                foreach (var m in seg.Markers) Assert.LessOrEqual(m.Z, 1040f, "plus de balises après l'arche");
+            }
+        }
+
+        [Test]
         public void Noise_IsDeterministicAndBounded()
         {
             var a = new GradientNoise2D(3);

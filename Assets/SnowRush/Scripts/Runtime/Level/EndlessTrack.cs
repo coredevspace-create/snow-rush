@@ -13,7 +13,7 @@ namespace SnowRush.Level
     /// <list type="bullet">
     /// <item>segments de 50 m (maillage + collider) de <see cref="behindDistance"/> derrière à <see cref="aheadDistance"/>
     /// devant ; un segment dépassé est recyclé pour le suivant (mêmes objets, maillage recalculé) ;</item>
-    /// <item>sapins, rochers et tremplins pris dans des réserves (pooling) puis rendus quand leur segment est recyclé ;
+    /// <item>sapins, rochers, tremplins, mâts et balises pris dans des réserves (pooling) puis rendus quand leur segment est recyclé ;
     /// pièces ajoutées et retirées par segment dans un <see cref="CoinField"/> ;</item>
     /// <item>relief lointain (vallée, collines, montagnes) en tronçons de 600 m à grandes mailles, sans collider ;</item>
     /// <item>le travail est étalé : quelques segments au plus par image, sauf autour du rider (jamais de trou sous lui).</item>
@@ -57,6 +57,9 @@ namespace SnowRush.Level
         [SerializeField] private Material[] rockMaterials;
         [Tooltip("Mât d'éclairage modèle (inactif, avec FloodlightMast) : copié par paires le long de la piste. Vide : pas de mâts.")]
         [SerializeField] private GameObject floodlightTemplate;
+        [Tooltip("Balises orange et noires du bord de piste (texture rayée dans la hauteur, comme sur la piste des Alpes), " +
+                 "tous les 25 m de chaque côté. Vide : pas de balises.")]
+        [SerializeField] private Material markerMaterial;
         [Tooltip("Arche d'arrivée des Descentes générées : mâts et banderole à damier.")]
         [SerializeField] private Material finishPoleMaterial;
         [SerializeField] private Material finishBannerMaterial;
@@ -69,6 +72,8 @@ namespace SnowRush.Level
         [Range(0f, 0.05f)] [SerializeField] private float rockCullScreenHeight = 0.006f;
         [Tooltip("Idem pour les mâts d'éclairage (leurs halos, la nuit, restent visibles de loin).")]
         [Range(0f, 0.05f)] [SerializeField] private float mastCullScreenHeight = 0.015f;
+        [Tooltip("Idem pour les balises (poteaux de 2,1 m : 0,01 les cache vers 180 m).")]
+        [Range(0f, 0.05f)] [SerializeField] private float markerCullScreenHeight = 0.01f;
 
         [Header("Pièces")]
         [SerializeField] private CoinField coins;
@@ -82,7 +87,7 @@ namespace SnowRush.Level
         private bool _initialized;
         private bool _visible = true;
         private bool _pristine;
-        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot, _lightRoot, _finishRoot;
+        private Transform _segmentRoot, _backdropRoot, _treeRoot, _rockRoot, _kickerRoot, _lightRoot, _markerRoot, _finishRoot;
 
         private readonly Dictionary<int, Section> _segments = new Dictionary<int, Section>();
         private readonly Stack<Section> _freeSegments = new Stack<Section>();
@@ -92,7 +97,8 @@ namespace SnowRush.Level
         private readonly EndlessSegment _content = new EndlessSegment();
 
         private Pool[] _treePools, _rockPools;
-        private Pool _kickerPool, _lightPool;
+        private Pool _kickerPool, _lightPool, _markerPool;
+        private Mesh _markerMesh;
 
         private Grid _segmentGrid, _chunkGrid;
 
@@ -243,6 +249,7 @@ namespace SnowRush.Level
             foreach (var s in _freeSegments) DestroyMesh(s.Mesh);
             foreach (var s in _chunks.Values) DestroyMesh(s.Mesh);
             foreach (var s in _freeChunks) DestroyMesh(s.Mesh);
+            DestroyMesh(_markerMesh);
         }
 
         /// <summary>
@@ -294,6 +301,7 @@ namespace SnowRush.Level
             _rockRoot = Child("Rochers");
             _kickerRoot = Child("Tremplins");
             _lightRoot = Child("Projecteurs");
+            _markerRoot = Child("Balises");
             _finishRoot = Child("Arrivée");
             BuildGrids();
             BuildFinish();
@@ -314,6 +322,7 @@ namespace SnowRush.Level
             }
             _kickerPool = new Pool(CreateKicker);
             _lightPool = new Pool(CreateFloodlight);
+            _markerPool = new Pool(CreateMarker);
             if (snowMaterial == null) Debug.LogWarning("[SnowRush] EndlessTrack : matériau de neige manquant.", this);
         }
 
@@ -456,6 +465,8 @@ namespace SnowRush.Level
             if (_content.HasKicker) PlaceKicker(section, _content.Kicker, index);
             if (floodlightTemplate != null)
                 foreach (var light in _content.Lights) PlaceFloodlight(section, light);
+            if (markerMaterial != null)
+                foreach (var marker in _content.Markers) PlaceMarker(section, marker);
             if (coins != null)
             {
                 float height = coins.CoinHeight;
@@ -603,6 +614,15 @@ namespace SnowRush.Level
             section.Items.Add(new Item { Pool = _lightPool, Go = go });
         }
 
+        /// <summary>Balise du bord de piste, plantée droite dans la neige ; sans collider : la frôler ne fait pas chuter.</summary>
+        private void PlaceMarker(Section section, in EndlessMarker m)
+        {
+            var go = _markerPool.Acquire();
+            go.transform.SetPositionAndRotation(SurfacePoint(m.X, m.Z) - Vector3.up * 0.3f, Quaternion.identity);
+            go.SetActive(true);
+            section.Items.Add(new Item { Pool = _markerPool, Go = go });
+        }
+
         private GameObject CreateTree(int variant)
         {
             var go = new GameObject("Sapin");
@@ -648,6 +668,19 @@ namespace SnowRush.Level
             go.GetComponent<MeshRenderer>().sharedMaterial = kickerMaterial != null ? kickerMaterial : snowMaterial;
             // Scintillement et flaques des projecteurs aussi sur les tremplins (sinon ils restent sombres la nuit).
             if (sparkleOverlay != null) go.AddComponent<SnowSparkle>().Overlay = sparkleOverlay;
+            return go;
+        }
+
+        private GameObject CreateMarker()
+        {
+            var go = new GameObject("Balise");
+            go.SetActive(false);
+            go.transform.SetParent(_markerRoot, false);
+            if (_markerMesh == null) _markerMesh = ProceduralMeshes.MarkerPole();
+            go.AddComponent<MeshFilter>().sharedMesh = _markerMesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = markerMaterial;
+            AddDistanceCulling(go, renderer, _markerMesh, markerCullScreenHeight);
             return go;
         }
 

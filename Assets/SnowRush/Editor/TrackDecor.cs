@@ -243,6 +243,13 @@ namespace SnowRush.EditorTools
 
         // ------------------------------------------------------------------ Matériaux et meshes
 
+        /// <summary>
+        /// Matériau des balises orange et noires (créé s'il manque) : aussi celui des balises de la piste générée
+        /// (Sans fin, FORÊT, NUIT), posées en course par <see cref="EndlessTrack"/>.
+        /// </summary>
+        internal static Material MarkerMaterial()
+            => Mat("Marker", Color.white, Texture("MarkerPole", TextureWrapMode.Clamp, alpha: false), 0.4f);
+
         private static Materials CreateMaterials()
         {
             var net = Texture("Net_Orange", TextureWrapMode.Repeat, alpha: true);

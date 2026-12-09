@@ -27,7 +27,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
 - **P3 en cours**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
   2. identité et animations d'entrée et de sortie des écrans (rideau aux couleurs du jeu : fait) ; 3. caméra et
   vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface : fait, 0 octet par image
-  dans tous les menus) ; puis le bilan final.
+  dans tous les menus) ; 5. décor : balises de bord de piste sur la piste générée (fait) ; 6. sons (souffle des
+  rotations en l'air, montée de difficulté du Sans fin) ; puis le bilan final.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -141,7 +142,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 22 | `12a4322` | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
 | 23 | `54ce967` | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
 | 24 | `55c1d28` | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
-| 25 | (ce commit) | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
+| 25 | `9fdf624` | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
+| 26 | (ce commit) | P3, 3 : balises orange et noires de bord de piste sur la piste générée (Sans fin, FORÊT, NUIT), 1 test |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -692,6 +694,26 @@ Ce qui a été corrigé :
 Tests : un cache qui garde les textes concaténés et mis en majuscules, deux nombres du même ensemble appelés en
 alternance qui restent gardés. L'aspect des écrans ne change pas (rendus d'aperçu comparés).
 
+### 3 : décor : balises de bord de piste sur la piste générée
+
+La piste des Alpes (Descente) a ses balises orange et noires tous les 25 m, ses filets et ses banderoles ; la piste
+générée (Sans fin, et Descente des cartes FORÊT et NUIT) n'avait que sapins, rochers, tremplins et mâts. Elle a
+maintenant les mêmes balises :
+
+- Simulation (`EndlessCourse.PlaceMarkers`) : une balise tous les 25 m de chaque côté, en quinconce (la droite décalée
+  de 12,5 m), à 0,8 m au-delà du bord de la zone praticable ; une balise qui tomberait dans un sapin, un rocher ou un
+  mât est sautée ; avec une arrivée, elles s'arrêtent 40 m après l'arche. Aucun tirage au hasard : le reste du contenu
+  (obstacles, pièces) est identique avec ou sans balises. Réglables dans le profil de la carte (`MarkerSpacing`,
+  `MarkerEdgeOffset`, `MarkerStart`).
+- Jeu (`EndlessTrack`) : poteau de 2,1 m à six pans fabriqué par code (`ProceduralMeshes.MarkerPole`, même forme que
+  sur les Alpes), matériau `Decor_Marker` des Alpes (texture rayée) ; objets en réserve comme les sapins, rendus avec
+  leur segment ; pas de collider (les frôler ne fait pas chuter) ; plus dessinés au-delà de 180 m environ.
+- Scène : la génération de la scène les branche ; une scène déjà générée est mise à jour toute seule à son ouverture
+  (`TrackMarkerUpgrade`, une seule fois par scène), sans avoir à la régénérer.
+
+Test : balises des deux côtés, à la bonne distance du bord, espacement régulier, jamais dans le décor, contenu
+inchangé sans elles, arrêt après l'arrivée.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -828,6 +850,12 @@ alternance qui restent gardés. L'aspect des écrans ne change pas (rendus d'ape
   page à la fois ; redessiner l'ancienne page pendant sa sortie aurait rejoué ses effets (aperçu du rider, essayage).
   Le rideau cache le changement, donne la sortie et l'entrée à toutes les pages d'un coup, et porte l'identité du jeu
   (bleu nuit, jaune, glace, logo). Court (0,28 s) pour ne jamais faire attendre.
+- **P3, décor : des balises plutôt que de nouveaux obstacles** : elles donnent la sensation de vitesse (elles
+  défilent sur les côtés) et l'identité de la piste des Alpes, sans rien changer au jeu (pas de collision, couloir
+  libre et obstacles identiques). Filets et banderoles restent propres à la piste des Alpes : sur la piste générée,
+  la berge boisée tient ce rôle.
+- **P3, mise à jour automatique de la scène pour les balises** : comme la réparation du rider, une scène déjà générée
+  reçoit le matériau des balises à son ouverture (une seule fois) ; régénérer la scène n'est pas nécessaire.
 - **P3, optimisation mesurée avant d'être faite** : l'outil d'aperçu compte les octets alloués par image et par écran
   (même code que le jeu) ; seules les causes trouvées ainsi ont été corrigées, sans réécrire l'interface. Les textes qui
   changent vraiment (chrono au dixième, distance, vitesse) restent recréés : quelques dizaines d'octets par image, sans
@@ -1019,6 +1047,17 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    « Maintenant : jour »), cadeaux (« +450 », « Planche « Smile » »), écran de fin.
 4. Si `DateTime.Now` (jour des missions, moment jour/nuit) apparaît dans `GC Alloc` sur téléphone, le noter : il n'est
    pas mesurable hors Unity.
+
+**P3, 3 : balises sur la piste générée** :
+
+1. Ouvrir la scène d'essai : la Console dit « Balises de bord de piste ajoutées à la piste générée… » (une seule fois).
+   Sinon, régénérer la scène (`Snow Rush > Setup > 2. Générer la scène d'essai`).
+2. Mode Sans fin : balises orange et noires des deux côtés de la piste, en quinconce, au bord de la zone praticable ;
+   elles défilent sur les côtés à pleine vitesse. Aucune dans un sapin ou un rocher.
+3. Descente FORÊT et NUIT : mêmes balises ; elles s'arrêtent peu après l'arche d'arrivée. La nuit, éclairées par les
+   projecteurs.
+4. Frôler ou toucher une balise : pas de chute.
+5. Inspecteur d'`EndlessTrack` : champ `Marker Material` (vide : pas de balises) et `Marker Cull Screen Height`.
 
 ## Bloqué
 

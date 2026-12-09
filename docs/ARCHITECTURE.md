@@ -120,7 +120,7 @@ DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → l
 - 60 images/s visées et écran toujours allumé (`GameBootstrap`) ; trois niveaux de qualité (`GraphicsQuality` :
   profil URP, post-traitement, densité des particules), MOYENNE par défaut sur téléphone, BASSE s'il a peu de mémoire.
 - Rien n'est créé pendant la course : piste générée par segments recyclés (tableaux de sommets réutilisés), sapins,
-  rochers, tremplins, mâts et pièces en réserve ; pièces lointaines non dessinées (LOD) et non animées au-delà de
+  rochers, tremplins, mâts, balises et pièces en réserve ; pièces lointaines non dessinées (LOD) et non animées au-delà de
   90 m (`CoinField`).
 - Interface : une couche n'est renvoyée au Canvas que si elle a changé ; textes formatés (`UiFormat` : nombres,
   `Join`, `Concat`, `Upper`, caches à deux cases par ensemble), paragraphes (`UiTextWrap`) et chemins des icônes gardés

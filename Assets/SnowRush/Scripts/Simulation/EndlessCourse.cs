@@ -95,6 +95,17 @@ namespace SnowRush.Simulation
         public float LightEdgeOffset = 3.2f;
         /// <summary>Distance du premier mât depuis l'origine du parcours.</summary>
         public float LightStart = 45f;
+
+        // ------------------------------------------------------------------ Balises
+        /// <summary>
+        /// Balises orange et noires de bord de piste (comme la piste des Alpes) : écart entre deux balises d'un même côté,
+        /// le long de la piste (0 = aucune). Elles défilent sur les côtés : repères de vitesse.
+        /// </summary>
+        public float MarkerSpacing = 25f;
+        /// <summary>Distance des balises au-delà du bord de la zone praticable (côté berge).</summary>
+        public float MarkerEdgeOffset = 0.8f;
+        /// <summary>Distance de la première balise (côté gauche) depuis l'origine du parcours.</summary>
+        public float MarkerStart = 20f;
         /// <summary>
         /// Flaques de lumière (rendu) : la lumière part d'un point situé à <see cref="LightReach"/> m du mât vers la piste,
         /// à <see cref="LightHeight"/> m de haut, et porte à <see cref="LightRange"/> m. Plus la portée est grande par
@@ -175,6 +186,15 @@ namespace SnowRush.Simulation
         public int Side;
     }
 
+    /// <summary>Balise de bord de piste : poteau fin orange et noir, sans collision (décor et repère de vitesse).</summary>
+    public struct EndlessMarker
+    {
+        public float X;
+        public float Z;
+        /// <summary>-1 : à gauche de l'axe, +1 : à droite.</summary>
+        public int Side;
+    }
+
     /// <summary>Pièce au sol (la hauteur est celle du terrain, plus la hauteur des pièces).</summary>
     public struct EndlessCoin
     {
@@ -182,7 +202,7 @@ namespace SnowRush.Simulation
         public float Z;
     }
 
-    /// <summary>Contenu d'un segment : tremplin éventuel, obstacles, décor des berges, pièces.</summary>
+    /// <summary>Contenu d'un segment : tremplin éventuel, obstacles, décor des berges, mâts, balises, pièces.</summary>
     public sealed class EndlessSegment
     {
         public int Index { get; private set; }
@@ -193,6 +213,7 @@ namespace SnowRush.Simulation
         public readonly List<EndlessObstacle> Obstacles = new List<EndlessObstacle>(48);
         public readonly List<EndlessCoin> Coins = new List<EndlessCoin>(16);
         public readonly List<EndlessLight> Lights = new List<EndlessLight>(4);
+        public readonly List<EndlessMarker> Markers = new List<EndlessMarker>(8);
 
         internal void Reset(int index, float startZ, float endZ)
         {
@@ -204,6 +225,7 @@ namespace SnowRush.Simulation
             Obstacles.Clear();
             Coins.Clear();
             Lights.Clear();
+            Markers.Clear();
         }
     }
 
@@ -598,7 +620,39 @@ namespace SnowRush.Simulation
             var rnd = new HashRandom(Seed, segment, 202);
             PlaceTrackObstacles(ref rnd, output, start, end, kickers.Slice(0, kickerCount));
             PlaceBankDecor(ref rnd, output, start, end);
+            PlaceMarkers(output, start, end);
             PlaceCoins(ref rnd, output, segment, start);
+        }
+
+        /// <summary>Rayon d'une balise (m), pour l'écarter du décor.</summary>
+        public const float MarkerRadius = 0.05f;
+
+        /// <summary>
+        /// Balises de bord de piste en quinconce : une tous les <see cref="EndlessCourseConfig.MarkerSpacing"/> m de chaque
+        /// côté, la droite décalée d'un demi-écart (comme la piste des Alpes), juste au-delà de la zone praticable. Posées
+        /// après le décor : une balise qui tomberait dans un sapin, un rocher ou un mât est sautée. Avec une arrivée, elles
+        /// s'arrêtent un peu après l'arche. Aucun tirage au hasard : le reste du contenu ne change pas.
+        /// </summary>
+        private void PlaceMarkers(EndlessSegment output, float start, float end)
+        {
+            var c = Config;
+            if (c.MarkerSpacing <= 0f) return;
+            float last = HasFinish ? c.FinishZ + 40f : float.MaxValue;
+            float d = c.RideHalfWidth + c.MarkerEdgeOffset;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float origin = c.MarkerStart + (side > 0 ? c.MarkerSpacing * 0.5f : 0f);
+                int first = Math.Max(0, (int)MathF.Ceiling((start - origin) / c.MarkerSpacing - 1e-4f));
+                for (int k = first; ; k++)
+                {
+                    float z = origin + k * c.MarkerSpacing;
+                    if (z >= end || z > last) break;
+                    if (z < start) continue;
+                    float x = CenterX(z) + side * d;
+                    if (TooClose(output.Obstacles, x, z, MarkerRadius, 0.3f) || NearLight(output.Lights, x, z, MarkerRadius)) continue;
+                    output.Markers.Add(new EndlessMarker { X = x, Z = z, Side = side });
+                }
+            }
         }
 
         /// <summary>

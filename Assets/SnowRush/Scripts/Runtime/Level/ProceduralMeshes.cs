@@ -100,6 +100,46 @@ namespace SnowRush.Level
         }
 
         /// <summary>
+        /// Balise de bord de piste : poteau à <paramref name="sides"/> pans, pied à l'origine, petit chapeau pointu ; V de
+        /// la texture le long de la hauteur (bandes orange et noires de MarkerPole). Même forme que les balises de la piste
+        /// des Alpes (TrackDecor, dans l'éditeur).
+        /// </summary>
+        public static Mesh MarkerPole(float height = 2.1f, float radius = 0.05f, int sides = 6)
+        {
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            Vector3 top = Vector3.up * height;
+            for (int i = 0; i < sides; i++)
+            {
+                float u0 = i / (float)sides, u1 = (i + 1) / (float)sides;
+                float a0 = u0 * Mathf.PI * 2f, a1 = u1 * Mathf.PI * 2f;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0));
+                Vector3 d1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1));
+                Vector3 n = (d0 + d1).normalized;
+                int v = verts.Count;
+                verts.Add(d0 * radius); uvs.Add(new Vector2(u0, 0f));
+                verts.Add(d1 * radius); uvs.Add(new Vector2(u1, 0f));
+                verts.Add(top + d1 * radius); uvs.Add(new Vector2(u1, 1f));
+                verts.Add(top + d0 * radius); uvs.Add(new Vector2(u0, 1f));
+                for (int k = 0; k < 4; k++) normals.Add(n);
+                tris.AddRange(new[] { v, v + 3, v + 2, v, v + 2, v + 1 });
+                // Chapeau : un triangle par pan vers la pointe.
+                int c = verts.Count;
+                verts.Add(top + Vector3.up * (radius * 0.3f)); uvs.Add(new Vector2(0.5f, 1f)); normals.Add(Vector3.up);
+                tris.AddRange(new[] { v + 3, c, v + 2 });
+            }
+            var mesh = new Mesh { name = "MarkerPole" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
         /// Sapin enneigé en un seul mesh à 3 sous-meshes (0 = tronc, 1 = feuillage, 2 = neige) :
         /// un seul renderer par arbre, ce qui limite les draw calls sur mobile.
         /// Hauteur totale ~1 (à mettre à l'échelle), base à l'origine.

@@ -490,6 +490,8 @@ namespace SnowRush.EditorTools
             // Arche d'arrivée des Descentes FORÊT et NUIT : mêmes matériaux que celle des Alpes.
             SetRef(track, "finishPoleMaterial", mats.FinishPole);
             SetRef(track, "finishBannerMaterial", mats.FinishBanner);
+            // Balises orange et noires du bord de piste : les mêmes que sur la piste des Alpes.
+            SetRef(track, "markerMaterial", TrackDecor.MarkerMaterial());
 
             // Pièces : un champ à part, enfant de la piste (caché avec elle en mode Descente).
             var coinsGo = new GameObject("Coins");
