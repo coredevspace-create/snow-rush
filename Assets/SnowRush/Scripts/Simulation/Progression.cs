@@ -219,6 +219,19 @@ namespace SnowRush.Simulation
         /// <summary>Offres achetées ce jour-là (clé de l'objet).</summary>
         public List<string> OffersBought = new List<string>();
 
+        // Cadeaux et coffres (voir DailyGifts et Chests).
+        /// <summary>Coffres gagnés pas encore ouverts, avec leur contenu (fixé quand ils ont été gagnés).</summary>
+        public List<ChestData> Chests = new List<ChestData>();
+        /// <summary>Coffres gagnés depuis le début (le tirage du contenu du suivant en dépend).</summary>
+        public int ChestsEarned;
+        public int ChestsOpened;
+        /// <summary>Calendrier : prochain cadeau (0 = jour 1).</summary>
+        public int GiftStep;
+        /// <summary>Jour (<see cref="DailyShop.DayNumber"/>) du dernier cadeau reçu, -1 si aucun.</summary>
+        public int GiftDay = -1;
+        /// <summary>Cadeaux du calendrier reçus depuis le début.</summary>
+        public int GiftsClaimed;
+
         // Records et statistiques.
         /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
         public int BestScore;
@@ -429,6 +442,20 @@ namespace SnowRush.Simulation
                 OffersBought.Clear();
                 OfferDay = -1;
             }
+            Chests ??= new List<ChestData>();
+            Chests.RemoveAll(c => c == null);
+            foreach (var chest in Chests)
+            {
+                chest.Tier = Math.Clamp(chest.Tier, 0, 3);
+                chest.Coins = Math.Max(0, chest.Coins);
+                chest.Gems = Math.Max(0, chest.Gems);
+                chest.Source ??= "";
+                if (chest.ItemDef == null) chest.Item = "";
+            }
+            ChestsEarned = Math.Max(ChestsEarned, 0);
+            ChestsOpened = Math.Max(ChestsOpened, 0);
+            if (GiftStep < 0 || GiftStep >= DailyGifts.Days) GiftStep = 0;
+            GiftsClaimed = Math.Max(GiftsClaimed, 0);
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
@@ -476,6 +503,21 @@ namespace SnowRush.Simulation
             if (result != BuyResult.Bought) return result;
             Coins -= priceCoins;
             Gems -= priceGems;
+            AddToCollection(item);
+            return BuyResult.Bought;
+        }
+
+        /// <summary>Donne un objet sans le payer (récompense). Faux s'il était déjà au joueur.</summary>
+        public bool Give(ShopItem item)
+        {
+            if (item == null || Owns(item)) return false;
+            AddToCollection(item);
+            return true;
+        }
+
+        /// <summary>Ajoute l'objet à la collection ; un rider vient avec ses accessoires d'origine.</summary>
+        private void AddToCollection(ShopItem item)
+        {
             switch (item.Kind)
             {
                 case ShopItemKind.Board:
@@ -490,7 +532,6 @@ namespace SnowRush.Simulation
                     OwnedAccessories.Add(item.Id);
                     break;
             }
-            return BuyResult.Bought;
         }
 
         public BuyResult Buy(ShopItem item) => Buy(item, item.PriceCoins, item.PriceGems);

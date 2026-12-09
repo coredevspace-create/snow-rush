@@ -21,7 +21,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
+  et calendrier de 7 jours (logique et tests faits ; écran CADEAUX à faire) ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -126,7 +126,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 11 | `80365ff` | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
 | 12 | `321f22d` | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
 | 13 | `2cf49c9` | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
-| 14 | (ce commit) | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
+| 14 | `1f77148` | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
+| 15 | (ce commit) | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -430,6 +431,23 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - Pendant ce départ court, le rappel des commandes n'est pas affiché (on vient de jouer).
 - Écran de fin : REJOUER devient le plus gros bouton (640 × 148, texte 86, légère pulsation), MENU plus petit à côté.
 
+### 2/6 : récompenses, coffres gratuits, calendrier de 7 jours
+
+**Logique** (`Simulation/Rewards.cs`, testée par `RewardsTests`) :
+
+- `Reward` : pièces, gemmes, objet de la boutique ou coffre. `Rewards.Grant` la donne ; un objet déjà possédé devient
+  la moitié de son prix (dans sa monnaie), jamais rien de perdu.
+- **Coffres gratuits** (`Chests`) : le contenu est **tiré au moment où le coffre est gagné** et rangé avec lui dans le
+  profil (`PlayerProfile.Chests`) : l'écran le montre avant l'ouverture. Commun : 150 à 250 pièces et 2 gemmes ;
+  rare : 300 à 450 pièces, 6 gemmes et un objet commun qu'on n'a pas ; épique : 600 à 800 pièces, 15 gemmes et un
+  objet rare qu'on n'a pas. L'objet est pris jusqu'à deux niveaux au-dessus du sien, jamais deux fois dans des
+  coffres non ouverts ; s'il n'y a plus rien à offrir, plus de monnaie. Ouverture immédiate (aucune attente, aucun
+  paiement).
+- **Calendrier** (`DailyGifts`) : 100 pièces, 150 pièces, 7 gemmes, 300 pièces, 12 gemmes, coffre rare, coffre épique.
+  Un cadeau par jour (date du téléphone, comme les offres du jour). **Un jour manqué ne fait rien perdre** : le
+  calendrier reprend où on l'a laissé. Après le 7e, une nouvelle semaine. Le premier cadeau attend dès le premier
+  lancement.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -515,6 +533,13 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - **P2, départ court de 1 s pour rejouer** (et non 0) : le temps de reprendre le téléphone en main et de voir le
   rider repartir ; le total reste sous les 2 s demandées. Depuis le menu, les 3 s et le rappel des commandes restent
   (première partie, nouveau joueur).
+- **P2, coffres : contenu tiré quand on gagne le coffre, pas à l'ouverture.** C'est la seule façon de « montrer le
+  contenu avant l'ouverture » honnêtement : l'animation d'ouverture révèle ce qui était annoncé. Aucun hasard
+  payant, aucun minuteur d'ouverture.
+- **P2, calendrier sans série à perdre** (garde-fou) : pas de « jours consécutifs » ; revenir après une semaine
+  donne simplement le cadeau suivant.
+- **P2, objet déjà possédé → moitié de son prix** : une récompense n'est jamais « gâchée » ; la moitié évite qu'un
+  coffre vaille plus que d'acheter l'objet.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
