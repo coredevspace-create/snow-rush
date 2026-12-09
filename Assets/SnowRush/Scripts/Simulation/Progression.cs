@@ -189,7 +189,10 @@ namespace SnowRush.Simulation
     [Serializable]
     public sealed class PlayerProfile
     {
-        public int Version = 1;
+        /// <summary>Version du format : 2 = accessoires séparés des riders (bonnet et sac se portent avec tout rider).</summary>
+        public const int CurrentVersion = 2;
+
+        public int Version = CurrentVersion;
         public string Name = "Rider";
         public int Coins;
         public int Gems;
@@ -198,7 +201,23 @@ namespace SnowRush.Simulation
         public string EquippedBoard = BoardCatalog.DefaultBoard;
         public List<string> OwnedRiders = new List<string> { RiderCatalog.DefaultRider };
         public string EquippedRider = RiderCatalog.DefaultRider;
+        /// <summary>Accessoires possédés (<see cref="AccessoryCatalog"/>) : achetés, ou offerts avec un rider.</summary>
+        public List<string> OwnedAccessories = new List<string>();
+        /// <summary>Bonnet porté ("" = aucun).</summary>
+        public string EquippedHat = "";
+        /// <summary>Sac à dos porté ("" = aucun).</summary>
+        public string EquippedPack = "";
         public List<string> UnlockedAchievements = new List<string>();
+
+        // Boutique : offres du jour (voir DailyShop).
+        /// <summary>Jour des offres enregistrées (<see cref="DailyShop.DayNumber"/>), -1 avant la première visite.</summary>
+        public int OfferDay = -1;
+        /// <summary>Objets en offre ce jour-là (<see cref="ShopItem.Key"/>), la vedette en premier.</summary>
+        public List<string> OfferItems = new List<string>();
+        /// <summary>Remise de chaque offre (%), dans le même ordre.</summary>
+        public List<int> OfferDiscounts = new List<int>();
+        /// <summary>Offres achetées ce jour-là (clé de l'objet).</summary>
+        public List<string> OffersBought = new List<string>();
 
         // Records et statistiques.
         /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
@@ -341,6 +360,22 @@ namespace SnowRush.Simulation
 
         public bool OwnsRider(string riderId) => OwnedRiders.Contains(riderId);
 
+        public bool OwnsAccessory(string accessoryId) => OwnedAccessories.Contains(accessoryId);
+
+        /// <summary>Vrai si l'objet de la boutique est déjà au joueur.</summary>
+        public bool Owns(ShopItem item) => item.Kind switch
+        {
+            ShopItemKind.Board => Owns(item.Id),
+            ShopItemKind.Rider => OwnsRider(item.Id),
+            _ => OwnsAccessory(item.Id),
+        };
+
+        /// <summary>Tenue équipée : rider, bonnet et sac à dos.</summary>
+        public RiderLook Look => new RiderLook(EquippedRider, EquippedHat, EquippedPack);
+
+        /// <summary>Accessoire porté à cet emplacement ("" = aucun).</summary>
+        public string EquippedIn(AccessorySlot slot) => slot == AccessorySlot.Hat ? EquippedHat : EquippedPack;
+
         /// <summary>Remet le profil en état après chargement (champs manquants d'une ancienne version).</summary>
         public void Sanitize()
         {
@@ -362,6 +397,38 @@ namespace SnowRush.Simulation
             if (string.IsNullOrEmpty(EquippedBoard) || !OwnedBoards.Contains(EquippedBoard)) EquippedBoard = BoardCatalog.DefaultBoard;
             if (!OwnedRiders.Contains(RiderCatalog.DefaultRider)) OwnedRiders.Add(RiderCatalog.DefaultRider);
             if (RiderCatalog.Find(EquippedRider) == null || !OwnedRiders.Contains(EquippedRider)) EquippedRider = RiderCatalog.DefaultRider;
+
+            // Accessoires : ceux offerts avec les riders possédés, identifiants inconnus retirés.
+            OwnedAccessories ??= new List<string>();
+            OwnedAccessories.RemoveAll(id => AccessoryCatalog.Find(id) == null);
+            foreach (var id in OwnedRiders)
+            {
+                var rider = RiderCatalog.Find(id);
+                if (rider != null) GrantSignature(rider);
+            }
+            if (Version < 2)
+            {
+                // Avant la version 2, le bonnet de Blaze et le sac de Nova faisaient partie du rider : il les garde.
+                var equipped = RiderCatalog.Get(EquippedRider);
+                if (equipped.SignatureHat != null) EquippedHat = equipped.SignatureHat;
+                if (equipped.SignaturePack != null) EquippedPack = equipped.SignaturePack;
+            }
+            Version = CurrentVersion;
+            EquippedHat ??= "";
+            EquippedPack ??= "";
+            if (!IsWearable(EquippedHat, AccessorySlot.Hat)) EquippedHat = "";
+            if (!IsWearable(EquippedPack, AccessorySlot.Pack)) EquippedPack = "";
+
+            OfferItems ??= new List<string>();
+            OfferDiscounts ??= new List<int>();
+            OffersBought ??= new List<string>();
+            if (OfferItems.Count != OfferDiscounts.Count)
+            {
+                OfferItems.Clear();
+                OfferDiscounts.Clear();
+                OffersBought.Clear();
+                OfferDay = -1;
+            }
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
@@ -377,27 +444,61 @@ namespace SnowRush.Simulation
             Xp = Math.Max(0, Xp);
         }
 
-        public enum BuyResult { Bought, AlreadyOwned, LevelTooLow, NotEnoughCoins, NotEnoughGems }
+        /// <summary>
+        /// Résultat d'un achat. <see cref="NotForSale"/> : accessoire offert avec un rider, qui ne se vend pas seul.
+        /// </summary>
+        public enum BuyResult { Bought, AlreadyOwned, LevelTooLow, NotEnoughCoins, NotEnoughGems, NotForSale }
 
-        public BuyResult CanBuy(BoardDef board)
+        /// <summary>
+        /// Peut-on acheter cet objet de la boutique à ce prix (prix normal, ou prix réduit d'une offre du jour) ?
+        /// Toujours avec la monnaie gagnée en jeu.
+        /// </summary>
+        public BuyResult CanBuy(ShopItem item, int priceCoins, int priceGems)
         {
-            if (Owns(board.Id)) return BuyResult.AlreadyOwned;
-            if (Level < board.UnlockLevel) return BuyResult.LevelTooLow;
-            if (Coins < board.PriceCoins) return BuyResult.NotEnoughCoins;
-            if (Gems < board.PriceGems) return BuyResult.NotEnoughGems;
+            if (Owns(item)) return BuyResult.AlreadyOwned;
+            if (item.Kind == ShopItemKind.Accessory)
+            {
+                var accessory = AccessoryCatalog.Find(item.Id);
+                if (accessory == null || !accessory.ForSale) return BuyResult.NotForSale;
+            }
+            if (Level < item.UnlockLevel) return BuyResult.LevelTooLow;
+            if (Coins < priceCoins) return BuyResult.NotEnoughCoins;
+            if (Gems < priceGems) return BuyResult.NotEnoughGems;
             return BuyResult.Bought;
         }
+
+        public BuyResult CanBuy(ShopItem item) => CanBuy(item, item.PriceCoins, item.PriceGems);
+
+        /// <summary>Achète un objet de la boutique à ce prix ; un rider vient avec ses accessoires d'origine.</summary>
+        public BuyResult Buy(ShopItem item, int priceCoins, int priceGems)
+        {
+            var result = CanBuy(item, priceCoins, priceGems);
+            if (result != BuyResult.Bought) return result;
+            Coins -= priceCoins;
+            Gems -= priceGems;
+            switch (item.Kind)
+            {
+                case ShopItemKind.Board:
+                    OwnedBoards.Add(item.Id);
+                    break;
+                case ShopItemKind.Rider:
+                    OwnedRiders.Add(item.Id);
+                    var rider = RiderCatalog.Find(item.Id);
+                    if (rider != null) GrantSignature(rider);
+                    break;
+                default:
+                    OwnedAccessories.Add(item.Id);
+                    break;
+            }
+            return BuyResult.Bought;
+        }
+
+        public BuyResult Buy(ShopItem item) => Buy(item, item.PriceCoins, item.PriceGems);
+
+        public BuyResult CanBuy(BoardDef board) => CanBuy(Shop.Of(board));
 
         /// <summary>Achète une planche avec la monnaie gagnée en jeu.</summary>
-        public BuyResult Buy(BoardDef board)
-        {
-            var result = CanBuy(board);
-            if (result != BuyResult.Bought) return result;
-            Coins -= board.PriceCoins;
-            Gems -= board.PriceGems;
-            OwnedBoards.Add(board.Id);
-            return BuyResult.Bought;
-        }
+        public BuyResult Buy(BoardDef board) => Buy(Shop.Of(board));
 
         public bool Equip(string boardId)
         {
@@ -406,29 +507,59 @@ namespace SnowRush.Simulation
             return true;
         }
 
-        public BuyResult CanBuy(RiderDef rider)
-        {
-            if (OwnsRider(rider.Id)) return BuyResult.AlreadyOwned;
-            if (Level < rider.UnlockLevel) return BuyResult.LevelTooLow;
-            if (Coins < rider.PriceCoins) return BuyResult.NotEnoughCoins;
-            return BuyResult.Bought;
-        }
+        public BuyResult CanBuy(RiderDef rider) => CanBuy(Shop.Of(rider));
 
-        /// <summary>Débloque un rider avec les pièces gagnées en jeu.</summary>
-        public BuyResult Buy(RiderDef rider)
-        {
-            var result = CanBuy(rider);
-            if (result != BuyResult.Bought) return result;
-            Coins -= rider.PriceCoins;
-            OwnedRiders.Add(rider.Id);
-            return BuyResult.Bought;
-        }
+        /// <summary>Débloque un rider avec les pièces gagnées en jeu (avec ses accessoires d'origine).</summary>
+        public BuyResult Buy(RiderDef rider) => Buy(Shop.Of(rider));
 
+        public BuyResult CanBuy(AccessoryDef accessory) => CanBuy(Shop.Of(accessory));
+
+        /// <summary>Achète un accessoire vendu seul.</summary>
+        public BuyResult Buy(AccessoryDef accessory) => Buy(Shop.Of(accessory));
+
+        /// <summary>
+        /// Équipe un rider possédé. Ses accessoires d'origine (bonnet de Blaze, sac de Nova) viennent avec lui ; les
+        /// autres emplacements gardent ce qui y était. Tout se change ensuite dans la personnalisation.
+        /// </summary>
         public bool EquipRider(string riderId)
         {
-            if (!OwnsRider(riderId) || RiderCatalog.Find(riderId) == null) return false;
+            var rider = RiderCatalog.Find(riderId);
+            if (rider == null || !OwnsRider(riderId)) return false;
             EquippedRider = riderId;
+            if (rider.SignatureHat != null && OwnsAccessory(rider.SignatureHat)) EquippedHat = rider.SignatureHat;
+            if (rider.SignaturePack != null && OwnsAccessory(rider.SignaturePack)) EquippedPack = rider.SignaturePack;
             return true;
+        }
+
+        /// <summary>Met un accessoire possédé à son emplacement (il remplace celui qui y était).</summary>
+        public bool EquipAccessory(string accessoryId)
+        {
+            var accessory = AccessoryCatalog.Find(accessoryId);
+            if (accessory == null || !OwnsAccessory(accessoryId)) return false;
+            if (accessory.Slot == AccessorySlot.Hat) EquippedHat = accessoryId;
+            else EquippedPack = accessoryId;
+            return true;
+        }
+
+        /// <summary>Retire l'accessoire porté à cet emplacement.</summary>
+        public void Unequip(AccessorySlot slot)
+        {
+            if (slot == AccessorySlot.Hat) EquippedHat = "";
+            else EquippedPack = "";
+        }
+
+        /// <summary>Donne les accessoires offerts avec ce rider (s'il ne les a pas déjà).</summary>
+        private void GrantSignature(RiderDef rider)
+        {
+            foreach (var id in new[] { rider.SignatureHat, rider.SignaturePack })
+                if (id != null && AccessoryCatalog.Find(id) != null && !OwnedAccessories.Contains(id)) OwnedAccessories.Add(id);
+        }
+
+        private bool IsWearable(string accessoryId, AccessorySlot slot)
+        {
+            if (string.IsNullOrEmpty(accessoryId)) return true; // aucun
+            var accessory = AccessoryCatalog.Find(accessoryId);
+            return accessory != null && accessory.Slot == slot && OwnsAccessory(accessoryId);
         }
 
         /// <summary>Enregistre une descente : records, statistiques, XP, pièces, niveaux et succès.</summary>

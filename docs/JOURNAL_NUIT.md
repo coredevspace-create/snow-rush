@@ -14,8 +14,9 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
 - **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
   pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
-  qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus). Suivant : P1d
-  (BOUTIQUE et PERSONNALISATION séparées), puis les images.
+  qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus). En cours : P1d
+  (BOUTIQUE et PERSONNALISATION séparées), en trois commits : 1) logique (accessoires séparés des riders, offres du
+  jour, noms américains) : fait ; 2) vignettes des accessoires et icônes ; 3) les deux écrans. Ensuite : les images.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -111,7 +112,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 4 | `c8040ad` | P1a : chute au départ corrigée (collider des segments, neige de secours, pose au sol par raycast, immunité, tests) |
 | 5 | `2da0a00` | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
 | 6 | `606e75f` | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
-| 7 | (ce commit) | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
+| 7 | `a2f4bf5` | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
+| 8 | (ce commit) | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -260,6 +262,41 @@ reproduit l'éclairage URP de nuit (en course et dans le menu, avant et après).
 - Le calque 30 est pris s'il n'existe pas de calque « Rider ». S'il sert déjà à autre chose, nommer un calque libre
   « Rider » : le code le prend automatiquement.
 
+## P1d : BOUTIQUE et PERSONNALISATION séparées (en cours)
+
+**Avant** : les deux boutons du menu ouvraient la même page (la personnalisation, où l'on achetait et équipait).
+
+**Partage des rôles** :
+
+- BOUTIQUE = acheter, uniquement avec les pièces et les gemmes gagnées en jeu : offres du jour, catégories (riders,
+  planches, bonnets, sacs à dos), prix clairs, essai sur le rider, bouton acheter.
+- PERSONNALISATION = équiper ce qu'on possède (riders, planches, bonnets, sacs à dos), rider en 3D qu'on fait tourner
+  au doigt.
+
+**1/3, logique (code pur, testé sans Unity)** :
+
+- **Accessoires séparés des riders** (`AccessoryCatalog`) : 6 bonnets et 5 sacs à dos, qui se portent avec n'importe
+  quel rider. Le bonnet de Blaze et le sac de Nova sont leurs accessoires « signature » : offerts quand on débloque le
+  rider, mis quand on l'équipe, puis remplaçables ; ils ne se vendent pas seuls. Les 9 autres s'achètent (400 à
+  1 400 pièces, ou 50 et 60 gemmes pour les deux épiques), certains à partir d'un niveau.
+- **Tenue complète** (`RiderLook` : rider, bonnet, sac) : équipée dans le profil, essayée en boutique, appliquée au
+  modèle 3D par `RiderOutfit.Apply(look)`.
+- **Sauvegardes** : format version 2. Une ancienne sauvegarde reçoit les accessoires des riders déjà débloqués, et le
+  rider équipé garde les siens (Blaze garde son bonnet).
+- **Objets vendus** (`Shop`) : planches et riders payants, accessoires vendus seuls, avec une clé unique
+  (`board:toxic`, `rider:glacier`, `acc:bonnet_or`).
+- **Offres du jour** (`DailyShop`) : 3 objets à prix réduit, tirés au premier passage de la journée parmi ce que le
+  joueur peut acheter (pas encore à lui, niveau atteint), si possible un de chaque famille. Remise de 30 à 40 % pour
+  l'offre vedette, 15 à 25 % pour les deux autres, prix arrondis à 10 pièces (ou à la gemme). Gardées dans le profil
+  jusqu'au lendemain : en acheter une ne change pas les autres. Elles changent à minuit (date du téléphone).
+- **Noms des riders** : Chase, Skye, Blaze, Nova (identifiants inchangés : `kaki`, `glacier`, `braise`, `aurore`).
+- 15 tests ajoutés (`ShopTests`) : catalogues, accessoires offerts et non vendus, achat et port par emplacement,
+  migration des sauvegardes, offres stables dans la journée, variées, différentes d'un jour à l'autre, seulement
+  achetables, payées au prix réduit, arrondis des prix.
+
+Pour cette étape, l'écran de personnalisation existant est seulement adapté (il montre les nouveaux noms et Blaze avec
+son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -291,6 +328,15 @@ reproduit l'éclairage URP de nuit (en course et dans le menu, avant et après).
   la nuit. Faisceau coupé au niveau BASSE (la vitre reste allumée).
 - **P1b, contour et bandes par un shader**, pas par de vraies lumières : une seule passe sur le corps, le même coût
   quel que soit le nombre de projecteurs, et un rider qui se détache même hors des flaques de lumière.
+- **P1d, accessoires séparés des riders.** La personnalisation demandée parle d'« accessoires » à équiper : il fallait
+  de vrais objets, pas seulement des riders. Bonnet et sac à dos existaient déjà en 3D ; leurs couleurs suffisent à
+  faire de vraies variantes, sans modèle de plus.
+- **P1d, accessoire « signature » mis avec son rider.** Équiper Blaze lui remet son bonnet (comme on l'a vu en
+  boutique) ; on peut ensuite le retirer ou le changer. Une seule règle, facile à comprendre.
+- **P1d, offres du jour sans compte à rebours** (garde-fou du cahier des charges) : l'écran dit seulement qu'elles
+  changent chaque jour. Rien n'est perdu à ne pas revenir, et seuls des objets achetables sont proposés.
+- **Noms américains appliqués dès maintenant** (prévus avec les images) : le catalogue des riders était modifié pour
+  les accessoires, et cela évite tout de suite le doublon entre le rider et la planche « Aurore ».
 
 ## À tester dans Unity
 
@@ -327,6 +373,9 @@ le rider s'affiche normalement, avec son bonnet rouge, sans écran blanc. Test R
 
 **P1e, erreur de la Console** : cliquer sur l'erreur « BeginImportAsyncTask… » et vérifier que sa pile d'appels ne
 cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
+
+**P1d, étape 1 (logique)** : Personnalisation > Riders : les noms sont Chase, Skye, Blaze et Nova ; Blaze équipé porte
+son bonnet, Nova son sac. Avec une ancienne sauvegarde où Braise était équipé, il garde son bonnet.
 
 ## Bloqué
 

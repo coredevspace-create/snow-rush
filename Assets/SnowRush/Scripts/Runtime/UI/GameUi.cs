@@ -52,6 +52,10 @@ namespace SnowRush.UI
         private int _crashSerial;
         private TrickAward _lastTrick;
         private ShowcaseView _showcase = (ShowcaseView)(-1);
+        private float _previewYawTarget, _previewYaw;
+        private bool _previewYawApplied;
+        private Transform _rigTransform;
+        private Quaternion _rigBaseRotation = Quaternion.identity;
         private float _fps;
         private float _fpsTimer;
         private int _fpsFrames;
@@ -93,7 +97,7 @@ namespace SnowRush.UI
             GameAudio.EnsureFor(game); // scène générée avant les sons : ils sont ajoutés ici
             ApplySettings();
             PreviewBoard(null);
-            PreviewRider(null);
+            PreviewLook(Profile.Look);
         }
 
         private void OnDestroy()
@@ -165,10 +169,13 @@ namespace SnowRush.UI
         {
             // Rendu uGUI : les écrans décrivent l'image après la logique de jeu de l'image, puis les couches du Canvas
             // qui ont changé sont mises à jour (le Canvas dessine juste avant l'affichage).
-            if (_ugui == null || _canvas != _ugui) return;
-            _ugui.BeginFrame();
-            _frontEnd.Draw(_ugui, this);
-            _ugui.EndFrame();
+            if (_ugui != null && _canvas == _ugui)
+            {
+                _ugui.BeginFrame();
+                _frontEnd.Draw(_ugui, this);
+                _ugui.EndFrame();
+            }
+            UpdatePreviewYaw();
         }
 
         /// <summary>Rendu IMGUI de secours, appelé par <see cref="ImguiHost"/> depuis OnGUI.</summary>
@@ -237,7 +244,7 @@ namespace SnowRush.UI
             ProfileStore.ResetProgress();
             ApplySettings();
             PreviewBoard(null);
-            PreviewRider(null);
+            PreviewLook(Profile.Look);
         }
 
         public void StartRun() => game.StartRun();
@@ -271,9 +278,37 @@ namespace SnowRush.UI
             if (boardSkin != null) boardSkin.Apply(string.IsNullOrEmpty(boardId) ? Profile.EquippedBoard : boardId);
         }
 
-        public void PreviewRider(string riderId)
+        public void PreviewLook(RiderLook look)
         {
-            if (riderOutfit != null) riderOutfit.Apply(string.IsNullOrEmpty(riderId) ? Profile.EquippedRider : riderId);
+            if (riderOutfit != null) riderOutfit.Apply(string.IsNullOrEmpty(look.Rider) ? Profile.Look : look);
+        }
+
+        public float PreviewYaw
+        {
+            set => _previewYawTarget = value;
+        }
+
+        /// <summary>
+        /// Fait tourner le rider sur lui-même dans les menus (autour de la normale de la pente : la planche reste à plat).
+        /// Retour en douceur de face en quittant l'écran ; jamais pendant une descente.
+        /// </summary>
+        private void UpdatePreviewYaw()
+        {
+            if (_rigTransform == null)
+            {
+                var rig = game.Player != null ? game.Player.GetComponentInChildren<RiderRig>() : null;
+                if (rig == null) return;
+                _rigTransform = rig.transform;
+                _rigBaseRotation = _rigTransform.localRotation;
+            }
+            bool menu = Phase == SessionPhase.Menu;
+            float target = menu ? _previewYawTarget : 0f;
+            float next = menu ? Mathf.LerpAngle(_previewYaw, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime)) : 0f;
+            if (Mathf.Abs(Mathf.DeltaAngle(next, target)) < 0.05f) next = target;
+            if (_previewYawApplied && Mathf.Approximately(next, _previewYaw)) return;
+            _previewYaw = next;
+            _previewYawApplied = true;
+            _rigTransform.localRotation = _rigBaseRotation * Quaternion.Euler(0f, _previewYaw, 0f);
         }
 
         public ShowcaseView Showcase

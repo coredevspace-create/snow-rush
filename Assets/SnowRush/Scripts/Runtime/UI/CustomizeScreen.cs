@@ -40,7 +40,7 @@ namespace SnowRush.UI
             _board = s.Profile.EquippedBoard;
             _rider = s.Profile.EquippedRider;
             s.PreviewBoard(_board);
-            s.PreviewRider(_rider);
+            s.PreviewLook(s.Profile.Look.WithRider(RiderCatalog.Get(_rider)));
         }
 
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
@@ -115,7 +115,7 @@ namespace SnowRush.UI
                 if (ui.Button("rider_" + rider.Id, r).Clicked && _rider != rider.Id)
                 {
                     _rider = rider.Id;
-                    s.PreviewRider(rider.Id);
+                    s.PreviewLook(s.Profile.Look.WithRider(rider));
                 }
                 DrawRiderCell(ui, r, rider, profile, level, rider.Id == _rider);
             }
@@ -202,7 +202,7 @@ namespace SnowRush.UI
                 {
                     profile.EquipRider(rider.Id);
                     s.SaveProfile();
-                    s.PreviewRider(rider.Id);
+                    s.PreviewLook(s.Profile.Look.WithRider(rider));
                     fe.Toast(rider.Name + " équipé");
                 }
                 return;
@@ -225,7 +225,7 @@ namespace SnowRush.UI
                     {
                         profile.EquipRider(rider.Id);
                         s.SaveProfile();
-                        s.PreviewRider(rider.Id);
+                        s.PreviewLook(s.Profile.Look.WithRider(rider));
                         fe.Toast(rider.Name + " débloqué et équipé !");
                     }
                     ui.Image(new Rect(button.xMax - 74f, button.y + 22f, 48f, 48f), "coin", Color.white, UiFit.Contain);

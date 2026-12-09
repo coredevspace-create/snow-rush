@@ -5,9 +5,10 @@ using UnityEngine;
 namespace SnowRush.Player
 {
     /// <summary>
-    /// Tenue du rider choisie en personnalisation (<see cref="RiderCatalog"/>) :
-    ///   - texture de la tenue sur le corps 3D (même modèle, autres couleurs : Resources/Riders) ;
-    ///   - accessoires modélisés en jeu (<see cref="RiderAccessoryMeshes"/>) : bonnet sur le casque, sac à dos ;
+    /// Tenue du rider choisie en personnalisation (<see cref="RiderLook"/> : rider, bonnet, sac à dos) :
+    ///   - texture de la tenue sur le corps 3D (même modèle, autres couleurs : Resources/Riders, <see cref="RiderCatalog"/>) ;
+    ///   - accessoires modélisés en jeu (<see cref="RiderAccessoryMeshes"/>), aux couleurs de <see cref="AccessoryCatalog"/> :
+    ///     bonnet sur le casque, sac à dos ;
     ///   - lampe frontale à l'avant du casque (créée à la demande de <see cref="RiderLighting"/>, la nuit).
     /// Les accessoires sont placés d'après la pose de liaison du squelette (bind pose), donc au bon endroit quelle que
     /// soit la pose du moment, puis suivent les os : la tête pour le bonnet, le haut du dos pour le sac.
@@ -45,7 +46,8 @@ namespace SnowRush.Player
         private Material _bodyMaterial;
         private Texture _originalTexture;
         private Texture _loadedTexture;
-        private string _current;
+        private RiderLook _look;
+        private bool _hasLook;
         private bool _warned;
 
         private GameObject _beanie, _backpack, _headlamp;
@@ -57,7 +59,11 @@ namespace SnowRush.Player
         private readonly List<Object> _owned = new List<Object>();
 
         /// <summary>Rider actuellement affiché.</summary>
-        public string Current => _current;
+        /// <summary>Rider affiché (null avant la première tenue).</summary>
+        public string Current => _hasLook ? _look.Rider : null;
+
+        /// <summary>Tenue affichée : rider, bonnet et sac à dos.</summary>
+        public RiderLook CurrentLook => _look;
 
         /// <summary>Corps 3D de notre rider (null : corps provisoire ou personnage d'essai, que les tenues n'habillent pas).</summary>
         public SkinnedMeshRenderer Body => _body;
@@ -74,16 +80,26 @@ namespace SnowRush.Player
         /// <summary>Appelé après un changement de tenue : matériaux du corps et accessoires ont pu être remplacés.</summary>
         public event System.Action Changed;
 
-        public void Apply(string riderId)
+        /// <summary>Habille le rider : tenue du rider choisi et accessoires (null = aucun). Rien ne change si c'est déjà fait.</summary>
+        public void Apply(RiderLook look)
         {
-            var rider = RiderCatalog.Get(riderId);
-            if (rider.Id == _current || !EnsureModel()) return;
-            ApplyTexture(rider);
-            ApplyAccessories(rider);
-            _current = rider.Id;
+            var rider = RiderCatalog.Get(look.Rider);
+            var hat = AccessoryCatalog.Find(look.Hat);
+            if (hat != null && hat.Slot != AccessorySlot.Hat) hat = null;
+            var pack = AccessoryCatalog.Find(look.Pack);
+            if (pack != null && pack.Slot != AccessorySlot.Pack) pack = null;
+            var wanted = new RiderLook(rider.Id, hat?.Id, pack?.Id);
+            if ((_hasLook && wanted == _look) || !EnsureModel()) return;
+            if (!_hasLook || _look.Rider != rider.Id) ApplyTexture(rider);
+            ApplyAccessories(hat, pack);
+            _look = wanted;
+            _hasLook = true;
             PlaceHeadlamp();
             Changed?.Invoke();
         }
+
+        /// <summary>Habille le rider avec sa tenue et ses accessoires d'origine.</summary>
+        public void Apply(string riderId) => Apply(new RiderLook(riderId, null, null).WithRider(RiderCatalog.Get(riderId)));
 
         // ------------------------------------------------------------------ Corps
 
@@ -148,24 +164,26 @@ namespace SnowRush.Player
 
         // ------------------------------------------------------------------ Accessoires
 
-        private void ApplyAccessories(RiderDef rider)
+        private void ApplyAccessories(AccessoryDef hat, AccessoryDef pack)
         {
-            if (rider.Beanie && EnsureBeanie())
+            bool hatOn = hat != null && EnsureBeanie();
+            if (hatOn)
             {
-                SetColor(_beanieMaterials[0], rider.BeanieColor);
-                SetColor(_beanieMaterials[1], rider.BeanieCuffColor);
-                SetColor(_beanieMaterials[2], rider.BeaniePompomColor);
+                SetColor(_beanieMaterials[0], hat.MainColor);   // laine
+                SetColor(_beanieMaterials[1], hat.AccentColor); // revers
+                SetColor(_beanieMaterials[2], hat.DetailColor); // pompon
             }
-            if (_beanie != null) _beanie.SetActive(rider.Beanie);
-            _beanieOn = rider.Beanie && _beanie != null;
+            if (_beanie != null) _beanie.SetActive(hatOn);
+            _beanieOn = hatOn;
 
-            if (rider.Backpack && EnsureBackpack())
+            bool packOn = pack != null && EnsureBackpack();
+            if (packOn)
             {
-                SetColor(_backpackMaterials[0], rider.BackpackColor);
-                SetColor(_backpackMaterials[1], rider.BackpackAccentColor);
-                SetColor(_backpackMaterials[2], rider.BackpackStrapColor);
+                SetColor(_backpackMaterials[0], pack.MainColor);   // corps
+                SetColor(_backpackMaterials[1], pack.AccentColor); // rabat et poche
+                SetColor(_backpackMaterials[2], pack.DetailColor); // sangles
             }
-            if (_backpack != null) _backpack.SetActive(rider.Backpack);
+            if (_backpack != null) _backpack.SetActive(packOn);
         }
 
         private bool EnsureBeanie()

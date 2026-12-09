@@ -115,7 +115,7 @@ namespace SnowRush.UI
             if (Page == MenuPage.Customize)
             {
                 s.PreviewBoard(null);
-                s.PreviewRider(null);
+                s.PreviewLook(s.Profile.Look);
             }
             if (page == MenuPage.Customize) _customize.Open(s);
             Page = page;

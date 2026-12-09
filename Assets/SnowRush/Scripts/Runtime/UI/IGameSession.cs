@@ -20,7 +20,7 @@ namespace SnowRush.UI
         None,
         /// <summary>Menu principal : rider au centre.</summary>
         Menu,
-        /// <summary>Personnalisation : rider entre les catégories et la grille.</summary>
+        /// <summary>Personnalisation et boutique : rider entre les catégories et le panneau de droite.</summary>
         Customize,
     }
 
@@ -91,8 +91,10 @@ namespace SnowRush.UI
 
         /// <summary>Montre une planche sur le rider (essayage) ; null = planche équipée.</summary>
         void PreviewBoard(string boardId);
-        /// <summary>Montre un rider (tenue et accessoires) à la place du rider équipé (essayage) ; null = rider équipé.</summary>
-        void PreviewRider(string riderId);
+        /// <summary>Habille le rider de cette tenue (essayage en boutique) ; la tenue équipée : <c>Profile.Look</c>.</summary>
+        void PreviewLook(RiderLook look);
+        /// <summary>Rotation du rider sur lui-même dans les menus (degrés, aperçu qu'on fait tourner au doigt) ; 0 = de face.</summary>
+        float PreviewYaw { set; }
         ShowcaseView Showcase { set; }
         /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité, jour/nuit...).</summary>
         void ApplySettings();
