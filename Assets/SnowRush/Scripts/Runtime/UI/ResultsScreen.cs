@@ -77,7 +77,7 @@ namespace SnowRush.UI
             ui.Image(new Rect(safe.x + 26f, safe.y + 8f, 300f, 184f), "logo", UiCanvas.WithAlpha(Color.white, appear), UiFit.Contain);
             fe.HandleTopBar(UiKit.TopBar(ui, profile, false), s);
 
-            string title = endless ? "SANS FIN : " + UiFormat.Distance(report.Distance).ToUpperInvariant()
+            string title = endless ? UiFormat.Concat("SANS FIN : ", UiFormat.Upper(UiFormat.Distance(report.Distance)))
                 : report.Finished ? "COURSE TERMINÉE !" : "PARTIE TERMINÉE !";
             ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), title,
                     100f, UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
@@ -224,14 +224,14 @@ namespace SnowRush.UI
             }
             float tagX = x;
             if (report.MaxCombo > 1)
-                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), "x" + report.MaxCombo + " COMBO MAX", UiTheme.Blue, Color.white, 30f) + 24f;
+                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), UiFormat.Join("x", report.MaxCombo, " COMBO MAX"), UiTheme.Blue, Color.white, 30f) + 24f;
             if (report.TimeBonus > 0)
-                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), "BONUS TEMPS +" + UiFormat.Number(report.TimeBonus), UiTheme.PanelLight,
+                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), UiFormat.Join("BONUS TEMPS +", report.TimeBonus), UiTheme.PanelLight,
                                   UiTheme.Yellow, 30f) + 24f;
             if (report.ScoreMultiplier > 1.01f)
             {
                 // Multiplicateur permanent des missions (s'il y a la place sur la ligne).
-                string mult = "SCORE " + UiFormat.Multiplier(report.ScoreMultiplier);
+                string mult = UiFormat.Concat("SCORE ", UiFormat.Multiplier(report.ScoreMultiplier));
                 if (tagX + ui.TextWidth(mult, 30f, UiFont.Black) + 33f <= r.xMax - 40f)
                     UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), mult, UiTheme.Yellow, UiTheme.Ink, 30f);
             }
@@ -239,22 +239,24 @@ namespace SnowRush.UI
             float rowH = 56f, rowGap = 8f, y = r.y + 240f;
             string bestTrick = string.IsNullOrEmpty(report.BestTrickName)
                 ? "--"
-                : report.BestTrickName + "  +" + UiFormat.Number(report.BestTrickPoints);
+                : UiFormat.Concat(UiFormat.Concat(report.BestTrickName, "  +"), UiFormat.Number(report.BestTrickPoints));
             bool endless = report.Mode == GameMode.Endless;
             Row(ui, new Rect(x, y, w, rowH), "flag", "Distance parcourue", UiFormat.Distance(report.Distance), UiTheme.Sky,
                 endless && rewards.NewBestDistance ? "RECORD" : null);
             if (endless)
                 Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "trending", "Points de distance",
-                    "+" + UiFormat.Number(report.DistancePoints), UiTheme.Sky, null);
+                    UiFormat.Join("+", report.DistancePoints), UiTheme.Sky, null);
             else
                 Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "timer", "Temps", UiFormat.Time(report.Finished ? report.Time : 0f),
                     UiTheme.Sky, rewards.NewBestTime ? "RECORD" : null);
-            string coinText = report.CoinsTotal > 0 ? $"{report.Coins} / {report.CoinsTotal}" : UiFormat.Number(report.Coins);
+            string coinText = report.CoinsTotal > 0
+                ? UiFormat.Concat(UiFormat.Concat(UiFormat.Number(report.Coins), " / "), UiFormat.Number(report.CoinsTotal))
+                : UiFormat.Number(report.Coins);
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "coin", "Pièces collectées", coinText, UiTheme.Gold, null);
-            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "fire", "Meilleur combo", "x" + Mathf.Max(1, report.MaxCombo),
+            Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "fire", "Meilleur combo", UiFormat.Join("x", Mathf.Max(1, report.MaxCombo)),
                 UiTheme.Orange, null);
             Row(ui, new Rect(x, y += rowH + rowGap, w, rowH), "star", "Meilleure figure", bestTrick, UiTheme.Yellow, null);
-            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", "Record personnel · " + MapCatalog.Get(report.Map).Name,
+            Row(ui, new Rect(x, y + rowH + rowGap, w, rowH), "trophy", UiFormat.Concat("Record personnel · ", MapCatalog.Get(report.Map).Name),
                 UiFormat.Number(profile.BestScoreFor(report.Map, report.Mode)), UiTheme.Green, null);
         }
 
@@ -268,7 +270,7 @@ namespace SnowRush.UI
 
             // Expérience : la barre se remplit depuis l'XP d'avant la course.
             ui.Text(new Rect(x, r.y + 18f, w, 44f), "EXP GAGNÉE", 36f, UiTheme.TextDim, UiFont.Black);
-            ui.Text(new Rect(x, r.y + 50f, w, 90f), "+" + UiFormat.Number(rewards.XpGained) + " EXP", 82f, UiTheme.Sky, UiFont.Black);
+            ui.Text(new Rect(x, r.y + 50f, w, 90f), UiFormat.Join("+", rewards.XpGained, " EXP"), 82f, UiTheme.Sky, UiFont.Black);
             // Une fête à la fois : avec un record, la barre attend la fin du tampon ; avec une montée de niveau, la fin du
             // score qui défile.
             float fillStart = record ? RecordAt + 0.9f : rewards.LevelUp ? RecordAt + 0.3f : 0.4f;
@@ -293,8 +295,8 @@ namespace SnowRush.UI
             UiKit.Bar(ui, new Rect(x + 128f, r.y + 180f, w - 128f, 30f), into / (float)needed, UiTheme.Sky);
             bool levelTag = rewards.LevelUp && level > rewards.LevelBefore;
             // Avec l'étiquette « NIVEAU SUPÉRIEUR ! », le niveau est déjà dans le badge : seulement l'XP (place en 4:3).
-            string xpText = levelTag ? $"{UiFormat.Number(into)} / {UiFormat.Number(needed)}"
-                : $"NIV. {level}   {UiFormat.Number(into)} / {UiFormat.Number(needed)}";
+            string xpText = UiFormat.Concat(UiFormat.Concat(UiFormat.Number(into), " / "), UiFormat.Number(needed));
+            if (!levelTag) xpText = UiFormat.Concat(UiFormat.Join("NIV. ", level, "   "), xpText);
             ui.Text(new Rect(x + 128f, r.y + 214f, w - 128f, 40f), xpText, 28f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
             if (levelTag)
                 UiKit.Tag(ui, new Vector2(x + 128f, r.y + 216f), "NIVEAU SUPÉRIEUR !", UiTheme.Yellow, UiTheme.Ink, 26f);
@@ -332,7 +334,7 @@ namespace SnowRush.UI
                 if (shown == maxRows - 1 && total > maxRows) break;
                 var row = new Rect(x, ay, w, 46f);
                 UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "check_circle", UiTheme.Green);
-                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f - tagW - 16f, row.height), "Mission : " + mission.Text, 30f,
+                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f - tagW - 16f, row.height), UiFormat.Concat("Mission : ", mission.Text), 30f,
                               Color.white, UiFont.Bold);
                 UiKit.Tag(ui, new Vector2(row.xMax - tagW, row.y + 5f), claim, UiTheme.Yellow, UiTheme.Ink, 24f);
                 ay += 52f;
@@ -355,14 +357,14 @@ namespace SnowRush.UI
                 if (shown >= maxRows - 1 && total > maxRows) break;
                 var row = new Rect(x, ay, w, 46f);
                 UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "trophy", UiTheme.Yellow);
-                ui.Text(new Rect(row.x + 50f, row.y, w - 200f, row.height), "Succès : " + achievement.Name, 30f, Color.white, UiFont.Bold);
+                ui.Text(new Rect(row.x + 50f, row.y, w - 200f, row.height), UiFormat.Concat("Succès : ", achievement.Name), 30f, Color.white, UiFont.Bold);
                 ui.Image(new Rect(row.xMax - 130f, row.y + 2f, 42f, 42f), "gem", Color.white, UiFit.Contain);
-                ui.Text(new Rect(row.xMax - 84f, row.y, 84f, row.height), "+" + achievement.Gems, 30f, UiTheme.Gem, UiFont.Black, UiAlign.Right);
+                ui.Text(new Rect(row.xMax - 84f, row.y, 84f, row.height), UiFormat.Join("+", achievement.Gems), 30f, UiTheme.Gem, UiFont.Black, UiAlign.Right);
                 ay += 52f;
                 shown++;
             }
             if (shown < total)
-                ui.Text(new Rect(x, ay, w, 40f), $"+ {total - shown} autres (missions et succès)", 28f, UiTheme.TextDim, UiFont.Bold);
+                ui.Text(new Rect(x, ay, w, 40f), UiFormat.Join("+ ", total - shown, " autres (missions et succès)"), 28f, UiTheme.TextDim, UiFont.Bold);
             if (total == 0)
                 UiKit.FitText(ui, new Rect(x, ay, w, 40f), "Les flocons font avancer la ROUTE des sommets.", 28f, UiTheme.TextDim,
                               UiFont.SemiBold);

@@ -26,7 +26,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   missions, coffres, fond des récompenses) sont arrivées avec les étapes 2 à 4.
 - **P3 en cours**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
   2. identité et animations d'entrée et de sortie des écrans (rideau aux couleurs du jeu : fait) ; 3. caméra et
-  vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface) ; puis le bilan final.
+  vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface : fait, 0 octet par image
+  dans tous les menus) ; puis le bilan final.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -139,7 +140,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 21 | `e5c2c22` | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
 | 22 | `12a4322` | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
 | 23 | `54ce967` | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
-| 24 | (ce commit) | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
+| 24 | `55c1d28` | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
+| 25 | (ce commit) | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -649,6 +651,47 @@ jamais par défaut.
 - Pendant le passage, les boutons ne réagissent pas (pas de double toucher) ; les messages courts restent au-dessus.
 - Son : souffle bref qui descend (`SoundId.Swipe`, calculé par code), plus doux au retour.
 
+### 2 : optimisation mobile : allocations de l'interface
+
+L'interface est redessinée à chaque image : tout texte refait à chaque image (« Record : » + nombre, « CARTE » + nom…)
+crée un objet que le ramasse-miettes devra libérer, et ses passages font des à-coups sur mobile. Mesure faite dans
+l'outil d'aperçu (hors Unity) : octets alloués par image, 240 images par écran, après 1 s d'animation.
+
+| Écran | Avant | Après |
+|---|---|---|
+| Accueil | 248 | 0 |
+| Modes | 648 | 0 |
+| Maps | 360 | 0 |
+| Personnalisation | 32 | 0 |
+| Boutique | 176 | 0 |
+| Records | 800 | 0 |
+| Succès | 896 | 0 |
+| Paramètres | 968 | 0 |
+| Crédits, Route, Collection | 32 | 0 |
+| Cadeaux | 344 | 0 |
+| Missions | 800 | 0 |
+| Écran de fin (après les effets) | 416 | 0 |
+| Course (Descente / Sans fin) | 46 / 35 | 45 / 25 (temps et distance qui changent vraiment) |
+
+Ce qui a été corrigé :
+
+- **Textes gardés en cache** (`UI/UiFormat.cs`) : `Concat(a, b)` et `Upper(texte)` gardent le résultat tant que les
+  textes d'entrée sont les mêmes objets (constantes du code, textes déjà gardés) ; `Join`, `Ratio`, `Number`… servent
+  partout où un texte était recollé à chaque image (records, succès, paramètres, missions, cadeaux, écran de fin,
+  identifiants de boutons). Le texte d'une mission (`MissionState.Text`) est gardé tant que la mission ne change pas.
+- **Caches à deux cases par ensemble** : avant, deux textes du même écran qui tombaient dans la même case se
+  chassaient à chaque image (vu sur MODES : 80 puis 128 octets selon le hasard des adresses). Chaque ensemble garde
+  maintenant les deux derniers textes servis.
+- **Fonctions anonymes sorties des méthodes appelées à chaque image** : en C#, une fonction anonyme qui garde un
+  paramètre fait créer son objet dès l'entrée de la méthode, même si elle ne sert pas. C'était le cas de
+  `Missions.Refresh` (appelée à chaque image du menu : les 32 octets de toutes les pages) et du bouton ACHETER de la
+  boutique (un objet par carte affichée). Elles sont maintenant dans des méthodes à part, appelées seulement quand
+  il y a quelque chose à faire.
+- Petits restes : tableau des vues de caméra recréé à chaque image (paramètres), « Maintenant : … », compteur de FPS.
+
+Tests : un cache qui garde les textes concaténés et mis en majuscules, deux nombres du même ensemble appelés en
+alternance qui restent gardés. L'aspect des écrans ne change pas (rendus d'aperçu comparés).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -785,6 +828,10 @@ jamais par défaut.
   page à la fois ; redessiner l'ancienne page pendant sa sortie aurait rejoué ses effets (aperçu du rider, essayage).
   Le rideau cache le changement, donne la sortie et l'entrée à toutes les pages d'un coup, et porte l'identité du jeu
   (bleu nuit, jaune, glace, logo). Court (0,28 s) pour ne jamais faire attendre.
+- **P3, optimisation mesurée avant d'être faite** : l'outil d'aperçu compte les octets alloués par image et par écran
+  (même code que le jeu) ; seules les causes trouvées ainsi ont été corrigées, sans réécrire l'interface. Les textes qui
+  changent vraiment (chrono au dixième, distance, vitesse) restent recréés : quelques dizaines d'octets par image, sans
+  effet sensible ; les éviter demanderait de dessiner les chiffres un par un.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -961,6 +1008,17 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    compte à rebours ; la coupe de caméra ne se voit plus. Le départ n'est pas plus lent qu'avant.
 4. MENU depuis l'écran de fin, ou QUITTER depuis la pause : la bande découvre l'accueil de gauche à droite.
 5. Écran très large (20:9) et 4:3 : la bande couvre bien tout l'écran au moment du changement (aucun coin visible).
+
+**P3, 2 : optimisation mobile** :
+
+1. Fenêtre `Window > Analysis > Profiler`, module CPU, vue `Hierarchy`, colonne `GC Alloc` : sur l'accueil et chaque
+   page du menu, rester quelques secondes sans toucher : 0 B par image attendu (hors changement de page, où les
+   textes de la nouvelle page sont créés une fois).
+2. En course : quelques dizaines d'octets par image au plus (chrono, distance, vitesse qui changent).
+3. Rien ne change à l'œil : textes des records, succès (« 5/14 », « 412/1 000 », « 18k/25k »), paramètres (« 100 % »,
+   « Maintenant : jour »), cadeaux (« +450 », « Planche « Smile » »), écran de fin.
+4. Si `DateTime.Now` (jour des missions, moment jour/nuit) apparaît dans `GC Alloc` sur téléphone, le noter : il n'est
+   pas mesurable hors Unity.
 
 ## Bloqué
 

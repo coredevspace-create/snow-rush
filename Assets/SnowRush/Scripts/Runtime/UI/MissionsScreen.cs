@@ -149,10 +149,10 @@ namespace SnowRush.UI
             float bw = 250f, x = icon.xMax + 18f;
             var button = new Rect(r.xMax - 16f - bw, r.y + 12f, bw, r.height - 26f);
             float titleW = button.x - 16f - x;
-            string title = old.Count == 1 ? "Terminée : " + old[0].Text
-                : old.Count + (weekly ? " missions terminées la semaine passée" : " missions terminées les jours passés");
+            string title = old.Count == 1 ? UiFormat.Concat("Terminée : ", old[0].Text)
+                : UiFormat.Join(null, old.Count, weekly ? " missions terminées la semaine passée" : " missions terminées les jours passés");
             if (old.Count > 1 && ui.TextWidth(title, 30f, UiFont.Black) > titleW * 1.2f)
-                title = old.Count + " missions terminées"; // écran étroit : version courte, lisible
+                title = UiFormat.Join(null, old.Count, " missions terminées"); // écran étroit : version courte, lisible
             UiKit.FitText(ui, new Rect(x, r.y + 8f, titleW, 42f), title, 30f, Color.white, UiFont.Black);
             float right = DrawCoins(ui, new Vector2(x, r.y + 50f), 38f, coins, gems, 1f);
             int steps = Mathf.Min(old.Count, Missions.MaxSteps - p.MultiplierSteps);
@@ -271,7 +271,7 @@ namespace SnowRush.UI
             x += h * 0.8f + 6f;
             steps = Mathf.Clamp(steps, 1, Missions.MaxSteps);
             string shortText = StepTexts[steps] ??= "+" + steps / 10 + "," + steps % 10;
-            string step = steps == 1 ? "+0,1 multiplicateur" : shortText + " multiplicateur";
+            string step = steps == 1 ? "+0,1 multiplicateur" : UiFormat.Concat(shortText, " multiplicateur");
             float width = ui.TextWidth(step, size, UiFont.Black);
             if (x + width > maxRight)
             {

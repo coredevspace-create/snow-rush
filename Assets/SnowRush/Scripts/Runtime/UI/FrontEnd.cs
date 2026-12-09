@@ -148,7 +148,7 @@ namespace SnowRush.UI
             _wipe.Draw(ui);
             DrawToast(ui);
             if (s.Profile.ShowFps)
-                ui.Text(new Rect(ui.Safe.center.x - 100f, ui.Safe.yMax - 44f, 200f, 40f), Mathf.RoundToInt(s.Fps) + " FPS", 28f,
+                ui.Text(new Rect(ui.Safe.center.x - 100f, ui.Safe.yMax - 44f, 200f, 40f), UiFormat.Join(null, Mathf.RoundToInt(s.Fps), " FPS"), 28f,
                         UiTheme.Green, UiFont.Bold, UiAlign.Center, UiTextFx.Outline);
         }
 

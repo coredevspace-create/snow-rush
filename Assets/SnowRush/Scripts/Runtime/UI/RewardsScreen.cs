@@ -23,7 +23,7 @@ namespace SnowRush.UI
             ui.Image(new Rect(0f, 0f, ui.W, ui.H), "bg_rewards", Color.white, UiFit.Cover);
             ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.5f));
             int claimed = DailyGifts.ClaimedThisWeek(p, today);
-            if (UiKit.Header(ui, "CADEAUX", $"{claimed}/{DailyGifts.Days}", "gift")) fe.Back(s);
+            if (UiKit.Header(ui, "CADEAUX", UiFormat.Ratio(claimed, DailyGifts.Days), "gift")) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, p), s);
 
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1760f);
@@ -66,7 +66,7 @@ namespace SnowRush.UI
                 if (last) ui.Fill(r, new Color(1f, 0.78f, 0.2f, 0.12f), 22f);
                 ui.Border(r, isToday ? UiTheme.Yellow : UiCanvas.WithAlpha(accent, last ? 0.8f : 0.35f), isToday ? 5f : 2f, 22f);
 
-                ui.Text(new Rect(r.x, r.y + 10f, r.width, 40f), "JOUR " + (i + 1), 30f, UiCanvas.WithAlpha(UiTheme.TextDim, alpha),
+                ui.Text(new Rect(r.x, r.y + 10f, r.width, 40f), UiFormat.Join("JOUR ", i + 1), 30f, UiCanvas.WithAlpha(UiTheme.TextDim, alpha),
                         UiFont.Black, UiAlign.Center);
                 bool chest = reward.Kind == RewardKind.Chest;
                 float size = chest ? 124f : 96f;
@@ -151,7 +151,7 @@ namespace SnowRush.UI
                 var chest = chests[i];
                 var r = new Rect(x + i * (cardW + gap), y, cardW, cardH);
                 var color = UiTheme.RarityColor(chest.Rarity);
-                var state = ui.Button("chest_card_" + i, r);
+                var state = ui.Button(UiFormat.Join("chest_card_", i), r);
                 var face = state.Pressed ? new Rect(r.x, r.y + 4f, r.width, r.height) : r;
                 ui.Fill(face, UiTheme.PanelLight, 24f);
                 ui.Fill(face, UiCanvas.WithAlpha(color, 0.12f), 24f);
@@ -164,8 +164,8 @@ namespace SnowRush.UI
                 UiKit.FitText(ui, new Rect(tx, face.y + 14f, tw, 40f), Chests.Name(chest.Rarity), 32f, color);
                 // Contenu, ligne par ligne.
                 float ly = face.y + 60f;
-                if (chest.Coins > 0) ly = ContentLine(ui, tx, ly, tw, "coin", "+" + UiFormat.Number(chest.Coins), UiTheme.Gold);
-                if (chest.Gems > 0) ly = ContentLine(ui, tx, ly, tw, "gem", "+" + UiFormat.Number(chest.Gems), UiTheme.Gem);
+                if (chest.Coins > 0) ly = ContentLine(ui, tx, ly, tw, "coin", UiFormat.Join("+", chest.Coins), UiTheme.Gold);
+                if (chest.Gems > 0) ly = ContentLine(ui, tx, ly, tw, "gem", UiFormat.Join("+", chest.Gems), UiTheme.Gem);
                 var item = chest.ItemDef;
                 if (item != null)
                 {
@@ -174,14 +174,14 @@ namespace SnowRush.UI
                     ui.Image(new Rect(itemRect.x + 6f, itemRect.y + 3f, 38f, 38f), item.Image, Color.white,
                              item.Kind == ShopItemKind.Rider ? UiFit.Cover : UiFit.Contain, 8f);
                     UiKit.FitText(ui, new Rect(itemRect.x + 52f, itemRect.y, itemRect.width - 60f, itemRect.height),
-                                  item.KindName + " « " + item.Name + " »", 26f, UiTheme.RarityColor(item.Rarity), UiFont.Bold);
+                                  UiFormat.Concat(UiFormat.Concat(item.KindName, " « "), UiFormat.Concat(item.Name, " »")), 26f, UiTheme.RarityColor(item.Rarity), UiFont.Bold);
                 }
                 var open = new Rect(face.x + 20f, face.yMax - 84f, face.width - 40f, 70f);
                 UiKit.DrawButton(ui, open, "OUVRIR", "unlock", UiButtonStyle.Primary, state.Pressed, true, 40f);
                 if (state.Clicked) fe.Rewards.PreviewChest(s, i);
             }
             if (chests.Count > shown)
-                ui.Text(new Rect(panel.x, panel.yMax - 40f, panel.width - 36f, 34f), $"+ {chests.Count - shown} autres coffres", 28f,
+                ui.Text(new Rect(panel.x, panel.yMax - 40f, panel.width - 36f, 34f), UiFormat.Join("+ ", chests.Count - shown, " autres coffres"), 28f,
                         UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
         }
 

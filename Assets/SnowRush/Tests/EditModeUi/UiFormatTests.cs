@@ -157,6 +157,49 @@ namespace SnowRush.UI.Tests
             Assert.Greater(other.Measures, 0);
         }
 
+        [Test]
+        public void ConcatAndUpper_AreKeptForTheSameTexts()
+        {
+            const string label = "Meilleur temps : ";
+            string time = UiFormat.Time(98.4f);
+            string first = UiFormat.Concat(label, time);
+            Assert.AreEqual("Meilleur temps : 1:38,4", first);
+            Assert.AreSame(first, UiFormat.Concat(label, UiFormat.Time(98.4f)), "mêmes textes : rien de recréé");
+            Assert.AreEqual("Meilleur temps : 1:38,5", UiFormat.Concat(label, UiFormat.Time(98.5f)), "autre temps");
+            // Même contenu mais autre objet : texte juste (recalculé).
+            string copy = new string(time.ToCharArray());
+            Assert.AreEqual(first, UiFormat.Concat(label, copy));
+            Assert.AreEqual("abc", UiFormat.Concat(null, "abc"));
+            Assert.AreEqual("abc", UiFormat.Concat("abc", ""));
+
+            const string option = "Basse";
+            string upper = UiFormat.Upper(option);
+            Assert.AreEqual("BASSE", upper);
+            Assert.AreSame(upper, UiFormat.Upper(option));
+            Assert.AreEqual("", UiFormat.Upper(null));
+        }
+
+        [Test]
+        public void TwoTextsOfTheSameSet_DoNotEvictEachOther()
+        {
+            // Même hachage que UiFormat (Fibonacci, 128 ensembles) : cherche un second nombre qui tombe dans l'ensemble
+            // du premier, comme deux valeurs affichées sur le même écran.
+            static int SetOf(int value) => (int)(unchecked((uint)value * 2654435761u) >> 25);
+            const int first = 4321;
+            int second = first + 1;
+            while (SetOf(second) != SetOf(first)) second++;
+
+            string a = UiFormat.Number(first);
+            string b = UiFormat.Number(second);
+            Assert.AreEqual("4 321", a);
+            Assert.AreEqual(UiFormat.Number(second), b);
+            for (int frame = 0; frame < 3; frame++)
+            {
+                Assert.AreSame(a, UiFormat.Number(first), "image " + frame + " : premier nombre gardé");
+                Assert.AreSame(b, UiFormat.Number(second), "image " + frame + " : second nombre gardé");
+            }
+        }
+
         /// <summary>Format d'origine, sans cache.</summary>
         private static string Reference(int value)
         {

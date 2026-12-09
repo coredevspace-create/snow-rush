@@ -504,10 +504,17 @@ namespace SnowRush.UI
                     break;
                 case PlayerProfile.BuyResult.Bought:
                     if (BuyButton(ui, id, button, price, gems, UiButtonStyle.Primary, compact, textSize))
-                        fe.ConfirmPurchase(item, coinsPrice, gemsPrice, session => Buy(session, fe, item, offer));
+                        AskToBuy(fe, item, offer, coinsPrice, gemsPrice);
                     break;
             }
         }
+
+        /// <summary>
+        /// Demande de confirmer l'achat. Hors de <see cref="DrawAction"/> : une fonction anonyme qui garde les paramètres
+        /// d'une méthode fait créer un objet à chaque appel de cette méthode, donc à chaque image, même sans toucher le bouton.
+        /// </summary>
+        private void AskToBuy(FrontEnd fe, ShopItem item, DailyOffer offer, int coinsPrice, int gemsPrice) =>
+            fe.ConfirmPurchase(item, coinsPrice, gemsPrice, session => Buy(session, fe, item, offer));
 
         /// <summary>ACHETER, avec le prix dans le bouton quand il y a la place (fiche du bas).</summary>
         private static bool BuyButton(UiCanvas ui, string id, Rect r, int price, bool gems, UiButtonStyle style, bool compact, float textSize)

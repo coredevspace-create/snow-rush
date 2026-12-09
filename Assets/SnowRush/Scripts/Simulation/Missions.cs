@@ -72,14 +72,24 @@ namespace SnowRush.Simulation
 
         public MissionTemplate Def => Missions.Find(Template);
 
+        // Texte gardé (l'interface le lit à chaque image) ; refait si la mission change. Pas sauvegardé (champs privés).
+        [NonSerialized] private string _text;
+        [NonSerialized] private string _textTemplate;
+        [NonSerialized] private int _textTarget;
+
         /// <summary>Texte de la mission (« Ramasse 120 pièces »).</summary>
         public string Text
         {
             get
             {
+                if (_text != null && _textTarget == Target && _textTemplate == Template) return _text;
                 var def = Def;
                 if (def == null) return "";
-                return Target == 1 && def.TextOne != null ? def.TextOne : string.Format(def.Text, Missions.FormatTarget(def.Goal, Target));
+                _textTemplate = Template;
+                _textTarget = Target;
+                return _text = Target == 1 && def.TextOne != null
+                    ? def.TextOne
+                    : string.Format(def.Text, Missions.FormatTarget(def.Goal, Target));
             }
         }
     }
@@ -159,6 +169,7 @@ namespace SnowRush.Simulation
         /// <summary>
         /// Tire les missions du jour et de la semaine si elles manquent. Les anciennes partent, sauf celles terminées et
         /// pas encore récupérées (la récompense n'est jamais perdue). Vrai si le profil a changé (à sauvegarder).
+        /// Appelé à chaque image du menu : sans rien à renouveler, rien n'est alloué.
         /// </summary>
         public static bool Refresh(PlayerProfile profile, int today)
         {
@@ -170,12 +181,20 @@ namespace SnowRush.Simulation
                 else hasDaily |= m.Period == today;
             }
             if (hasDaily && hasWeekly) return false;
+            Renew(profile, today, week, hasDaily, hasWeekly);
+            return true;
+        }
 
+        /// <summary>
+        /// Remplace les missions périmées. À part de <see cref="Refresh"/> : la fonction anonyme garde des paramètres, et
+        /// l'objet qui les porte est créé dès l'entrée de la méthode qui la contient, même quand elle ne sert pas.
+        /// </summary>
+        private static void Renew(PlayerProfile profile, int today, int week, bool hasDaily, bool hasWeekly)
+        {
             profile.ActiveMissions.RemoveAll(m => (m.Weekly ? !hasWeekly && m.Period != week : !hasDaily && m.Period != today)
                                             && !(m.Done && !m.Claimed));
             if (!hasDaily) Draw(profile, today, false);
             if (!hasWeekly) Draw(profile, week, true);
-            return true;
         }
 
         /// <summary>Tire les missions d'une période : modèles tous différents, dans un ordre propre à la période.</summary>

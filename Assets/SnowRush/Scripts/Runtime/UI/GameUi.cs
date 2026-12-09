@@ -367,6 +367,8 @@ namespace SnowRush.UI
         public string[] QualityNames => GraphicsQuality.Labels;
         public int QualityLevel => GraphicsQuality.Current;
         public float Fps => _fps;
-        public string Version => Application.version;
+        /// <summary>Version du jeu (lue une fois : Application.version crée un nouveau texte à chaque lecture).</summary>
+        public string Version => _version ??= Application.version;
+        private string _version;
     }
 }

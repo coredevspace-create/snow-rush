@@ -122,9 +122,11 @@ DayNightCycle (heure du téléphone, réglage, nuit imposée par la carte) → l
 - Rien n'est créé pendant la course : piste générée par segments recyclés (tableaux de sommets réutilisés), sapins,
   rochers, tremplins, mâts et pièces en réserve ; pièces lointaines non dessinées (LOD) et non animées au-delà de
   90 m (`CoinField`).
-- Interface : une couche n'est renvoyée au Canvas que si elle a changé ; textes formatés (`UiFormat`), paragraphes
-  (`UiTextWrap`) et chemins des icônes gardés en cache : le HUD ne produit presque plus de déchets pour le
-  ramasse-miettes (à vérifier dans le Profiler, colonne GC Alloc).
+- Interface : une couche n'est renvoyée au Canvas que si elle a changé ; textes formatés (`UiFormat` : nombres,
+  `Join`, `Concat`, `Upper`, caches à deux cases par ensemble), paragraphes (`UiTextWrap`) et chemins des icônes gardés
+  en cache : aucune allocation par image dans les menus, quelques dizaines d'octets en course (chrono, distance qui
+  changent), mesuré écran par écran (à revoir dans le Profiler, colonne GC Alloc). Pas de fonction anonyme qui garde
+  des paramètres dans une méthode appelée à chaque image : son objet serait créé à chaque appel.
 - Lumière : cycle jour/nuit recalculé toutes les 20 s (et seulement s'il a changé) ; projecteurs sans lumière temps
   réel (les 16 mâts les plus proches sont transmis au shader de la neige).
 - Sons calculés une seule fois, en tâche de fond, au lancement (`GameAudio`).
