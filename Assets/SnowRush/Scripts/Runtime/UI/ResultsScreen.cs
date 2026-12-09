@@ -152,26 +152,41 @@ namespace SnowRush.UI
 
             // Récompenses.
             ui.Text(new Rect(x, r.y + 272f, w, 44f), "RÉCOMPENSES", 36f, UiTheme.TextDim, UiFont.Black);
+            // Pièces, gemmes et flocons de la route des sommets (l'EXP est déjà en grand au-dessus).
             float tileW = (w - 2f * 20f) / 3f, tileH = 140f, ty = r.y + 318f;
-            Tile(ui, new Rect(x, ty, tileW, tileH), "coin", null, "+" + UiFormat.Number(rewards.CoinsGained), UiTheme.Gold);
-            Tile(ui, new Rect(x + tileW + 20f, ty, tileW, tileH), "gem", null, "+" + UiFormat.Number(rewards.GemsGained), UiTheme.Gem);
-            Tile(ui, new Rect(x + 2f * (tileW + 20f), ty, tileW, tileH), null, "star", "+" + UiFormat.Number(rewards.XpGained) + " EXP",
-                 UiTheme.Sky);
+            Tile(ui, new Rect(x, ty, tileW, tileH), "coin", null, UiFormat.Join("+", rewards.CoinsGained), UiTheme.Gold);
+            Tile(ui, new Rect(x + tileW + 20f, ty, tileW, tileH), "gem", null, UiFormat.Join("+", rewards.GemsGained), UiTheme.Gem);
+            Tile(ui, new Rect(x + 2f * (tileW + 20f), ty, tileW, tileH), null, "snowflake", UiFormat.Join("+", rewards.FlakesGained, " flocons"),
+                 UiTheme.Ice);
 
-            // Missions terminées et succès débloqués pendant cette course (trois lignes au plus).
+            // Missions terminées, paliers de la route atteints et succès débloqués pendant cette course (trois lignes au
+            // plus ; au-delà, « + N autres »).
             float ay = ty + tileH + 18f;
             const int maxRows = 3;
-            int total = rewards.CompletedMissions.Count + rewards.NewAchievements.Count;
+            int roadTiers = Road.ReachedWith(profile.Flakes) - Road.ReachedWith(profile.Flakes - rewards.FlakesGained);
+            int total = rewards.CompletedMissions.Count + (roadTiers > 0 ? 1 : 0) + rewards.NewAchievements.Count;
             int shown = 0;
+            const string claim = "À RÉCUPÉRER";
+            float tagW = ui.TextWidth(claim, 24f, UiFont.Black) + 24f * 1.1f;
             foreach (var mission in rewards.CompletedMissions)
             {
                 if (shown == maxRows - 1 && total > maxRows) break;
                 var row = new Rect(x, ay, w, 46f);
                 UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "check_circle", UiTheme.Green);
-                const string claim = "À RÉCUPÉRER";
-                float tagW = ui.TextWidth(claim, 24f, UiFont.Black) + 24f * 1.1f;
                 UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f - tagW - 16f, row.height), "Mission : " + mission.Text, 30f,
                               Color.white, UiFont.Bold);
+                UiKit.Tag(ui, new Vector2(row.xMax - tagW, row.y + 5f), claim, UiTheme.Yellow, UiTheme.Ink, 24f);
+                ay += 52f;
+                shown++;
+            }
+            if (roadTiers > 0 && (total <= maxRows || shown < maxRows - 1))
+            {
+                var row = new Rect(x, ay, w, 46f);
+                UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "snowflake", UiTheme.Ice);
+                string text = roadTiers == 1
+                    ? UiFormat.Join("Route : palier ", Road.ReachedWith(profile.Flakes), " atteint")
+                    : UiFormat.Join("Route : ", roadTiers, " paliers atteints");
+                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f - tagW - 16f, row.height), text, 30f, Color.white, UiFont.Bold);
                 UiKit.Tag(ui, new Vector2(row.xMax - tagW, row.y + 5f), claim, UiTheme.Yellow, UiTheme.Ink, 24f);
                 ay += 52f;
                 shown++;
@@ -190,7 +205,8 @@ namespace SnowRush.UI
             if (shown < total)
                 ui.Text(new Rect(x, ay, w, 40f), $"+ {total - shown} autres (missions et succès)", 28f, UiTheme.TextDim, UiFont.Bold);
             if (total == 0)
-                ui.Text(new Rect(x, ay, w, 40f), "Pièces et gemmes s'ajoutent à ta collection.", 28f, UiTheme.TextDim, UiFont.SemiBold);
+                UiKit.FitText(ui, new Rect(x, ay, w, 40f), "Les flocons font avancer la ROUTE des sommets.", 28f, UiTheme.TextDim,
+                              UiFont.SemiBold);
         }
 
         private static void Tile(UiCanvas ui, Rect r, string image, string icon, string value, Color color)
@@ -200,7 +216,7 @@ namespace SnowRush.UI
             var iconRect = UiCanvas.Centered(new Vector2(r.center.x, r.y + 54f), 70f, 70f);
             if (image != null) ui.Image(iconRect, image, Color.white, UiFit.Contain);
             else UiKit.Icon(ui, iconRect, icon, color);
-            ui.Text(new Rect(r.x, r.y + 90f, r.width, 46f), value, 36f, color, UiFont.Black, UiAlign.Center);
+            UiKit.FitText(ui, new Rect(r.x + 10f, r.y + 90f, r.width - 20f, 46f), value, 36f, color, UiFont.Black, UiAlign.Center);
         }
 
         private static float Ease(float t) => 1f - (1f - t) * (1f - t) * (1f - t);

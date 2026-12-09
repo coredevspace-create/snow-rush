@@ -22,7 +22,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
   et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des sommets
-  (logique faite, écrans à faire) ; 5. collection
+  (fait) ; 5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -132,7 +132,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 16 | `e2a58ec` | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
 | 17 | `fef2f52` | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
 | 18 | `3da0944` | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
-| 19 | (ce commit) | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
+| 19 | `2c2d80b` | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
+| 20 | (ce commit) | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -528,6 +529,25 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - Icône **flocon** (`ico_snowflake`, Material Icons « ac_unit », ajoutée à `Tools/UiArt/make_ui_art.py` et rendue
   seule avec `node Tools/UiArt/render.js ico_snowflake`).
 
+**Écrans** (`UI/RoadScreen.cs`, page `MenuPage.Road`) :
+
+- Accueil : troisième tuile **ROUTE** (image du trophée) à côté de CADEAUX et MISSIONS, pastille rouge = nombre de
+  paliers atteints pas encore récupérés.
+- Page ROUTE, en haut : **le prochain palier**, toujours visible (sa récompense en grand, « PROCHAIN PALIER : 6 »),
+  la **barre de flocons** qui s'en approche, « 230 / 280 » et « encore 50 flocons » ; à droite, le barème « GAGNER
+  DES FLOCONS » (les 6 façons d'en gagner). Au sommet : « SOMMET ATTEINT ! » et « Suite de la route : BIENTÔT ».
+- En dessous, **la route** : 6 paliers à la fois (flèches pour avancer de 5), chacun avec son numéro, l'image de sa
+  récompense (planche couchée, vignette du rider, coffre fermé, pièces, gemmes), son nom et ses flocons. Sous les
+  cartes, un **chemin** rempli de flocons jusqu'à la position du joueur, un nœud par palier (coché s'il est récupéré,
+  cadeau jaune s'il attend) et un repère flocon « tu es ici ». La page s'ouvre sur le palier qui compte.
+- Le palier à récupérer pulse avec un bouton **RÉCUPÉRER** ; les suivants déjà atteints disent « ATTEINT » (ils se
+  récupèrent dans l'ordre) ; le prochain dit « encore 50 ». Un objet déjà gagné ailleurs porte « DÉJÀ À TOI ».
+- RÉCUPÉRER → plein écran « PALIER 4 ! » (« SOMMET ATTEINT ! » au dernier) ; un coffre s'affiche fermé avec son
+  contenu, OUVRIR ou PLUS TARD comme dans CADEAUX.
+- Écran de fin : la tuile EXP (déjà écrite en grand au-dessus) laisse sa place à **« +25 flocons »** ; si la partie
+  a ouvert un palier, une ligne « Route : palier 2 atteint » avec « À RÉCUPÉRER ».
+- Écran 4:3 vérifié : barème lisible, planches et noms qui tiennent dans les cartes.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -633,6 +653,10 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - **P2, flocons gagnés par la façon de jouer** (arrivée, sans chute, figures, combo, record) et plafonnés par partie
   (une partie Sans fin interminable ne rapporte pas sans limite) : on progresse en jouant bien, pas en jouant
   longtemps.
+- **P2, écran de fin : la tuile EXP devient la tuile des flocons.** L'EXP gagnée est déjà écrite en grand en haut du
+  même panneau ; quatre tuiles auraient été trop serrées sur un écran 4:3.
+- **P2, au sommet de la route : « Suite de la route : BIENTÔT »** plutôt qu'une fausse suite ; les flocons continuent
+  de s'accumuler (rien n'est perdu si une suite arrive).
 - **P2, l'image « trophée » sert à la route** (sa destination prévue dans la liste des images : « route de
   progression, records et succès »).
 - **P2, missions passées regroupées en une bande** : un joueur qui revient après quelques jours retrouve ses
@@ -768,6 +792,18 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 5. Changer la date du PC au lendemain sans récupérer une mission terminée : elle est dans une bande dorée en haut
    de DU JOUR, à côté de 3 nouvelles missions ; RÉCUPÉRER donne tout d'un coup.
 6. Écran 4:3 : l'en-tête MISSIONS ne passe pas sous les pièces ; cartes et bande lisibles.
+
+**P2, 4/6 : route des sommets** :
+
+1. Accueil : tuile ROUTE (trophée) à droite de MISSIONS. Page ROUTE avec un profil neuf : « PROCHAIN PALIER : 1 »,
+   150 pièces, barre vide, « 0 / 25 » ; le chemin est vide et le repère flocon est au début du chemin.
+2. Faire une Descente propre : à l'arrivée, tuile « +27 flocons » (environ) et ligne « Route : palier 1 atteint ».
+   Au menu, pastille rouge sur ROUTE.
+3. RÉCUPÉRER sur le palier 1 : « PALIER 1 ! », pièces qui défilent ; la carte est cochée et grisée, le palier
+   suivant est mis en avant.
+4. Flèches gauche et droite : la route défile jusqu'au SOMMET (planche Gold Rush, cadre doré).
+5. Palier à coffre (palier 5) : le coffre s'affiche fermé avec son contenu ; PLUS TARD le range dans CADEAUX.
+6. Écran 4:3 : barème et cartes lisibles, la planche ne dépasse pas de sa carte.
 
 ## Bloqué
 

@@ -23,6 +23,8 @@ namespace SnowRush.UI
         public static readonly Color Orange = new Color(1f, 0.6f, 0.2f);
         public static readonly Color Gem = new Color(0.75f, 0.52f, 1f);
         public static readonly Color Gold = new Color(1f, 0.82f, 0.3f);
+        /// <summary>Flocons de la route des sommets.</summary>
+        public static readonly Color Ice = new Color(0.66f, 0.93f, 1f);
         public static readonly Color Dim = new Color(0.01f, 0.03f, 0.08f, 0.62f);
 
         public static Color RarityColor(Rarity r) => r switch

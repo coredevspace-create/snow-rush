@@ -86,10 +86,13 @@ namespace SnowRush.Simulation
         }
 
         /// <summary>Paliers atteints (récupérés ou non).</summary>
-        public static int Reached(PlayerProfile profile)
+        public static int Reached(PlayerProfile profile) => ReachedWith(profile.Flakes);
+
+        /// <summary>Paliers atteints avec <paramref name="flakes"/> flocons (pour voir ce qu'une partie a débloqué).</summary>
+        public static int ReachedWith(int flakes)
         {
             int n = 0;
-            while (n < Steps.Length && profile.Flakes >= Steps[n].Flakes) n++;
+            while (n < Steps.Length && flakes >= Steps[n].Flakes) n++;
             return n;
         }
 

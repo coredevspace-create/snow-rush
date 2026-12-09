@@ -70,6 +70,8 @@ namespace SnowRush.UI
             if (EventTile(ui, "main_missions", new Rect(rx + tileW + 18f, tileY, tileW, 168f), "missions", "MISSIONS",
                           MissionsScreen.Pending(s)))
                 fe.Navigate(MenuPage.Missions, s);
+            if (EventTile(ui, "main_road", new Rect(rx + 2f * (tileW + 18f), tileY, tileW, 168f), "trophy", "ROUTE", RoadScreen.Pending(s)))
+                fe.Navigate(MenuPage.Road, s);
 
             var play = new Rect(rx, safe.yMax - 36f - 160f, rw, 160f);
             float pulse = 1f + 0.025f * Mathf.Sin(ui.Time * 4f);

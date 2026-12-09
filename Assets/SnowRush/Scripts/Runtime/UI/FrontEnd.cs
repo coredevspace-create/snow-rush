@@ -21,6 +21,8 @@ namespace SnowRush.UI
         Gifts,
         /// <summary>Missions du jour et de la semaine, multiplicateur de score permanent.</summary>
         Missions,
+        /// <summary>Route des sommets : paliers de récompenses débloqués avec les flocons gagnés en jouant.</summary>
+        Road,
     }
 
     /// <summary>
@@ -62,6 +64,7 @@ namespace SnowRush.UI
         private readonly ShopScreen _shop = new ShopScreen();
         private readonly RewardsScreen _gifts = new RewardsScreen();
         private readonly MissionsScreen _missions = new MissionsScreen();
+        private readonly RoadScreen _road = new RoadScreen();
 
         /// <summary>Plein écran des récompenses (coffre à ouvrir, cadeau reçu), par-dessus les menus.</summary>
         public RewardOverlay Rewards { get; } = new RewardOverlay();
@@ -83,7 +86,8 @@ namespace SnowRush.UI
                 case MenuPage.Shop: return "bg_shop";
                 case MenuPage.Customize: return "bg_customize";
                 case MenuPage.Gifts:
-                case MenuPage.Missions: return "bg_rewards";
+                case MenuPage.Missions:
+                case MenuPage.Road: return "bg_rewards";
                 default: return s.IsNight ? "bg_menu_night" : "bg_menu_day";
             }
         }
@@ -162,6 +166,7 @@ namespace SnowRush.UI
                 case MenuPage.Credits: _menus.DrawCredits(ui, s, this); break;
                 case MenuPage.Gifts: _gifts.Draw(ui, s, this); break;
                 case MenuPage.Missions: _missions.Draw(ui, s, this); break;
+                case MenuPage.Road: _road.Draw(ui, s, this); break;
             }
         }
 
@@ -180,6 +185,7 @@ namespace SnowRush.UI
             }
             if (page == MenuPage.Customize) _customize.Open(s);
             if (page == MenuPage.Shop) _shop.Open(s, _shopTab);
+            if (page == MenuPage.Road) _road.Open();
             Page = page;
             PageTime = 0f;
         }

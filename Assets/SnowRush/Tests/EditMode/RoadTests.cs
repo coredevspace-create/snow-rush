@@ -109,6 +109,19 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void ReachedWith_CountsTheStepsAFlakeTotalOpens()
+        {
+            Assert.AreEqual(0, Road.ReachedWith(-5));
+            Assert.AreEqual(0, Road.ReachedWith(24));
+            Assert.AreEqual(1, Road.ReachedWith(25));
+            Assert.AreEqual(2, Road.ReachedWith(60));
+            Assert.AreEqual(Road.Steps.Length, Road.ReachedWith(int.MaxValue));
+            // Une partie qui fait passer de 20 à 70 flocons ouvre deux paliers (25 et 60).
+            Assert.AreEqual(2, Road.ReachedWith(70) - Road.ReachedWith(20));
+            Assert.AreEqual(Road.Reached(new PlayerProfile { Flakes = 70 }), Road.ReachedWith(70));
+        }
+
+        [Test]
         public void Sanitize_RepairsRoadCounters()
         {
             var p = new PlayerProfile { Flakes = -4, RoadClaimed = 99 };
