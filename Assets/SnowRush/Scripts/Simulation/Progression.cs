@@ -252,6 +252,10 @@ namespace SnowRush.Simulation
         /// <summary>Paliers de la route déjà récupérés (dans l'ordre : les <see cref="RoadClaimed"/> premiers).</summary>
         public int RoadClaimed;
 
+        // Collection (voir Collection).
+        /// <summary>Sets de la collection dont la récompense bonus a été récupérée (identifiants).</summary>
+        public List<string> SetsClaimed = new List<string>();
+
         // Records et statistiques.
         /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
         public int BestScore;
@@ -490,6 +494,9 @@ namespace SnowRush.Simulation
             MissionsClaimed = Math.Max(MissionsClaimed, 0);
             Flakes = Math.Max(Flakes, 0);
             RoadClaimed = Math.Clamp(RoadClaimed, 0, Road.Steps.Length);
+            SetsClaimed ??= new List<string>();
+            for (int i = SetsClaimed.Count - 1; i >= 0; i--)
+                if (Collection.FindSet(SetsClaimed[i]) == null || SetsClaimed.IndexOf(SetsClaimed[i]) < i) SetsClaimed.RemoveAt(i);
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;

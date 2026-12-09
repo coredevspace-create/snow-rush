@@ -22,7 +22,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
   et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des sommets
-  (fait) ; 5. collection
+  (fait) ; 5. collection (logique faite, écrans à faire)
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -133,7 +133,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 17 | `fef2f52` | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
 | 18 | `3da0944` | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
 | 19 | `2c2d80b` | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
-| 20 | (ce commit) | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
+| 20 | `c99aede` | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
+| 21 | (ce commit) | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -548,6 +549,28 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   a ouvert un palier, une ligne « Route : palier 2 atteint » avec « À RÉCUPÉRER ».
 - Écran 4:3 vérifié : barème lisible, planches et noms qui tiennent dans les cartes.
 
+### 5/6 : collection et sets
+
+**Logique** (`Simulation/Collection.cs`, testée par `CollectionTests`) :
+
+- La collection compte **tous** les objets du jeu, vendus ou non : 4 riders, 11 planches, 6 bonnets, 5 sacs à dos
+  (26). Les compteurs par rayon (« 3/11 ») et le total existaient déjà dans PERSONNALISATION.
+- **7 sets assortis**, chaque objet dans un set et un seul (vérifié par un test) :
+
+  | Set | Objets | Bonus |
+  |---|---|---|
+  | NEIGE | planche Mountain Vibes (départ), Bonnet Neige, planche Smile | 300 pièces |
+  | FORÊT | rider Chase (départ), planche Forêt, Bonnet Sapin, Sac Kaki | 10 gemmes |
+  | GLACIER | rider Skye, planche Glacier, Bonnet Glacier, Sac Glacier | 20 gemmes |
+  | BRAISE | rider Blaze, Bonnet de Blaze (offert avec lui), Sac Braise, planche Croix noires | 20 gemmes |
+  | AURORE | rider Nova, Sac de Nova (offert avec elle), Bonnet Aurore, planche Aurore | 30 gemmes |
+  | NÉON | planches Toxique, Éclair et Minuit, Sac Minuit | coffre épique |
+  | OR | planches Gold Rush et Royal, Bonnet Or | 50 gemmes |
+
+- Un set complet garde sa récompense jusqu'à ce qu'on la récupère (`Collection.Claim`, une seule fois, profil :
+  `SetsClaimed`). Les objets viennent de la boutique (pièces et gemmes gagnées en jeu), de la route, des coffres et
+  des cadeaux : rien ne s'achète avec de l'argent réel.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -653,6 +676,9 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - **P2, flocons gagnés par la façon de jouer** (arrivée, sans chute, figures, combo, record) et plafonnés par partie
   (une partie Sans fin interminable ne rapporte pas sans limite) : on progresse en jouant bien, pas en jouant
   longtemps.
+- **P2, sets de la collection : chaque objet dans un seul set**, sets à thème (la tenue d'un rider, un décor, une
+  couleur) ; les deux premiers démarrent avec les objets de départ (1 sur 3, 1 sur 4) pour que le premier bonus
+  soit proche. Les récompenses de la route (Bonnet Neige, planche Smile) complètent le set NEIGE.
 - **P2, écran de fin : la tuile EXP devient la tuile des flocons.** L'EXP gagnée est déjà écrite en grand en haut du
   même panneau ; quatre tuiles auraient été trop serrées sur un écran 4:3.
 - **P2, au sommet de la route : « Suite de la route : BIENTÔT »** plutôt qu'une fausse suite ; les flocons continuent
