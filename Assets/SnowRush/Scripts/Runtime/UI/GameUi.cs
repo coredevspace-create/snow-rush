@@ -345,6 +345,8 @@ namespace SnowRush.UI
 
         public bool IsNight => dayNight != null && dayNight.IsNight;
 
+        public int Today => DailyShop.DayNumber(System.DateTime.Now);
+
         public void ApplySettings()
         {
             var p = Profile;

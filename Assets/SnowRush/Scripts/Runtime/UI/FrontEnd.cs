@@ -17,6 +17,8 @@ namespace SnowRush.UI
         Achievements,
         Settings,
         Credits,
+        /// <summary>Cadeaux : calendrier de 7 jours et coffres gratuits.</summary>
+        Gifts,
     }
 
     /// <summary>
@@ -56,6 +58,10 @@ namespace SnowRush.UI
         private readonly MenuScreens _menus = new MenuScreens();
         private readonly CustomizeScreen _customize = new CustomizeScreen();
         private readonly ShopScreen _shop = new ShopScreen();
+        private readonly RewardsScreen _gifts = new RewardsScreen();
+
+        /// <summary>Plein écran des récompenses (coffre à ouvrir, cadeau reçu), par-dessus les menus.</summary>
+        public RewardOverlay Rewards { get; } = new RewardOverlay();
         private ShopTab _shopTab = ShopTab.Offers;
 
         /// <summary>Aperçu 3D du rider qu'on fait tourner au doigt (boutique et personnalisation).</summary>
@@ -73,6 +79,7 @@ namespace SnowRush.UI
             {
                 case MenuPage.Shop: return "bg_shop";
                 case MenuPage.Customize: return "bg_customize";
+                case MenuPage.Gifts: return "bg_rewards";
                 default: return s.IsNight ? "bg_menu_night" : "bg_menu_day";
             }
         }
@@ -83,7 +90,7 @@ namespace SnowRush.UI
             PageTime += ui.DeltaTime;
 
             bool modal = _modalTitle != null;
-            ui.InputEnabled = !modal;
+            ui.InputEnabled = !modal && !Rewards.Active;
             switch (s.Phase)
             {
                 case SessionPhase.Menu:
@@ -104,6 +111,8 @@ namespace SnowRush.UI
                     _results.Draw(ui, s, this);
                     break;
             }
+            ui.InputEnabled = !modal;
+            if (s.Phase == SessionPhase.Menu) Rewards.Draw(ui, s);
             ui.InputEnabled = true;
 
             if (modal) DrawModal(ui, s);
@@ -119,6 +128,7 @@ namespace SnowRush.UI
             _lastPhase = s.Phase;
             if (s.Phase == SessionPhase.Countdown) _hud.Reset(s);
             if (s.Phase == SessionPhase.Finished) _results.Reset();
+            if (s.Phase != SessionPhase.Menu) Rewards.Hide();
             if (s.Phase == SessionPhase.Menu)
             {
                 Page = MenuPage.Main;
@@ -144,6 +154,7 @@ namespace SnowRush.UI
                 case MenuPage.Achievements: _menus.DrawAchievements(ui, s, this); break;
                 case MenuPage.Settings: _menus.DrawSettings(ui, s, this); break;
                 case MenuPage.Credits: _menus.DrawCredits(ui, s, this); break;
+                case MenuPage.Gifts: _gifts.Draw(ui, s, this); break;
             }
         }
 

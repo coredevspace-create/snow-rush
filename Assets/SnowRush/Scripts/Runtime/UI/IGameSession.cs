@@ -105,6 +105,8 @@ namespace SnowRush.UI
         string Backdrop { set; }
         /// <summary>Le décor est de nuit (réglage Jour / nuit, heure réelle, carte NUIT).</summary>
         bool IsNight { get; }
+        /// <summary>Numéro du jour (date du téléphone, <see cref="SnowRush.Simulation.DailyShop.DayNumber"/>) : cadeaux, missions.</summary>
+        int Today { get; }
         /// <summary>Applique les réglages du profil (sensibilité, caméra, qualité, jour/nuit...).</summary>
         void ApplySettings();
         /// <summary>Moment de la journée affiché par le décor (« jour », « crépuscule », « nuit », « aube ») ; null sans cycle.</summary>

@@ -21,7 +21,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours (logique et tests faits ; écran CADEAUX à faire) ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
+  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -127,7 +127,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 12 | `321f22d` | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
 | 13 | `2cf49c9` | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
 | 14 | `1f77148` | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
-| 15 | (ce commit) | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
+| 15 | `5ecd42b` | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
+| 16 | (ce commit) | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -448,6 +449,21 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   calendrier reprend où on l'a laissé. Après le 7e, une nouvelle semaine. Le premier cadeau attend dès le premier
   lancement.
 
+**Écrans** :
+
+- Accueil : tuile illustrée **CADEAUX** au-dessus de la carte du mode, avec **pastille rouge** (cadeau du jour +
+  coffres à ouvrir) ; le cadeau se balance doucement quand quelque chose attend. Les deux places à côté sont pour
+  MISSIONS et ROUTE (étapes 3 et 4).
+- Page **CADEAUX** (`RewardsScreen`) sur le fond « bg_rewards » : les 7 jours (reçus cochés, celui du jour mis en avant,
+  « DEMAIN » pour le suivant), grand bouton RÉCUPÉRER ; sinon une phrase calme (« Le suivant t'attendra demain, ou au
+  prochain jour où tu joues »), jamais de minuteur. En dessous, **MES COFFRES** avec le contenu de chacun et OUVRIR.
+- Plein écran de récompense (`RewardOverlay`) : coffre fermé posé sur le sommet du fond, **contenu affiché avant
+  l'ouverture**, OUVRIR ou PLUS TARD ; à l'ouverture il tremble de plus en plus, s'ouvre dans un éclair, confettis,
+  pièces et gemmes jaillissent, les tuiles du contenu sautent l'une après l'autre et les nombres défilent ; SUPER !
+  ferme. Toucher l'écran pendant le tremblement passe à l'ouverture. La récompense est déjà donnée et sauvegardée
+  avant l'animation.
+- Particules d'interface (`UiParticles`) : confettis, étincelles, pièces et gemmes, réservoir fixe sans allocation.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -639,6 +655,20 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    toucher. Même chose avec Pause > RECOMMENCER, et en mode Sans fin.
 3. Depuis le menu, JOUER garde le compte à rebours de 3 s avec le rappel des commandes.
 4. Réglage : `DescentGame` > « Replay Countdown Seconds » vaut 1 (le mettre à 1 s'il vaut 0).
+
+**P2, 2/6 : cadeaux et coffres** :
+
+1. Premier lancement après la mise à jour : la tuile CADEAUX (au-dessus de la carte du mode) a une pastille rouge
+   « 1 ». La toucher : page CADEAUX, jour 1 mis en avant. RÉCUPÉRER : plein écran « CADEAU DU JOUR 1 », +100 pièces
+   qui défilent, confettis et pièces ; SUPER ! ; le jour 1 est coché, la pastille disparaît.
+2. Changer la date du PC (ou attendre le lendemain), relancer : le jour 2 est disponible. Sauter plusieurs jours : on
+   reprend au jour suivant, rien n'est perdu.
+3. Jours 6 et 7 (pour tester vite : dans le profil sauvegardé, mettre `GiftStep` à 5 avec un éditeur de PlayerPrefs,
+   ou enchaîner les dates) : le coffre apparaît fermé avec son contenu ; PLUS TARD le range dans MES COFFRES ;
+   OUVRIR : tremblement, éclair, contenu ; pièces, gemmes et objet ajoutés (l'objet apparaît dans la
+   personnalisation).
+4. Quitter le jeu pendant l'animation d'un coffre : au retour, le contenu est bien là (donné avant l'animation).
+5. Écran de 4:3 (iPad) : la page CADEAUX et le plein écran restent lisibles (cartes plus étroites).
 
 ## Bloqué
 

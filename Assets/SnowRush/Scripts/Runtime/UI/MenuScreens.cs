@@ -63,6 +63,11 @@ namespace SnowRush.UI
             ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f), "CHANGER", 30f, UiTheme.Sky, UiFont.Black, UiAlign.Right);
             if (cardButton.Clicked) fe.Navigate(MenuPage.Modes, s);
 
+            // Au-dessus de la carte du mode : ce qui se récupère (pastille rouge quand quelque chose attend).
+            float tileW = (rw - 2f * 18f) / 3f, tileY = card.y - 186f;
+            if (EventTile(ui, "main_gifts", new Rect(rx, tileY, tileW, 168f), "gift", "CADEAUX", RewardsScreen.Pending(s)))
+                fe.Navigate(MenuPage.Gifts, s);
+
             var play = new Rect(rx, safe.yMax - 36f - 160f, rw, 160f);
             float pulse = 1f + 0.025f * Mathf.Sin(ui.Time * 4f);
             if (UiKit.Button(ui, "main_play", UiCanvas.Scale(play, pulse), "JOUER", "play", UiButtonStyle.Primary, true, 84f))
@@ -122,6 +127,31 @@ namespace SnowRush.UI
             float size = Mathf.Min(46f, 46f * room / Mathf.Max(1f, ui.TextWidth(label, 46f, UiFont.Black)));
             ui.Text(new Rect(pastille.xMax + 22f, face.y, room, face.height), label, size, Color.white, UiFont.Black);
             UiKit.Icon(ui, new Rect(face.xMax - 54f, face.center.y - 20f, 40f, 40f), "chevron_right", UiTheme.Sky);
+            return state.Clicked;
+        }
+
+        /// <summary>
+        /// Tuile illustrée de l'accueil (cadeaux, missions, route) : image, libellé et pastille rouge avec le nombre de choses
+        /// à récupérer ; l'image se balance doucement quand quelque chose attend.
+        /// </summary>
+        private static bool EventTile(UiCanvas ui, string id, Rect r, string image, string label, int badge)
+        {
+            var state = ui.Button(id, r);
+            var face = state.Pressed ? new Rect(r.x, r.y + 4f, r.width, r.height) : r;
+            ui.Fill(new Rect(face.x, face.y + 7f, face.width, face.height), new Color(0f, 0.01f, 0.05f, 0.3f), 24f);
+            ui.Fill(face, state.Pressed ? UiTheme.PanelLight : UiTheme.Panel, 24f);
+            ui.Border(face, badge > 0 ? UiCanvas.WithAlpha(UiTheme.Yellow, 0.7f) : UiTheme.Stroke, badge > 0 ? 3f : 2f, 24f);
+            var imageRect = UiCanvas.Centered(new Vector2(face.center.x, face.y + 66f), 104f, 104f);
+            if (badge > 0)
+            {
+                ui.Image(UiCanvas.Scale(imageRect, 1.5f), "glow", new Color(1f, 0.85f, 0.4f, 0.35f), UiFit.Stretch);
+                ui.PushRotation(Mathf.Sin(ui.Time * 6f) * 7f * Mathf.Max(0f, Mathf.Sin(ui.Time * 1.6f)), imageRect.center);
+            }
+            ui.Image(imageRect, image, Color.white, UiFit.Contain);
+            if (badge > 0) ui.PopRotation();
+            UiKit.FitText(ui, new Rect(face.x + 8f, face.yMax - 50f, face.width - 16f, 40f), label, 30f, Color.white, UiFont.Black,
+                          UiAlign.Center);
+            if (badge > 0) UiKit.Badge(ui, new Vector2(face.xMax - 10f, face.y + 10f), badge);
             return state.Clicked;
         }
 
