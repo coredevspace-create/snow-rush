@@ -19,8 +19,11 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   qu'on fait tourner au doigt), images 1/3 (les 25 images préparées pour le jeu, réglages d'import mobile, CREDITS ;
   logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés), images 2/3
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
-  fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu). Suivant :
-  P2 (rétention), qui branchera les dernières images (cadeau, missions, coffres, fond des récompenses), puis P3.
+  fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
+- **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
+  et calendrier de 7 jours ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
+  (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
+  missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -122,7 +125,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 10 | `23c6b85` | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
 | 11 | `80365ff` | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
 | 12 | `321f22d` | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
-| 13 | (ce commit) | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
+| 13 | `2cf49c9` | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
+| 14 | (ce commit) | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -416,6 +420,16 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   `trophy` (route des trophées), `chest_closed` et `chest_open` (coffres gratuits), `bg_rewards` (écran des
   récompenses). Elles sont déjà prêtes et importées.
 
+## P2 : donner envie de rejouer
+
+### 1/6 : REJOUER en moins de 2 s
+
+- REJOUER (écran de fin) et RECOMMENCER (pause) lancent un **départ court** : compte à rebours de 1 s
+  (`DescentGame.replayCountdownSeconds`) au lieu de 3 s depuis le menu ; le rider est replacé au départ et la caméra
+  s'y recale dans la même image. Un toucher → en course 1 s plus tard.
+- Pendant ce départ court, le rappel des commandes n'est pas affiché (on vient de jouer).
+- Écran de fin : REJOUER devient le plus gros bouton (640 × 148, texte 86, légère pulsation), MENU plus petit à côté.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -498,6 +512,9 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - **Images 3/3, pas d'image placée « pour la placer »** : le cadeau, les missions, les coffres et le fond des
   récompenses ont été demandés pour des écrans de P2 ; les mettre avant, sur des boutons qui ne mènent à rien,
   annoncerait de fausses fonctionnalités. Seul le trophée a déjà sa place (page SUCCÈS).
+- **P2, départ court de 1 s pour rejouer** (et non 0) : le temps de reprendre le téléphone en main et de voir le
+  rider repartir ; le total reste sous les 2 s demandées. Depuis le menu, les 3 s et le rappel des commandes restent
+  (première partie, nouveau joueur).
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -589,6 +606,14 @@ cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
 
 **Images 3/3** : SUCCÈS → le trophée illustré devant « 5/14 » (pas de chevauchement avec le titre) ; Paramètres >
 CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
+
+**P2, 1/6 : REJOUER** :
+
+1. Finir une Descente : l'écran de fin montre un très grand bouton REJOUER jaune (MENU plus petit à gauche).
+2. Toucher REJOUER : « 1 » puis « GO ! », sans le panneau des commandes ; on dirige le rider environ 1 s après le
+   toucher. Même chose avec Pause > RECOMMENCER, et en mode Sans fin.
+3. Depuis le menu, JOUER garde le compte à rebours de 3 s avec le rappel des commandes.
+4. Réglage : `DescentGame` > « Replay Countdown Seconds » vaut 1 (le mettre à 1 s'il vaut 0).
 
 ## Bloqué
 

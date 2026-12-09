@@ -53,6 +53,8 @@ namespace SnowRush.UI
         /// <summary>Temps passé dans la phase (s, temps réel).</summary>
         float PhaseTime { get; }
         float CountdownLeft { get; }
+        /// <summary>Durée du compte à rebours en cours (s) : court pour REJOUER.</summary>
+        float CountdownDuration { get; }
         float RunTime { get; }
         ScoreTracker Score { get; }
         float SpeedKmh { get; }

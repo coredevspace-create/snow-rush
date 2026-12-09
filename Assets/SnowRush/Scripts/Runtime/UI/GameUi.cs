@@ -218,6 +218,7 @@ namespace SnowRush.UI
         public bool Paused => game.Paused;
         public float PhaseTime => game.PhaseTime;
         public float CountdownLeft => game.CountdownLeft;
+        public float CountdownDuration => game.CountdownDuration;
         public float RunTime => game.RunTime;
         public ScoreTracker Score => game.Score;
         public float SpeedKmh => game.SpeedKmh;

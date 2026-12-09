@@ -41,6 +41,8 @@ namespace SnowRush.Game
         [Tooltip("Descente des Alpes : distance de la ligne d'arrivée depuis le haut de la piste (m). Autres cartes : MapCatalog.")]
         [SerializeField] private float finishDistance = 1240f;
         [SerializeField] private float countdownSeconds = 3f;
+        [Tooltip("Compte à rebours de REJOUER (écran de fin) et de Recommencer (pause) : retour en jeu en moins de 2 s.")]
+        [SerializeField] private float replayCountdownSeconds = 1f;
         [Tooltip("Vitesse au départ (m/s).")]
         [SerializeField] private float startSpeed = 8f;
 
@@ -75,6 +77,8 @@ namespace SnowRush.Game
         /// <summary>Temps de course (s), depuis le départ.</summary>
         public float RunTime { get; private set; }
         public float CountdownLeft { get; private set; }
+        /// <summary>Durée du compte à rebours en cours : 3 s depuis le menu, 1 s pour rejouer.</summary>
+        public float CountdownDuration { get; private set; } = 3f;
         /// <summary>Temps passé dans la phase actuelle (s).</summary>
         public float PhaseTime { get; private set; }
         public int TimeBonus { get; private set; }
@@ -255,13 +259,17 @@ namespace SnowRush.Game
 
         // ------------------------------------------------------------------ Commandes de l'interface
 
-        /// <summary>Lance une partie (depuis le menu, l'écran de fin ou la pause : recommencer).</summary>
+        /// <summary>
+        /// Lance une partie : depuis le menu (compte à rebours complet), ou depuis l'écran de fin et la pause (REJOUER,
+        /// Recommencer : départ court, on est de nouveau en course en moins de 2 s).
+        /// </summary>
         public void StartRun()
         {
             if (!_ready) return;
+            bool replay = Phase != GamePhase.Menu;
             AbandonRun();
             SetPaused(false);
-            EnterCountdown();
+            EnterCountdown(replay ? replayCountdownSeconds : countdownSeconds);
         }
 
         /// <summary>Retour au menu (depuis l'écran de fin ou la pause).</summary>
@@ -370,10 +378,11 @@ namespace SnowRush.Game
             HoldAtStart();
         }
 
-        private void EnterCountdown()
+        private void EnterCountdown(float seconds)
         {
             SetPhase(GamePhase.Countdown);
-            CountdownLeft = countdownSeconds;
+            CountdownDuration = Mathf.Max(0.2f, seconds);
+            CountdownLeft = CountdownDuration;
             Score.Reset();
             RunTime = 0f;
             TimeBonus = 0;

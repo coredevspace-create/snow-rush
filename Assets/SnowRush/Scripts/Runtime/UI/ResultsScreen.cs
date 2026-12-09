@@ -54,12 +54,16 @@ namespace SnowRush.UI
             DrawScorePanel(ui, left, report, rewards, profile, age);
             DrawRewardsPanel(ui, right, profile, rewards, age);
 
-            float by = Mathf.Min(safe.yMax - 124f, y0 + h + 28f);
-            float bw = 400f, bh = 112f;
-            if (UiKit.Button(ui, "results_menu", new Rect(ui.W * 0.5f - bw - 20f, by, bw, bh), "MENU", "home", UiButtonStyle.Dark)
+            // REJOUER : le plus gros bouton de l'écran, un seul geste pour repartir (départ court : en course en 1 s).
+            float by = Mathf.Min(safe.yMax - 168f, y0 + h + 18f);
+            float menuW = 330f, replayW = 640f, replayH = 148f, pairGap = 26f;
+            float bx = ui.W * 0.5f - (menuW + pairGap + replayW) * 0.5f;
+            if (UiKit.Button(ui, "results_menu", new Rect(bx, by + 18f, menuW, 112f), "MENU", "home", UiButtonStyle.Dark)
                 || ui.BackPressed)
                 s.ReturnToMenu();
-            if (UiKit.Button(ui, "results_replay", new Rect(ui.W * 0.5f + 20f, by, bw, bh), "REJOUER", "replay", UiButtonStyle.Primary))
+            float pulse = 1f + 0.03f * Mathf.Sin(ui.Time * 4.5f) * Mathf.Clamp01(age - 0.6f);
+            var replay = UiCanvas.Scale(new Rect(bx + menuW + pairGap, by, replayW, replayH), pulse * (0.9f + 0.1f * appear));
+            if (UiKit.Button(ui, "results_replay", replay, "REJOUER", "replay", UiButtonStyle.Primary, true, 86f))
                 s.StartRun();
         }
 

@@ -353,7 +353,8 @@ namespace SnowRush.UI
             var r = UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.38f), 400f, 340f);
             ui.Text(r, UiFormat.Number(n), 300f * scale, UiCanvas.WithAlpha(Color.white, a), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
 
-            // Rappel des commandes pendant l'attente.
+            // Rappel des commandes pendant l'attente (pas pour rejouer : départ court, on les connaît déjà).
+            if (s.CountdownDuration < 2f) return;
             float w = 1060f, h = 236f;
             var panel = new Rect(ui.W * 0.5f - w * 0.5f, ui.Safe.yMax - 210f - h, w, h);
             UiKit.Panel(ui, panel, 28f);
