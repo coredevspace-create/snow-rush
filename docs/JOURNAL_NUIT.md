@@ -11,6 +11,9 @@ Journaux des nuits précédentes : [9 décembre](JOURNAL_NUIT_2026-12-09.md) (P1
 - **N1 fait** : caméra des sauts, le rider reste cadré près du centre de l'écran pendant tout le saut.
 - **N2 fait** : sur l'accueil (et en boutique, personnalisation), on fait tourner le rider dans tous les sens au doigt,
   on zoome en pinçant (ou à la molette), un double toucher le remet de face.
+- **N3 fait** : le rider bouge beaucoup plus en course (bras dans les virages, appuis sur le nez ou la queue, rebonds,
+  coup d'œil en arrière, shifty et bras écartés en l'air, nez relevé à l'ollie, main posée aux grosses réceptions,
+  célébration après une figure parfaite, charge avant un tremplin, vibrations à grande vitesse).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-10` puis `git checkout nuit/2026-12-10`, lire « Plan », puis
   « Fait, commit par commit » et la partie de l'étape en cours.
 - **Pour tester dans Unity :** passer d'abord sur la branche `nuit/2026-12-10` (un `git pull` sur une autre branche
@@ -56,7 +59,7 @@ La demande dit « On fait une nouvelle nuit » : les règles des nuits précéde
 | N0 | Branche, journal archivé, demande recopiée, plan | fait |
 | N1 | Caméra des sauts : le rider reste au centre de l'écran en l'air (il sortait par le bas) | fait |
 | N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | fait |
-| N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | à faire |
+| N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | fait |
 | N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | à faire |
 | N5 | Plan des pistes : choisir sa piste sur un plan de station, étoiles et records par piste | à faire |
 | N6 | Page PROFIL | à faire |
@@ -74,7 +77,8 @@ demande, reçoit la plus grande part de la fin de nuit.
 |---|---|---|
 | 1 | `5efecb5` | N0 : branche créée, journal du 9 décembre archivé, demande recopiée, règles et plan |
 | 2 | `4d30d03` | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
-| 3 | (ce commit) | N2 : rider de l'accueil manipulable (tourner, vue d'au-dessus, zoom, double toucher), 6 tests |
+| 3 | `39fe84e` | N2 : rider de l'accueil manipulable (tourner, vue d'au-dessus, zoom, double toucher), 6 tests |
+| 4 | (ce commit) | N3 : rider plus animé en course, couche de style déterministe (`RiderStyle`), 13 tests |
 
 ## N1 : caméra des sauts
 
@@ -125,6 +129,56 @@ molette, double toucher), 2 sur les doigts (`UiCanvasInputTests` : pincement, to
 compilent désormais aussi `UiKit` et la simulation, dont l'aperçu dépend (quelques fonctions ajoutées aux remplaçants
 de Unity de `Tools/UiTests`).
 
+## N3 : un rider plus animé en course
+
+Le rider avait déjà une animation procédurale (flexion, inclinaison, bras d'équilibre, grabs, chute), mais en ligne
+droite ou sur un saut sans figure il restait presque immobile : c'est ce qui donnait l'impression d'un rider « stagné ».
+Une couche de style s'ajoute (`Simulation/RiderStyle.cs`, appliquée par `Player/RiderPoseAnimator.cs`). Tout est
+purement visuel : la physique, le score et la caméra n'en savent rien.
+
+- **En ligne droite**, après 2 à 6 s sans virage, un mouvement au hasard, jamais deux fois le même de suite :
+  - un appui sur le nez (la queue se lève, la planche pivote autour du nez resté sur la neige) ;
+  - un appui sur la queue ;
+  - deux rebonds sur les genoux ;
+  - un coup d'œil en arrière par-dessus l'épaule (vers la caméra).
+
+  Ces mouvements se font entre 11 et 86 km/h. Au-delà, le rider se groupe et ils s'atténuent. Toute commande (virage,
+  frein, saut) les relâche en 0,2 s, et aucun n'arrive dans les 1,2 s qui suivent une réception.
+- **Dans les virages**, les bras accompagnent le mouvement. Côté pointes, ils « conduisent » le virage devant soi, vers
+  la neige. Côté talons, le bras arrière s'ouvre vers l'arrière et le bras avant se lève. Les bras montent davantage
+  quand on tourne.
+- **En montant un tremplin**, le rider se charge sur ses jambes, bras en arrière, puis se détend au décollage.
+  **À l'ollie**, la queue claque et le nez se lève (14°) avant que la planche se remette à plat.
+- **Pendant un saut sans figure**, un style au hasard. Toute commande de figure l'annule aussitôt, pour tout le saut.
+  - Shifty : la planche pivote de 32° sous le buste puis revient dans l'axe avant la réception.
+  - Genoux groupés au sommet, jambes tendues pour la réception.
+  - Bras grands ouverts.
+- **Aux grosses réceptions** (impact ≥ 4,5 m/s ou plus de 1,2 s de vol, réception propre), une main se pose sur la neige.
+  Le plus souvent derrière soi, parfois devant. Le corps bascule vers elle, puis se relève en 0,7 s.
+- **Après une figure posée parfaitement** (rotation d'au moins 360°, flip, grab tenu, ou très gros saut), une courte
+  célébration (1,15 s) : poing levé deux fois, bras tendu vers la suite de la piste, ou bras en V pour les grosses
+  figures (720° et plus, flips). Rien après une réception ratée ou un petit saut. Un nouveau saut ou une chute
+  l'arrête.
+- **À grande vitesse** (plus de 50 km/h environ), de petites vibrations du bassin et de l'inclinaison font sentir la
+  neige.
+
+Réglages, dans l'inspecteur du rider (`RiderPoseAnimator`, section « Style ») : `Style Moves` (tout couper),
+`Press Angle`, `Shifty Angle`, `Ollie Tilt`, `Speed Chatter`. Le rider est créé par le code, donc les nouvelles valeurs
+s'appliquent sans rien régénérer. Le personnage humanoïde suit ces poses comme les autres (mêmes cibles).
+
+Tests (`RiderStyleTests`, 13) :
+
+- mouvements variés en ligne droite, jamais deux fois le même de suite, tous terminés proprement ;
+- rien pendant un virage, un freinage, un dérapage, en l'air, trop lent ou trop vite ;
+- relâchement en 0,2 s sur une commande ou un saut ;
+- calme après une réception ;
+- styles de vol variés, effacés à la réception ; le shifty revient avant une réception normale ; annulation par une
+  figure ;
+- célébration seulement après une vraie figure parfaite, après la main posée, arrêtée par un saut ou une chute ;
+- main posée seulement aux grosses réceptions ;
+- charge sur un tremplin seulement ;
+- même course, mêmes mouvements (déterministe).
+
 ## Décisions
 
 - **« Que ça rende accro »** est compris avec les garde-fous du cahier des charges (règle 7) : une interface qui donne
@@ -154,6 +208,26 @@ de Unity de `Tools/UiTests`).
 5. Partir d'un bouton (BOUTIQUE, JOUER…) et glisser : le rider ne tourne pas, le bouton n'est pas déclenché si l'on
    sort du bouton.
 6. Même chose en BOUTIQUE et en PERSONNALISATION (l'élévation et le zoom y marchent aussi).
+
+**N3, rider plus animé** :
+
+1. Descendre tout droit sans toucher aux commandes pendant 3 s. Toutes les 3 à 6 s, le rider fait l'un des mouvements
+   suivants :
+   - un appui sur le nez (la queue se lève) ;
+   - un appui sur la queue (le nez se lève) ;
+   - deux rebonds ;
+   - un coup d'œil en arrière vers la caméra.
+
+   Tourner pendant un de ces mouvements : il s'arrête aussitôt.
+2. Enchaîner des virages : les bras bougent avec les virages (devant soi côté pointes, bras arrière ouvert côté talons).
+3. Ollie : le nez se lève au décollage. Sauter sans figure : shifty, genoux groupés ou bras écartés selon le saut.
+   Lancer une rotation ou un grab : le style s'efface.
+4. Grand tremplin d'ALPES : en montant, le rider se charge sur ses jambes ; à une grosse réception, une main touche la
+   neige.
+5. Réussir un 360 (ou un flip, un grab tenu) avec une réception parfaite : poing levé, bras tendu ou bras en V
+   (720°, flip). Rien après une réception ratée.
+6. Vérifier que la planche ne s'enfonce pas dans la neige pendant les appuis (elle pivote autour de l'extrémité au
+   sol) ; sinon réduire `Press Angle`. Tout couper : décocher `Style Moves`.
 
 ## Bloqué
 
