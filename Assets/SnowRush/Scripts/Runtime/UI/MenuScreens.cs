@@ -382,7 +382,7 @@ namespace SnowRush.UI
             var p = s.Profile;
             ui.Fill(new Rect(0f, 0f, ui.W, ui.H), new Color(0.02f, 0.05f, 0.13f, 0.72f));
             var all = Achievements.All;
-            if (UiKit.Header(ui, "SUCCÈS", $"{p.UnlockedAchievements.Count}/{all.Length}")) fe.Back(s);
+            if (UiKit.Header(ui, "SUCCÈS", $"{p.UnlockedAchievements.Count}/{all.Length}", "trophy")) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, p), s);
 
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1720f);
@@ -583,15 +583,16 @@ namespace SnowRush.UI
                 ("Rider", "Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0."),
                 ("Police", "Barlow Condensed, par Jeremy Tribby, SIL Open Font License 1.1."),
                 ("Icônes", "Material Icons, par Google, licence Apache 2.0."),
+                ("Illustrations", "Logo, fonds d'écran, cartes, icônes illustrées et trois planches : créés pour le projet."),
                 ("Ciel et textures", "Poly Haven (polyhaven.com), CC0."),
                 ("Sons", "Calculés par le jeu au lancement : aucun enregistrement extérieur."),
             };
-            float y = panel.y + 30f;
+            float y = panel.y + 28f;
             foreach (var (title, text) in _credits)
             {
-                ui.Text(new Rect(panel.x + 50f, y, panel.width - 100f, 50f), title, 40f, UiTheme.Yellow, UiFont.Black);
-                y += 48f;
-                y += UiKit.Paragraph(ui, new Rect(panel.x + 50f, y, panel.width - 100f, 0f), text, 32f, Color.white) + 18f;
+                ui.Text(new Rect(panel.x + 50f, y, panel.width - 100f, 46f), title, 36f, UiTheme.Yellow, UiFont.Black);
+                y += 42f;
+                y += UiKit.Paragraph(ui, new Rect(panel.x + 50f, y, panel.width - 100f, 0f), text, 30f, Color.white) + 14f;
             }
         }
 

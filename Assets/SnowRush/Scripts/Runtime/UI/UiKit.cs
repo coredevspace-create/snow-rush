@@ -219,7 +219,7 @@ namespace SnowRush.UI
         }
 
         /// <summary>En-tête d'écran secondaire : bouton retour et titre. Renvoie vrai si retour.</summary>
-        public static bool Header(UiCanvas ui, string title, string subtitle = null)
+        public static bool Header(UiCanvas ui, string title, string subtitle = null, string subtitleImage = null)
         {
             var safe = ui.Safe;
             var back = new Rect(safe.x + Margin, safe.y + 24f, 88f, 88f);
@@ -227,8 +227,14 @@ namespace SnowRush.UI
             ui.Text(new Rect(back.xMax + 26f, back.y - 4f, 1000f, 96f), title, 76f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
             if (!string.IsNullOrEmpty(subtitle))
             {
-                float w = ui.TextWidth(title, 76f, UiFont.Black);
-                ui.Text(new Rect(back.xMax + 26f + w + 24f, back.y + 14f, 600f, 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
+                float x = back.xMax + 26f + ui.TextWidth(title, 76f, UiFont.Black) + 24f;
+                if (!string.IsNullOrEmpty(subtitleImage))
+                {
+                    // Image illustrée devant le sous-titre (trophée devant le compte des succès).
+                    ui.Image(new Rect(x, back.y + 6f, 76f, 76f), subtitleImage, Color.white, UiFit.Contain);
+                    x += 84f;
+                }
+                ui.Text(new Rect(x, back.y + 14f, 600f, 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
             }
             return clicked || ui.BackPressed;
         }

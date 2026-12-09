@@ -19,7 +19,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   qu'on fait tourner au doigt), images 1/3 (les 25 images préparées pour le jeu, réglages d'import mobile, CREDITS ;
   logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés), images 2/3
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
-  fin). Suivant : images 3/3 (icônes illustrées restantes), puis P2 et P3.
+  fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu). Suivant :
+  P2 (rétention), qui branchera les dernières images (cadeau, missions, coffres, fond des récompenses), puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -120,7 +121,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 9 | `5abf7fa` | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
 | 10 | `23c6b85` | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
 | 11 | `80365ff` | Images, 1/3 : 25 images préparées (script), import Sprite + ASTC, CREDITS ; logo, monnaies, cartes, 3 planches |
-| 12 | (ce commit) | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
+| 12 | `321f22d` | Images, 2/3 : fonds illustrés derrière le rider 3D (accueil jour et nuit, boutique, personnalisation), ombre sous la planche, fond de l'écran de fin |
+| 13 | (ce commit) | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -404,6 +406,16 @@ illustrée remplace le décor 3D :
 
 Sans le shader, un avertissement est écrit dans la Console et les menus gardent le décor 3D (rien ne casse).
 
+## Images 3/3 : dernières images
+
+- Page SUCCÈS : le trophée illustré devant le compte (« 5/14 ») ; `UiKit.Header` accepte une image devant son
+  sous-titre.
+- Page CRÉDITS du jeu : nouvelle ligne « Illustrations » (logo, fonds, cartes, icônes illustrées, trois planches :
+  créés pour le projet), texte un peu resserré pour que les 7 lignes tiennent dans le panneau.
+- **Gardées pour P2**, qui crée les écrans où elles servent : `gift` (calendrier de 7 jours), `missions` (missions),
+  `trophy` (route des trophées), `chest_closed` et `chest_open` (coffres gratuits), `bg_rewards` (écran des
+  récompenses). Elles sont déjà prêtes et importées.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -483,6 +495,9 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   le décor 3D n'est jamais dessiné pour rien.
 - **Images 2/3, écran de fin** : `bg_results` en fondu par-dessus l'arrivée en 3D, voile bleu nuit à 42 % pour que
   les chiffres restent lisibles (vérifié sur les aperçus, Descente et Sans fin).
+- **Images 3/3, pas d'image placée « pour la placer »** : le cadeau, les missions, les coffres et le fond des
+  récompenses ont été demandés pour des écrans de P2 ; les mettre avant, sur des boutons qui ne mènent à rien,
+  annoncerait de fausses fonctionnalités. Seul le trophée a déjà sa place (page SUCCÈS).
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -571,6 +586,9 @@ cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
 6. Console : aucun « Shader du fond des menus introuvable » ni « Fond des menus introuvable ».
 7. Hiérarchie, pendant le menu : la caméra porte un composant `ShowcaseBackdrop` et deux enfants « Fond des menus »
    et « Ombre du rider (menus) », éteints pendant la course.
+
+**Images 3/3** : SUCCÈS → le trophée illustré devant « 5/14 » (pas de chevauchement avec le titre) ; Paramètres >
+CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 
 ## Bloqué
 
