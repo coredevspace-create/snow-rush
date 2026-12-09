@@ -48,6 +48,8 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
 - [x] Obstacles et tremplins générés, pièces placées sur les segments
 - [x] Sons provisoires calculés par code (glisse, carre, vent, saut, réceptions, chute, pièces, figures, compte à
       rebours, arrivée, boutons), volume réglable (`SoundSynth`, `GameAudio`)
+- [x] Sons des écrans et du jeu ajoutés la nuit du 9 décembre (calculés par code) : récompenses, coffre, montée de
+      niveau, record, « presque ! », compteur, passage d'écran, souffle des rotations en l'air, nouveau niveau du Sans fin
 - [ ] Sons définitifs (enregistrements CC0 ou créés) et musique ; retour haptique
 - [x] Interface portée sur uGUI (`UguiCanvas` + `UiMeshBuilder`) : peu d'appels de dessin, rien de renvoyé quand
       l'écran ne bouge pas, textes gardés en cache ; l'IMGUI reste en secours. Reste à mesurer sur téléphone
@@ -59,9 +61,14 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
       14 succès, records, paramètres, sauvegarde locale (`ProfileStore`, reprend l'ancien record)
 - [x] Écran Crédits : « Modèle 3D du rider créé avec Meshy (meshy.ai), CC BY 4.0 » (obligatoire), Barlow
       (SIL OFL 1.1), Material Icons (Apache 2.0), Poly Haven (CC0), sons calculés par le jeu
-- [ ] Missions renouvelables
-- [ ] Autres catégories de personnalisation (vêtements, accessoires, sac à dos, effets, poses : affichées
-      « bientôt », verrouillées)
+- [x] Missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3) (`Missions`, testé)
+- [x] Cadeaux : calendrier de 7 jours, coffres gratuits au contenu connu d'avance (`Rewards`, `Chests`, testé) ;
+      un jour manqué ne fait rien perdre
+- [x] Route des sommets (30 paliers, flocons gagnés en jouant) et collection en 7 sets avec bonus (`Road`,
+      `Collection`, testés)
+- [x] BOUTIQUE et PERSONNALISATION séparées : riders, planches, bonnets et sacs à dos (`Shop`, `AccessoryCatalog`),
+      offres du jour, essayage sur le rider 3D
+- [ ] Effets et poses (affichés « BIENTÔT »), suite de la route après le sommet (« BIENTÔT »)
 - [ ] Sauvegarde dans le cloud (avec les comptes, Phase 5)
 
 ## Phase 4 — Contenu (commencée)
@@ -73,6 +80,7 @@ et donner un retour sur la sensation (vitesse, réactivité, inclinaison, camér
       premières versions sur la piste générée, Descente avec arche d'arrivée et Sans fin ; records par carte
       (`MapCatalog`). À régler en main (largeur, densité des sapins, vitesse)
 - [ ] Carte GRAND SOMMET (« Frozen Peak » : pente raide et poudreuse) — affichée « BIENTÔT »
+- [x] Balises orange et noires de bord de piste aussi sur la piste générée (Sans fin, FORÊT, NUIT)
 - [ ] Décor propre à chaque carte (sapins enneigés plus denses, chalets, remontées mécaniques), arche d'arrivée
       définitive
 - [ ] Snowpark (rails, halfpipe, modules), Freeride — affichés « BIENTÔT »
@@ -86,6 +94,9 @@ En attendant, les boutons « + » des monnaies et PREMIUM ouvrent un message « 
 
 ## Phase 7 — Polissage
 - [x] Première passe d'optimisation mobile : objets recyclés, pièces lointaines non dessinées ni animées, interface
-      sans déchets à chaque image, qualité par défaut selon l'appareil (voir [Architecture](ARCHITECTURE.md#performances-mobiles))
+      sans déchets à chaque image (mesuré : 0 octet alloué par image dans les menus), qualité par défaut selon
+      l'appareil (voir [Architecture](ARCHITECTURE.md#performances-mobiles))
+- [x] Identité de l'interface : images illustrées (fonds, cartes, icônes, coffres), rideau aux couleurs du jeu entre
+      les écrans, « jus » des récompenses (particules, tampons NOUVEAU RECORD et niveau, sons)
 - [ ] Mesures sur téléphones (Profiler), occlusion, budgets de particules par appareil
 - [ ] Tests sur appareils, animations, interfaces, publication

@@ -12,7 +12,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   d'origine) dans `Assets/SnowRush/Art/Incoming/` sous les noms de la liste. Icônes, coffres, planches et logo ont un
   vrai fond transparent. Tailles : fonds 1344 × 756, fonds du menu 1493 × 640 (très larges), cartes Sans fin et
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
-- **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
+- **Temps 2 terminé** (autonomie totale) : voir « Bilan final » juste en dessous. Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
   pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
   qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus), P1d
   (BOUTIQUE et PERSONNALISATION séparées, en trois commits : logique, vignettes, puis les deux écrans avec le rider
@@ -24,17 +24,68 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   calendrier de 7 jours ; 3. missions et multiplicateur permanent ; 4. route des sommets ; 5. collection et sets ;
   6. « jus » (sons des récompenses, NOUVEAU RECORD, « PRESQUE ! », montée de niveau). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) sont arrivées avec les étapes 2 à 4.
-- **P3 en cours**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
+- **P3 fait**, dans l'ordre de la consigne : 1. uGUI à la place de l'IMGUI (déjà fait la nuit dernière, vérifié) ;
   2. identité et animations d'entrée et de sortie des écrans (rideau aux couleurs du jeu : fait) ; 3. caméra et
   vitesse, mode Sans fin (déjà faits) ; 4. optimisation mobile (allocations de l'interface : fait, 0 octet par image
   dans tous les menus) ; 5. décor : balises de bord de piste sur la piste générée (fait) ; 6. sons : souffle des
-  rotations en l'air, signal du nouveau niveau du Sans fin (fait) ; puis le bilan final.
+  rotations en l'air, signal du nouveau niveau du Sans fin (fait) ; bilan final rédigé.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
-- **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
-  arrivé dans `Assets/SnowRush/Art/Incoming/` (images envoyées dans la conversation : les y ranger sous leur nom),
-  puis suivre le « Plan du Temps 2 » ci-dessous. Une image manquante est remplacée par une version provisoire propre,
-  notée ici.
+- **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, lire le « Bilan
+  final » ci-dessous, puis « À tester dans Unity » (détail étape par étape) et « La suite ».
+
+## Bilan final (fin du Temps 2)
+
+Toutes les priorités de la consigne sont traitées et poussées sur `nuit/2026-12-09` (28 commits, détail dans « Fait,
+commit par commit ») :
+
+- **P1, corrections** : chute au départ, erreur de la Console (bug de Unity, pas notre code), aperçu blanc de Braise,
+  rider visible la nuit, BOUTIQUE et PERSONNALISATION séparées ; noms américains des riders (Chase, Skye, Blaze, Nova).
+- **Images** : les 25 images intégrées (import mobile Sprite + ASTC, tailles adaptées), chacune notée dans
+  `CREDITS.md`.
+- **P2, envie de rejouer** : REJOUER en moins de 2 s, cadeaux et coffres gratuits, missions et multiplicateur,
+  route des sommets, collection et sets, « jus » de l'arrivée et des récompenses.
+- **P3** : uGUI (déjà fait, vérifié), rideau aux couleurs du jeu entre les écrans, caméra, vitesse et mode Sans fin
+  (déjà faits), optimisation mobile (0 octet alloué par image dans les menus), balises sur la piste générée, sons des
+  rotations et du nouveau niveau.
+- **Rien de faux** : PREMIUM, « + » des monnaies, AMIS, SNOWPARK, FREERIDE, effets, poses et suite de la route restent
+  marqués « BIENTÔT » ; aucun paiement, aucune pub, aucun multijoueur simulé. Garde-fous : un jour manqué ne fait rien
+  perdre, aucun compte à rebours pressant, aucune mission « joue N parties ».
+
+Vérifié ici, sans Unity : compilation du jeu, de l'éditeur et des tests contre les DLL de Unity (0 avertissement),
+185 tests de la simulation et 26 de l'interface au vert, écrans rendus et comparés avec l'outil d'aperçu, allocations
+mesurées écran par écran, sons contrôlés sur spectrogramme.
+
+### À tester en priorité dans Unity (ordre conseillé)
+
+1. **Ouvrir le projet** sur la branche et laisser recompiler : aucune erreur dans la Console ; le message « Balises de
+   bord de piste ajoutées… » une seule fois (la scène se met à jour toute seule).
+2. **Tests** : `Window > General > Test Runner`, onglet EditMode, `Run All` : tout au vert (sinon, copier le message).
+3. **Départ** (P1a) : jouer FORÊT et NUIT en Descente et en Sans fin, puis ALPES : le rider part sans tomber.
+4. **Une boucle complète** : JOUER → arrivée (tics du score, tampons, récompenses) → REJOUER (moins de 2 s) → MENU →
+   CADEAUX, MISSIONS, ROUTE, COLLECTION, BOUTIQUE (essayage, achat confirmé), PERSONNALISATION.
+5. **Passage d'écran** : bande bleu nuit et logo entre les pages, au départ d'une course et au retour au menu ; un
+   double toucher ne fait qu'une navigation.
+6. **Nuit** : `Paramètres > Jour / nuit > NUIT` : rider visible, projecteurs, balises éclairées.
+7. **Sons** (son allumé) : souffles des rotations, signal du nouveau niveau en Sans fin, sons des récompenses.
+8. **Téléphone** (build ou Unity Remote) : fluidité ; Profiler, colonne `GC Alloc` des menus à 0 B.
+
+Le détail, étape par étape, est dans « À tester dans Unity » plus bas.
+
+### Ce qui bloque
+
+Rien ne bloque. Limite de cette session : Unity ne tourne pas ici. Le rendu 3D (balises, lumière de nuit, rider),
+l'écoute des sons et les performances sur téléphone restent à voir dans Unity (liste ci-dessus).
+
+### La suite (proposée)
+
+- Musique d'ambiance et sons définitifs (calculés par code ou CC0), vibrations aux réceptions et aux chutes.
+- Décor propre à chaque carte : banderoles et filets sur la piste générée, chalets, remontée mécanique au loin ;
+  arche d'arrivée définitive.
+- Panneaux de distance en Sans fin (500 m, 1 km…) ; réglage fin des cartes FORÊT et NUIT après essai en main.
+- Mesures sur téléphones (processeur, carte graphique, mémoire) et réglage des qualités par appareil.
+- Ce qui reste « BIENTÔT » (SNOWPARK, FREERIDE, effets, poses, comptes et amis, Premium) attend vos choix (services en
+  ligne, vraie boutique) avant d'être rendu réel.
 
 ## Consignes du Temps 2 (recopiées de la demande, à respecter)
 
@@ -144,7 +195,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 24 | `55c1d28` | P3, 1 : rideau de passage entre les écrans (aller, retour, départ de course), son de passage |
 | 25 | `9fdf624` | P3, 2 : optimisation mobile, plus aucune allocation par image dans les menus (968 → 0 octet), 2 tests |
 | 26 | `4e03981` | P3, 3 : balises orange et noires de bord de piste sur la piste générée (Sans fin, FORÊT, NUIT), 1 test |
-| 27 | (ce commit) | P3, 4 : sons, souffle à chaque demi-tour en l'air, signal du nouveau niveau en Sans fin, 1 test |
+| 27 | `c542b7f` | P3, 4 : sons, souffle à chaque demi-tour en l'air, signal du nouveau niveau en Sans fin, 1 test |
+| 28 | (ce commit) | Bilan final du Temps 2 : journal (fait, à tester en priorité, ce qui bloque, la suite), feuille de route |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -1088,4 +1140,4 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 
 ## Bloqué
 
-Rien.
+Rien (voir « Bilan final », « Ce qui bloque »).
