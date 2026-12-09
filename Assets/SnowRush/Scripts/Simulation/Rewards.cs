@@ -110,6 +110,9 @@ namespace SnowRush.Simulation
         public ChestData NewChest;
         /// <summary>Coffre qui vient d'être ouvert.</summary>
         public ChestData OpenedChest;
+        /// <summary>Multiplicateur de score avant et après (mission récupérée) ; égaux s'il n'a pas bougé.</summary>
+        public float MultiplierFrom = 1f, MultiplierTo = 1f;
+        public bool MultiplierUp => MultiplierTo > MultiplierFrom + 0.001f;
     }
 
     public static class Rewards

@@ -130,6 +130,8 @@ namespace SnowRush.Simulation
         /// <summary>Plus longue distance du mode Sans fin.</summary>
         public bool NewBestDistance;
         public readonly List<AchievementDef> NewAchievements = new List<AchievementDef>();
+        /// <summary>Missions terminées pendant cette partie (récompense à récupérer sur la page MISSIONS).</summary>
+        public readonly List<MissionState> CompletedMissions = new List<MissionState>();
         public bool LevelUp => LevelAfter > LevelBefore;
     }
 
@@ -231,6 +233,14 @@ namespace SnowRush.Simulation
         public int GiftDay = -1;
         /// <summary>Cadeaux du calendrier reçus depuis le début.</summary>
         public int GiftsClaimed;
+
+        // Missions (voir Missions).
+        /// <summary>Missions du jour et de la semaine, et celles terminées dont la récompense attend.</summary>
+        public List<MissionState> ActiveMissions = new List<MissionState>();
+        /// <summary>Crans du multiplicateur de score permanent : +1 par mission récupérée (<see cref="Missions.MaxSteps"/> au plus).</summary>
+        public int MultiplierSteps;
+        /// <summary>Missions récupérées depuis le début.</summary>
+        public int MissionsClaimed;
 
         // Records et statistiques.
         /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
@@ -369,6 +379,9 @@ namespace SnowRush.Simulation
 
         public int Level => Levels.LevelFromXp(Xp);
 
+        /// <summary>Multiplicateur de score permanent (x1 → x3), appliqué à tous les points des parties.</summary>
+        public float ScoreMultiplier => Missions.Multiplier(MultiplierSteps);
+
         public bool Owns(string boardId) => OwnedBoards.Contains(boardId);
 
         public bool OwnsRider(string riderId) => OwnedRiders.Contains(riderId);
@@ -456,6 +469,15 @@ namespace SnowRush.Simulation
             ChestsOpened = Math.Max(ChestsOpened, 0);
             if (GiftStep < 0 || GiftStep >= DailyGifts.Days) GiftStep = 0;
             GiftsClaimed = Math.Max(GiftsClaimed, 0);
+            ActiveMissions ??= new List<MissionState>();
+            ActiveMissions.RemoveAll(m => m == null || m.Def == null || m.Target <= 0);
+            foreach (var m in ActiveMissions)
+            {
+                m.Progress = Math.Clamp(m.Progress, 0, m.Target);
+                m.Tier = Math.Clamp(m.Tier, 0, Missions.DailyCoins.Length - 1);
+            }
+            MultiplierSteps = Math.Clamp(MultiplierSteps, 0, Missions.MaxSteps);
+            MissionsClaimed = Math.Max(MissionsClaimed, 0);
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
@@ -675,6 +697,7 @@ namespace SnowRush.Simulation
             TotalBackflips += run.Backflips;
             TotalFrontflips += run.Frontflips;
             TotalDistance += Math.Max(0f, run.Distance);
+            Missions.Track(this, run, rewards.CompletedMissions);
 
             // Récompenses : expérience et pièces (ramassées + bonus de score à l'arrivée).
             int score = Math.Max(0, run.Score);

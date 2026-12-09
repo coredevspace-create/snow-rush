@@ -21,7 +21,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent ; 4. route des trophées ; 5. collection
+  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (logique faite, écrans à faire) ;
+  4. route des trophées ; 5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -128,7 +129,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 13 | `2cf49c9` | Images, 3/3 : trophée illustré devant le compte des SUCCÈS, ligne « Illustrations » dans les CRÉDITS du jeu |
 | 14 | `1f77148` | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
 | 15 | `5ecd42b` | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
-| 16 | (ce commit) | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
+| 16 | `e2a58ec` | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
+| 17 | (ce commit) | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -464,6 +466,31 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   avant l'animation.
 - Particules d'interface (`UiParticles`) : confettis, étincelles, pièces et gemmes, réservoir fixe sans allocation.
 
+### 3/6 : missions et multiplicateur de score permanent
+
+**Logique** (`Simulation/Missions.cs`, testée par `MissionsTests`) :
+
+- 12 modèles de missions : pièces, figures, backflips, frontflips, combo, score d'une partie, descentes terminées,
+  descentes sans chute, distance d'une traite en Sans fin, distance totale, vitesse, rotation. Certaines
+  s'additionnent d'une partie à l'autre (pièces, figures, distance totale…), d'autres se réussissent en une partie
+  (combo, score, vitesse…). Textes au tutoiement : « Ramasse 100 pièces », « Atteins un combo x5 ».
+- **3 missions du jour** (facile, moyenne, difficile) et **3 de la semaine** (du lundi au dimanche), tirées d'après la
+  date : les mêmes pour tout le monde ce jour-là, trois modèles différents.
+- Elles avancent toutes seules à chaque partie (`PlayerProfile.ApplyRun` → `Missions.Track`), même une partie
+  quittée en cours (comme les pièces). Les missions terminées pendant une partie sont listées dans `RunRewards`.
+- Récompense (`Missions.Claim`) : 60, 90 ou 120 pièces (jour), 300 pièces et 5 gemmes (semaine), **et +0,1 au
+  multiplicateur de score permanent**, de x1 jusqu'à **x3** (20 missions). Il ne baisse jamais.
+- Le multiplicateur s'applique à **tous** les points d'une partie (figures, distance, pièces, bonus de temps) :
+  `ScoreTracker.ScoreMultiplier`, réglé au départ de chaque partie. Calcul en dixièmes (aucune erreur d'arrondi, les
+  demi-points ne se perdent pas).
+- Les missions du jour sont tirées à l'ouverture du menu et juste avant d'enregistrer une partie
+  (`DescentGame.ApplyToProfile`), pour qu'une partie à cheval sur minuit compte pour le jour nouveau.
+- **Rien n'est perdu** : une mission terminée mais pas encore récupérée reste jusqu'à ce qu'on la récupère, même
+  après des semaines d'absence. Les autres sont simplement remplacées par celles du jour.
+- Garde-fous : aucune mission « joue N parties » ; objectifs réglés sur les vrais chiffres du jeu (vitesse maximale
+  85 km/h en Descente, environ 150 pièces sur la piste, 30 points par seconde d'avance) : une mission du jour se fait
+  en une à trois parties ; pas de compte à rebours.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -556,6 +583,14 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   donne simplement le cadeau suivant.
 - **P2, objet déjà possédé → moitié de son prix** : une récompense n'est jamais « gâchée » ; la moitié évite qu'un
   coffre vaille plus que d'acheter l'objet.
+- **P2, missions tirées d'après la date** (comme les offres du jour), sans serveur : pas de « relance payante » ni de
+  mission à changer contre des gemmes. Jour = date du téléphone, semaine = du lundi au dimanche.
+- **P2, multiplicateur +0,1 par mission, plafond x3** : 20 missions, soit environ une semaine de jeu régulier pour
+  le maximum. Au plafond, une mission donne toujours ses pièces. Le multiplicateur ne baisse jamais (garde-fou).
+- **P2, les records comptent avec le multiplicateur** : c'est le principe d'un multiplicateur de score ; il ne monte
+  qu'en jouant, il est donc juste qu'il serve aux records.
+- **P2, pas de mission « joue N parties »** (garde-fou « pas d'incitation à jouer de façon excessive ») ; les
+  missions demandent de bien jouer (figures, combo, descente propre), pas de jouer longtemps.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -669,6 +704,9 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
    personnalisation).
 4. Quitter le jeu pendant l'animation d'un coffre : au retour, le contenu est bien là (donné avant l'animation).
 5. Écran de 4:3 (iPad) : la page CADEAUX et le plein écran restent lisibles (cartes plus étroites).
+
+**P2, 3/6 : missions (logique)** : rien de visible tant que les écrans (commit suivant) ne sont pas faits ; le score
+d'une partie reste le même qu'avant (multiplicateur x1).
 
 ## Bloqué
 

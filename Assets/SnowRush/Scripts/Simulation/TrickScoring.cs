@@ -29,7 +29,8 @@ namespace SnowRush.Simulation
     /// - une réception approximative rapporte la moitié des points, sans combo, et le combo retombe à x1 ;
     /// - une chute fait perdre le combo et la figure en cours ;
     /// - le combo expire après <see cref="ComboWindow"/> secondes passées au sol sans nouvelle figure ;
-    /// - mode Sans fin : chaque mètre parcouru rapporte 1 point × combo (<see cref="OnDistance"/>).
+    /// - mode Sans fin : chaque mètre parcouru rapporte 1 point × combo (<see cref="OnDistance"/>) ;
+    /// - tous les points sont multipliés par le multiplicateur permanent du joueur (<see cref="ScoreMultiplier"/>, missions).
     /// </summary>
     public sealed class ScoreTracker
     {
@@ -44,6 +45,20 @@ namespace SnowRush.Simulation
         private int[] _ladder = DescenteLadder;
         private int _step;
         private float _distanceCarry;
+        /// <summary>Multiplicateur permanent en dixièmes (10 = x1) : calculs exacts, sans dérive des nombres à virgule.</summary>
+        private int _tenths = 10;
+        /// <summary>Dixièmes de point pas encore comptés (distance, pièces et bonus multipliés).</summary>
+        private int _carryTenths;
+
+        /// <summary>
+        /// Multiplicateur de score permanent du joueur (missions), au dixième près, appliqué à tous les points : figures,
+        /// distance, pièces et bonus. Il n'est pas remis à zéro par <see cref="Reset"/>. Entre x1 et x10.
+        /// </summary>
+        public float ScoreMultiplier
+        {
+            get => _tenths / 10f;
+            set => _tenths = float.IsNaN(value) ? 10 : Math.Clamp((int)MathF.Round(value * 10f), 10, 100);
+        }
 
         /// <summary>Temps au sol (s) pour enchaîner une nouvelle figure avant de perdre le combo.</summary>
         public float ComboWindow { get; set; } = 7f;
@@ -93,6 +108,7 @@ namespace SnowRush.Simulation
             ComboTimeLeft = 0f;
             DistancePoints = 0;
             _distanceCarry = 0f;
+            _carryTenths = 0;
             Coins = TrickCount = CrashCount = BestTrickPoints = 0;
             BestSpin = BestFlips = Backflips = Frontflips = 0;
             BestTrickName = "";
@@ -109,7 +125,8 @@ namespace SnowRush.Simulation
             int basePoints = BasePoints(landing, tookOffSwitch);
             bool sloppy = landing.Quality == LandingQuality.Sloppy;
             int combo = sloppy ? 1 : Combo;
-            int points = (int)MathF.Round(basePoints * QualityMultiplier(landing.Quality) * combo);
+            float multiplier = _tenths == 10 ? 1f : _tenths / 10f;
+            int points = (int)MathF.Round(basePoints * QualityMultiplier(landing.Quality) * combo * multiplier);
 
             Score += points;
             TrickCount++;
@@ -167,7 +184,7 @@ namespace SnowRush.Simulation
             int whole = (int)_distanceCarry;
             if (whole <= 0) return 0;
             _distanceCarry -= whole;
-            int points = whole * Combo;
+            int points = Multiply(whole * Combo);
             DistancePoints += points;
             Score += points;
             return points;
@@ -177,15 +194,24 @@ namespace SnowRush.Simulation
         public void OnCoin()
         {
             Coins++;
-            Score += CoinValue;
+            Score += Multiply(CoinValue);
         }
 
         /// <summary>Ajoute un bonus (ex. temps d'arrivée) ; renvoie les points ajoutés.</summary>
         public int AddBonus(int points)
         {
-            points = Math.Max(0, points);
+            points = Multiply(Math.Max(0, points));
             Score += points;
             return points;
+        }
+
+        /// <summary>Points × multiplicateur permanent ; les fractions sont gardées pour les points suivants.</summary>
+        private int Multiply(int points)
+        {
+            if (_tenths == 10) return points;
+            int total = points * _tenths + _carryTenths;
+            _carryTenths = total % 10;
+            return total / 10;
         }
 
         /// <summary>Le temps du combo ne s'écoule qu'au sol : un long vol ne le fait pas perdre.</summary>

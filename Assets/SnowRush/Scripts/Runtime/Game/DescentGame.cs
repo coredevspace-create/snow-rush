@@ -334,9 +334,17 @@ namespace SnowRush.Game
             if (Phase != GamePhase.Running) return;
             var report = BuildReport(false);
             if (report.Coins <= 0 && report.Score <= 0) return;
-            ProfileStore.Profile.ApplyRun(report);
+            ApplyToProfile(report);
             ProfileStore.Save();
             AbandonedCoins = report.Coins;
+        }
+
+        /// <summary>Enregistre la partie dans le profil ; les missions du jour sont tirées d'abord s'il le faut.</summary>
+        private static RunRewards ApplyToProfile(in RunReport report)
+        {
+            var profile = ProfileStore.Profile;
+            Missions.Refresh(profile, DailyShop.DayNumber(System.DateTime.Now));
+            return profile.ApplyRun(report);
         }
 
         private RunReport BuildReport(bool finished) => new RunReport
@@ -384,6 +392,7 @@ namespace SnowRush.Game
             CountdownDuration = Mathf.Max(0.2f, seconds);
             CountdownLeft = CountdownDuration;
             Score.Reset();
+            Score.ScoreMultiplier = ProfileStore.Profile.ScoreMultiplier;
             RunTime = 0f;
             TimeBonus = 0;
             MaxSpeedKmh = 0f;
@@ -410,7 +419,7 @@ namespace SnowRush.Game
                 TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, par - RunTime) * pointsPerSecondUnderPar));
             }
             LastReport = BuildReport(true);
-            LastRewards = ProfileStore.Profile.ApplyRun(LastReport);
+            LastRewards = ApplyToProfile(LastReport);
             ProfileStore.Save();
 
             SetControls(false);
