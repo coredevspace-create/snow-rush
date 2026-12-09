@@ -229,12 +229,16 @@ namespace SnowRush.UI
             var safe = ui.Safe;
             var back = new Rect(safe.x + Margin, safe.y + 24f, 88f, 88f);
             bool clicked = IconButton(ui, "header_back", back, "chevron_left");
-            ui.Text(new Rect(back.xMax + 26f, back.y - 4f, 1000f, 96f), title, 76f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
+            // Jamais sous la barre du haut (pièces, gemmes) : sur un écran étroit (4:3), un titre long rétrécit, l'image du
+            // sous-titre part, puis le sous-titre rétrécit ou disparaît.
+            float limit = TopBarLeft(ui) - 18f;
+            float titleX = back.xMax + 26f;
+            float titleSize = Mathf.Min(76f, 76f * (limit - titleX) / Mathf.Max(1f, ui.TextWidth(title, 76f, UiFont.Black)));
+            titleSize = Mathf.Max(44f, titleSize);
+            ui.Text(new Rect(titleX, back.y - 4f, 1000f, 96f), title, titleSize, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
             if (!string.IsNullOrEmpty(subtitle))
             {
-                // Jamais sous la barre du haut (pièces, gemmes) : sur un écran étroit (4:3), l'image part, puis le texte rétrécit.
-                float limit = TopBarLeft(ui) - 18f;
-                float x = back.xMax + 26f + ui.TextWidth(title, 76f, UiFont.Black) + 24f;
+                float x = titleX + ui.TextWidth(title, titleSize, UiFont.Black) + 24f;
                 float subtitleW = ui.TextWidth(subtitle, 40f, UiFont.ExtraBold);
                 if (!string.IsNullOrEmpty(subtitleImage) && x + 84f + subtitleW <= limit)
                 {
@@ -242,9 +246,33 @@ namespace SnowRush.UI
                     ui.Image(new Rect(x, back.y + 6f, 76f, 76f), subtitleImage, Color.white, UiFit.Contain);
                     x += 84f;
                 }
-                FitText(ui, new Rect(x, back.y + 14f, Mathf.Max(80f, limit - x), 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
+                if (limit - x >= 70f)
+                    FitText(ui, new Rect(x, back.y + 14f, limit - x, 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
             }
             return clicked || ui.BackPressed;
+        }
+
+        /// <summary>
+        /// Image d'un objet dans un carré : planche couchée en travers (elle tient dans sa largeur), vignette arrondie du
+        /// rider, vignette de l'accessoire.
+        /// </summary>
+        public static void ItemImage(UiCanvas ui, Rect r, ShopItem item, Color tint)
+        {
+            switch (item.Kind)
+            {
+                case ShopItemKind.Board:
+                    float length = r.width * 1.02f;
+                    ui.PushRotation(-70f, r.center);
+                    ui.Image(UiCanvas.Centered(r.center, length * 0.29f, length), item.Image, tint, UiFit.Contain);
+                    ui.PopRotation();
+                    break;
+                case ShopItemKind.Rider:
+                    ui.Image(r, item.Image, tint, UiFit.Cover, r.width * 0.16f);
+                    break;
+                default:
+                    ui.Image(r, item.Image, tint, UiFit.Contain);
+                    break;
+            }
         }
 
         /// <summary>Barre de progression arrondie.</summary>

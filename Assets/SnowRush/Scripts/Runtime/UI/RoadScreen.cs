@@ -265,20 +265,8 @@ namespace SnowRush.UI
             }
             var item = Shop.Find(reward.Item);
             if (item == null) return;
-            switch (item.Kind)
-            {
-                case ShopItemKind.Board:
-                    ui.PushRotation(-70f, r.center);
-                    ui.Image(UiCanvas.Centered(r.center, r.width * 0.42f, r.width * 1.45f), item.Image, white, UiFit.Contain);
-                    ui.PopRotation();
-                    break;
-                case ShopItemKind.Rider:
-                    ui.Image(r, item.Image, white, UiFit.Cover, r.width * 0.16f);
-                    break;
-                default:
-                    ui.Image(r, item.Image, white, UiFit.Contain);
-                    break;
-            }
+            // Une planche couchée dépasse un peu de son carré : elle occupe la largeur de la carte.
+            UiKit.ItemImage(ui, item.Kind == ShopItemKind.Board ? UiCanvas.Scale(r, 1.42f) : r, item, white);
         }
 
         private const string OwnedText = "DÉJÀ À TOI";

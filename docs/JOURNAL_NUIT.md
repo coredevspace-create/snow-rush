@@ -22,7 +22,7 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
   et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des sommets
-  (fait) ; 5. collection (logique faite, écrans à faire)
+  (fait) ; 5. collection et sets (fait)
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -134,7 +134,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 18 | `3da0944` | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
 | 19 | `2c2d80b` | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
 | 20 | `c99aede` | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
-| 21 | (ce commit) | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
+| 21 | `e5c2c22` | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
+| 22 | (ce commit) | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -571,6 +572,25 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   `SetsClaimed`). Les objets viennent de la boutique (pièces et gemmes gagnées en jeu), de la route, des coffres et
   des cadeaux : rien ne s'achète avec de l'argent réel.
 
+**Écrans** (`UI/CollectionScreen.cs`, page `MenuPage.Collection`) :
+
+- PERSONNALISATION : la carte COLLECTION (« 15/26 », barre, « SETS COMPLETS : 2/7 ») s'ouvre d'un toucher ; pastille
+  rouge quand un bonus de set attend. Même pastille sur le bouton PERSONNALISATION de l'accueil. Retour : la
+  personnalisation.
+- Page COLLECTION : en haut, les compteurs par rayon (RIDERS 3/4, PLANCHES 8/11, BONNETS 3/6, SACS À DOS 1/5) et
+  SETS COMPLETS 2/7 ; dessous, les 7 sets (4 puis 3, centrés). Chaque set : titre et « 3/4 », barre, ses objets
+  (possédés : cochés ; manquants : grisés avec un cadenas), le prochain objet et **où le trouver** (« En boutique »,
+  « Boutique ou route (palier 22) », « Offert avec le rider Blaze »), le BONUS, puis RÉCUPÉRER (carte dorée qui
+  pulse) ou « RÉCUPÉRÉ ».
+- Toucher un objet manquant ouvre la BOUTIQUE sur son rayon, l'objet déjà essayé sur le rider (un accessoire offert
+  avec un rider ouvre ce rider).
+- RÉCUPÉRER → plein écran « SET NEIGE COMPLET ! » ; le set NÉON donne un coffre épique (aperçu du contenu, OUVRIR ou
+  PLUS TARD).
+- Boutique : un achat qui complète un set l'annonce (« Set Glacier complet : bonus dans PERSONNALISATION >
+  COLLECTION »).
+- Correction 4:3 (toutes les pages) : un titre trop long (PERSONNALISATION) rétrécit au lieu de passer sous les
+  pièces, et le sous-titre disparaît s'il n'a plus la place (COLLECTION).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -679,6 +699,10 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - **P2, sets de la collection : chaque objet dans un seul set**, sets à thème (la tenue d'un rider, un décor, une
   couleur) ; les deux premiers démarrent avec les objets de départ (1 sur 3, 1 sur 4) pour que le premier bonus
   soit proche. Les récompenses de la route (Bonnet Neige, planche Smile) complètent le set NEIGE.
+- **P2, la page COLLECTION s'ouvre depuis PERSONNALISATION** (sa carte COLLECTION existait déjà) plutôt que par une
+  4e tuile sur l'accueil, déjà bien rempli ; la pastille rouge sur PERSONNALISATION signale un bonus de set.
+- **P2, l'objet qui manque à un set dit où le trouver** et s'ouvre en boutique d'un toucher : la collection pousse à
+  jouer (route, coffres) ou à dépenser ce qu'on a gagné, jamais à payer.
 - **P2, écran de fin : la tuile EXP devient la tuile des flocons.** L'EXP gagnée est déjà écrite en grand en haut du
   même panneau ; quatre tuiles auraient été trop serrées sur un écran 4:3.
 - **P2, au sommet de la route : « Suite de la route : BIENTÔT »** plutôt qu'une fausse suite ; les flocons continuent
@@ -830,6 +854,18 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 4. Flèches gauche et droite : la route défile jusqu'au SOMMET (planche Gold Rush, cadre doré).
 5. Palier à coffre (palier 5) : le coffre s'affiche fermé avec son contenu ; PLUS TARD le range dans CADEAUX.
 6. Écran 4:3 : barème et cartes lisibles, la planche ne dépasse pas de sa carte.
+
+**P2, 5/6 : collection et sets** :
+
+1. PERSONNALISATION : carte COLLECTION « 2/26 », « SETS COMPLETS : 0/7 », une flèche ; la toucher ouvre la page
+   COLLECTION (compteurs par rayon, 7 sets).
+2. Acheter Bonnet Neige et planche Smile (ou les gagner sur la route) : message « Set Neige complet… » ; pastille
+   rouge sur PERSONNALISATION (accueil) et sur la carte COLLECTION.
+3. Page COLLECTION : SET NEIGE doré avec RÉCUPÉRER → « SET NEIGE COMPLET ! » et +300 pièces ; la carte affiche
+   « RÉCUPÉRÉ ».
+4. Toucher un objet grisé (ex. Sac Glacier) : la boutique s'ouvre sur SACS À DOS, Sac Glacier essayé sur le rider.
+   Retour depuis COLLECTION : la personnalisation.
+5. Écran 4:3 : les titres PERSONNALISATION et COLLECTION ne passent plus sous les pièces.
 
 ## Bloqué
 

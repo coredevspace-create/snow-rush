@@ -80,7 +80,8 @@ namespace SnowRush.UI
         };
 
         /// <summary>Entrée dans la boutique : offres du jour à jour, essayage remis à zéro, rayon choisi.</summary>
-        public void Open(IGameSession s, ShopTab tab)
+        /// <summary>Ouvre la boutique sur un rayon ; <paramref name="focusKey"/> : objet à essayer tout de suite (s'il y est).</summary>
+        public void Open(IGameSession s, ShopTab tab, string focusKey = null)
         {
             _look = s.Profile.Look;
             _board = s.Profile.EquippedBoard;
@@ -89,6 +90,13 @@ namespace SnowRush.UI
             s.PreviewLook(_look);
             s.PreviewBoard(_board);
             SelectTab(s, tab);
+            if (focusKey == null || tab == ShopTab.Offers) return;
+            foreach (var item in ItemsOf(tab))
+            {
+                if (item.Key != focusKey) continue;
+                TryOn(s, item);
+                break;
+            }
         }
 
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
@@ -522,7 +530,11 @@ namespace SnowRush.UI
             s.SaveProfile();
             _bought = item.Key;
             _boughtTime = float.NaN; // l'heure est prise à l'affichage
-            fe.Toast("Nouveau dans ta collection : " + item.Name);
+            var set = Collection.SetOf(item.Key);
+            if (set != null && Collection.IsComplete(profile, set) && !Collection.IsClaimed(profile, set))
+                fe.Toast("Set " + set.Name + " complet : bonus dans PERSONNALISATION > COLLECTION");
+            else
+                fe.Toast("Nouveau dans ta collection : " + item.Name);
             TryOn(s, item); // il reste sur le rider ; ÉQUIPER est à portée de doigt
         }
 

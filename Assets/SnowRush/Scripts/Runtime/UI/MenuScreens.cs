@@ -32,7 +32,8 @@ namespace SnowRush.UI
             float x = safe.x + m + slide, y = safe.y + 304f, bw = 480f, bh = 100f, gap = 18f;
             if (MenuButton(ui, "main_maps", new Rect(x, y, bw, bh), "map", "MAPS")) fe.Navigate(MenuPage.Maps, s);
             if (MenuButton(ui, "main_shop", new Rect(x, y + (bh + gap), bw, bh), "cart", "BOUTIQUE")) fe.Navigate(MenuPage.Shop, s);
-            if (MenuButton(ui, "main_custom", new Rect(x, y + 2f * (bh + gap), bw, bh), "hanger", "PERSONNALISATION"))
+            if (MenuButton(ui, "main_custom", new Rect(x, y + 2f * (bh + gap), bw, bh), "hanger", "PERSONNALISATION",
+                           CollectionScreen.Pending(s)))
                 fe.Navigate(MenuPage.Customize, s);
             if (MenuButton(ui, "main_friends", new Rect(x, y + 3f * (bh + gap), bw, bh), "groups", "AMIS"))
                 fe.ComingSoon("AMIS", "Défier tes amis et comparer vos records arrivera avec les comptes en ligne. " +
@@ -118,7 +119,7 @@ namespace SnowRush.UI
         }
 
         /// <summary>Grand bouton de menu : pastille d'icône bleue et libellé.</summary>
-        private static bool MenuButton(UiCanvas ui, string id, Rect r, string icon, string label)
+        private static bool MenuButton(UiCanvas ui, string id, Rect r, string icon, string label, int badge = 0)
         {
             var state = ui.Button(id, r);
             var face = state.Pressed ? new Rect(r.x + 6f, r.y + 4f, r.width, r.height) : r;
@@ -132,6 +133,7 @@ namespace SnowRush.UI
             float size = Mathf.Min(46f, 46f * room / Mathf.Max(1f, ui.TextWidth(label, 46f, UiFont.Black)));
             ui.Text(new Rect(pastille.xMax + 22f, face.y, room, face.height), label, size, Color.white, UiFont.Black);
             UiKit.Icon(ui, new Rect(face.xMax - 54f, face.center.y - 20f, 40f, 40f), "chevron_right", UiTheme.Sky);
+            if (badge > 0) UiKit.Badge(ui, new Vector2(face.xMax - 10f, face.y + 10f), badge);
             return state.Clicked;
         }
 

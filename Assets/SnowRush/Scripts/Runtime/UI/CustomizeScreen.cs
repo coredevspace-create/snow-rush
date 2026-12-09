@@ -101,7 +101,8 @@ namespace SnowRush.UI
                 else _tab = (Tab)i;
             }
             float cardY = cy + Tabs.Length * (ch + gap) + 6f;
-            DrawCollection(ui, new Rect(cx, Mathf.Min(cardY, safe.yMax - 36f - 112f), cw + 70f, 112f), ownedTotal, total);
+            if (DrawCollection(ui, s, new Rect(cx, Mathf.Min(cardY, safe.yMax - 36f - 132f), cw + 70f, 132f), ownedTotal, total))
+                fe.Navigate(MenuPage.Collection, s);
 
             float pw = Mathf.Min(800f, safe.width * 0.44f);
             var panel = new Rect(safe.xMax - UiKit.Margin - pw, safe.y + 140f, pw, safe.yMax - 36f - (safe.y + 140f));
@@ -113,15 +114,30 @@ namespace SnowRush.UI
             fe.Turntable.Update(ui, new Rect(ax, safe.y + 130f, panel.x - 20f - ax, safe.yMax - 36f - (safe.y + 130f)));
         }
 
-        private static void DrawCollection(UiCanvas ui, Rect r, int owned, int total)
+        /// <summary>
+        /// Carte COLLECTION : objets possédés sur le total et sets complets ; un toucher ouvre la page des sets (pastille
+        /// rouge quand un bonus de set attend).
+        /// </summary>
+        private static bool DrawCollection(UiCanvas ui, IGameSession s, Rect r, int owned, int total)
         {
-            UiKit.Panel(ui, r, 26f);
-            var line = new Rect(r.x + 24f, r.y + 12f, r.width - 48f, 48f);
+            var state = ui.Button("custom_collection", r);
+            var face = state.Pressed ? new Rect(r.x, r.y + 4f, r.width, r.height) : r;
+            int pending = CollectionScreen.Pending(s);
+            UiKit.Panel(ui, face, 26f, state.Pressed ? UiTheme.PanelLight : (Color?)null);
+            ui.Border(face, pending > 0 ? UiCanvas.WithAlpha(UiTheme.Yellow, 0.8f) : UiTheme.Stroke, pending > 0 ? 3f : 2f, 26f);
+            var line = new Rect(face.x + 24f, face.y + 10f, face.width - 48f - 44f, 48f);
             UiKit.Icon(ui, new Rect(line.x, line.y + 8f, 32f, 32f), "star", UiTheme.Gold);
             ui.Text(new Rect(line.x + 42f, line.y, line.width - 42f, line.height), "COLLECTION", 34f, Color.white, UiFont.Black);
             ui.Text(line, UiFormat.Ratio(owned, total), 34f, UiTheme.Gold, UiFont.Black, UiAlign.Right);
-            UiKit.Bar(ui, new Rect(r.x + 24f, r.y + 70f, r.width - 48f, 20f), total > 0 ? owned / (float)total : 0f, UiTheme.Gold);
+            UiKit.Bar(ui, new Rect(face.x + 24f, face.y + 64f, line.width, 16f), total > 0 ? owned / (float)total : 0f, UiTheme.Gold);
+            ui.Text(new Rect(face.x + 24f, face.y + 86f, line.width, 36f),
+                    UiFormat.Join("SETS COMPLETS : ", Collection.Completed(s.Profile), SetsSuffix), 26f, UiTheme.Sky, UiFont.Black);
+            UiKit.Icon(ui, new Rect(face.xMax - 58f, face.center.y - 22f, 44f, 44f), "chevron_right", UiTheme.Sky);
+            if (pending > 0) UiKit.Badge(ui, new Vector2(face.xMax - 10f, face.y + 10f), pending);
+            return state.Clicked;
         }
+
+        private static readonly string SetsSuffix = "/" + Collection.Sets.Length;
 
         // ------------------------------------------------------------------ Objets possédés
 

@@ -23,6 +23,8 @@ namespace SnowRush.UI
         Missions,
         /// <summary>Route des sommets : paliers de récompenses débloqués avec les flocons gagnés en jouant.</summary>
         Road,
+        /// <summary>Collection : compteurs par rayon et sets assortis avec leur bonus (ouverte depuis la personnalisation).</summary>
+        Collection,
     }
 
     /// <summary>
@@ -65,10 +67,12 @@ namespace SnowRush.UI
         private readonly RewardsScreen _gifts = new RewardsScreen();
         private readonly MissionsScreen _missions = new MissionsScreen();
         private readonly RoadScreen _road = new RoadScreen();
+        private readonly CollectionScreen _collection = new CollectionScreen();
 
         /// <summary>Plein écran des récompenses (coffre à ouvrir, cadeau reçu), par-dessus les menus.</summary>
         public RewardOverlay Rewards { get; } = new RewardOverlay();
         private ShopTab _shopTab = ShopTab.Offers;
+        private string _shopFocus;
 
         /// <summary>Aperçu 3D du rider qu'on fait tourner au doigt (boutique et personnalisation).</summary>
         public ShowcaseTurntable Turntable { get; } = new ShowcaseTurntable();
@@ -84,7 +88,8 @@ namespace SnowRush.UI
             switch (page)
             {
                 case MenuPage.Shop: return "bg_shop";
-                case MenuPage.Customize: return "bg_customize";
+                case MenuPage.Customize:
+                case MenuPage.Collection: return "bg_customize";
                 case MenuPage.Gifts:
                 case MenuPage.Missions:
                 case MenuPage.Road: return "bg_rewards";
@@ -167,6 +172,7 @@ namespace SnowRush.UI
                 case MenuPage.Gifts: _gifts.Draw(ui, s, this); break;
                 case MenuPage.Missions: _missions.Draw(ui, s, this); break;
                 case MenuPage.Road: _road.Draw(ui, s, this); break;
+                case MenuPage.Collection: _collection.Draw(ui, s, this); break;
             }
         }
 
@@ -184,19 +190,24 @@ namespace SnowRush.UI
                 Turntable.Reset();
             }
             if (page == MenuPage.Customize) _customize.Open(s);
-            if (page == MenuPage.Shop) _shop.Open(s, _shopTab);
+            if (page == MenuPage.Shop) _shop.Open(s, _shopTab, _shopFocus);
             if (page == MenuPage.Road) _road.Open();
             Page = page;
             PageTime = 0f;
         }
 
-        /// <summary>Ouvre la boutique sur un rayon (depuis la personnalisation : « à débloquer en boutique »).</summary>
-        public void OpenShop(ShopTab tab, IGameSession s)
+        /// <summary>
+        /// Ouvre la boutique sur un rayon (depuis la personnalisation : « à débloquer en boutique » ; depuis la collection,
+        /// sur l'objet qui manque à un set : <paramref name="focusKey"/>).
+        /// </summary>
+        public void OpenShop(ShopTab tab, IGameSession s, string focusKey = null)
         {
             _shopTab = tab;
-            if (Page == MenuPage.Shop) _shop.Open(s, tab);
+            _shopFocus = focusKey;
+            if (Page == MenuPage.Shop) _shop.Open(s, tab, focusKey);
             else Navigate(MenuPage.Shop, s);
             _shopTab = ShopTab.Offers; // depuis l'accueil, la boutique s'ouvre sur les offres du jour
+            _shopFocus = null;
         }
 
         /// <summary>Retour depuis une page secondaire.</summary>
@@ -205,6 +216,7 @@ namespace SnowRush.UI
             switch (Page)
             {
                 case MenuPage.Credits: Navigate(MenuPage.Settings, s); break;
+                case MenuPage.Collection: Navigate(MenuPage.Customize, s); break;
                 case MenuPage.Settings: Navigate(_returnPage == MenuPage.Settings ? MenuPage.Main : _returnPage, s); break;
                 default: Navigate(MenuPage.Main, s); break;
             }
