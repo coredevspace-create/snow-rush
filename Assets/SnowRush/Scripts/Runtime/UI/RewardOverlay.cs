@@ -10,7 +10,8 @@ namespace SnowRush.UI
     /// TARD (il reste dans CADEAUX) ;</item>
     /// <item><b>ouverture</b> : le coffre tremble de plus en plus, s'ouvre dans un éclair et une gerbe de confettis,
     /// puis son contenu apparaît, les nombres défilent ;</item>
-    /// <item><b>récompense simple</b> (pièces, gemmes, objet) : l'image saute, les nombres défilent.</item>
+    /// <item><b>récompense simple</b> (pièces, gemmes, objet, multiplicateur d'une mission) : l'image saute, les nombres
+    /// défilent.</item>
     /// </list>
     /// La récompense est déjà dans le profil (et sauvegardée) quand l'animation commence : quitter le jeu pendant
     /// l'animation ne fait rien perdre. Toucher l'écran pendant l'attente passe à la suite.
@@ -48,7 +49,7 @@ namespace SnowRush.UI
         /// Montre une récompense reçue. Si c'est un coffre (cadeau du jour 7…), il apparaît fermé avec son contenu, à
         /// ouvrir tout de suite ou plus tard.
         /// </summary>
-        public void ShowGrant(IGameSession s, string title, RewardGrant grant)
+        public void ShowGrant(IGameSession s, string title, RewardGrant grant, string subtitle = null)
         {
             if (grant == null) return;
             if (grant.NewChest != null)
@@ -60,7 +61,7 @@ namespace SnowRush.UI
                     return;
                 }
             }
-            Begin(Stage.Reveal, title, null);
+            Begin(Stage.Reveal, title, subtitle);
             _grant = grant;
             _chest = null;
         }
@@ -208,6 +209,7 @@ namespace SnowRush.UI
                 _particles.Burst(at, 18, UiParticleShape.Sparkle, 700f, 360f, null, 110f, 1.1f);
                 if (_grant.Coins > 0) _particles.Burst(at, 14, UiParticleShape.Coin, 1100f, 80f, null, 54f, 1.5f);
                 if (_grant.Gems > 0) _particles.Burst(at, 8, UiParticleShape.Gem, 1000f, 80f, null, 50f, 1.5f);
+                if (_grant.MultiplierUp) _particles.Burst(at, 12, UiParticleShape.Sparkle, 900f, 360f, MultiplierSparks, 80f, 1.2f);
             }
 
             float flash = 1f - Mathf.Clamp01(_time / 0.35f);
@@ -247,6 +249,9 @@ namespace SnowRush.UI
             public string Note;
             /// <summary>Dessin de planche (très allongé) : montré à l'horizontale.</summary>
             public bool Board;
+            /// <summary>Multiplicateur de score qui monte (mission) : de <see cref="From"/> à <see cref="To"/>.</summary>
+            public bool Multiplier;
+            public float From, To;
         }
 
         private readonly Entry[] _entries = new Entry[3];
@@ -272,6 +277,12 @@ namespace SnowRush.UI
             if (grant.Gems > 0) AddEntry("gem", grant.Gems, "gemmes", UiTheme.Gem);
             if (grant.Item != null)
                 AddItem(grant.Item, grant.ItemConverted ? "déjà à toi : changé en monnaie" : "NOUVEAU !");
+            if (grant.MultiplierUp && _entryCount < _entries.Length)
+                _entries[_entryCount++] = new Entry
+                {
+                    Image = "trending", Label = "multiplicateur", Color = UiTheme.Yellow, Multiplier = true,
+                    From = grant.MultiplierFrom, To = grant.MultiplierTo,
+                };
             return _entries;
         }
 
@@ -319,9 +330,16 @@ namespace SnowRush.UI
                              UiCanvas.WithAlpha(Color.white, alpha), UiFit.Contain);
                     ui.PopRotation();
                 }
+                else if (e.Multiplier) UiKit.Icon(ui, UiCanvas.Scale(imageRect, 0.8f), e.Image, UiCanvas.WithAlpha(e.Color, alpha));
                 else ui.Image(imageRect, e.Image, UiCanvas.WithAlpha(Color.white, alpha), e.Fit, e.Fit == UiFit.Cover ? 18f : 0f);
                 string text;
-                if (e.Amount > 0)
+                if (e.Multiplier)
+                {
+                    // L'ancien multiplicateur, puis le nouveau.
+                    bool after = age <= 0f || local > 0.55f;
+                    text = UiFormat.Multiplier(after ? e.To : e.From);
+                }
+                else if (e.Amount > 0)
                 {
                     // Les nombres défilent jusqu'à la valeur reçue.
                     float k = age > 0f ? 1f - Mathf.Pow(1f - Mathf.Clamp01(local / 0.9f), 3f) : 1f;
@@ -330,13 +348,15 @@ namespace SnowRush.UI
                 else text = e.Label;
                 UiKit.FitText(ui, new Rect(r.x + 12f, r.y + r.height * 0.66f, r.width - 24f, r.height * 0.2f), text, 46f * scale,
                               UiCanvas.WithAlpha(e.Color, alpha), UiFont.Black, UiAlign.Center);
-                string sub = e.Amount > 0 ? e.Label : e.Note;
+                string sub = e.Amount > 0 || e.Multiplier ? e.Label : e.Note;
                 if (!string.IsNullOrEmpty(sub))
                     UiKit.FitText(ui, new Rect(r.x + 12f, r.y + r.height * 0.84f, r.width - 24f, r.height * 0.13f), sub, 26f * scale,
                                   UiCanvas.WithAlpha(e.Note == "NOUVEAU !" ? UiTheme.Yellow : UiTheme.TextDim, alpha), UiFont.Bold,
                                   UiAlign.Center);
             }
         }
+
+        private static readonly Color[] MultiplierSparks = { UiTheme.Yellow, Color.white };
 
         private static void DrawGlow(UiCanvas ui, Vector2 center, float size, Color color, float alpha)
         {

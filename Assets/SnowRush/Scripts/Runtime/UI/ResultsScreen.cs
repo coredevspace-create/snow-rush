@@ -92,13 +92,18 @@ namespace SnowRush.UI
                 var ribbon = UiCanvas.Scale(new Rect(x + sw + 34f, r.y + 62f, Mathf.Min(420f, r.xMax - 30f - (x + sw + 34f)), 96f), pop);
                 UiKit.Banner(ui, ribbon, "brush_yellow", "NOUVEAU RECORD !", null, Color.white, -4f);
             }
+            float tagX = x;
             if (report.MaxCombo > 1)
-                UiKit.Tag(ui, new Vector2(x, r.y + 176f), "x" + report.MaxCombo + " COMBO MAX", UiTheme.Blue, Color.white, 30f);
+                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), "x" + report.MaxCombo + " COMBO MAX", UiTheme.Blue, Color.white, 30f) + 24f;
             if (report.TimeBonus > 0)
+                tagX += UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), "BONUS TEMPS +" + UiFormat.Number(report.TimeBonus), UiTheme.PanelLight,
+                                  UiTheme.Yellow, 30f) + 24f;
+            if (report.ScoreMultiplier > 1.01f)
             {
-                float tx = report.MaxCombo > 1 ? x + ui.TextWidth("x" + report.MaxCombo + " COMBO MAX", 30f, UiFont.Black) + 56f : x;
-                UiKit.Tag(ui, new Vector2(tx, r.y + 176f), "BONUS TEMPS +" + UiFormat.Number(report.TimeBonus), UiTheme.PanelLight,
-                          UiTheme.Yellow, 30f);
+                // Multiplicateur permanent des missions (s'il y a la place sur la ligne).
+                string mult = "SCORE " + UiFormat.Multiplier(report.ScoreMultiplier);
+                if (tagX + ui.TextWidth(mult, 30f, UiFont.Black) + 33f <= r.xMax - 40f)
+                    UiKit.Tag(ui, new Vector2(tagX, r.y + 176f), mult, UiTheme.Yellow, UiTheme.Ink, 30f);
             }
 
             float rowH = 56f, rowGap = 8f, y = r.y + 240f;
@@ -153,16 +158,27 @@ namespace SnowRush.UI
             Tile(ui, new Rect(x + 2f * (tileW + 20f), ty, tileW, tileH), null, "star", "+" + UiFormat.Number(rewards.XpGained) + " EXP",
                  UiTheme.Sky);
 
-            // Succès débloqués pendant cette course.
+            // Missions terminées et succès débloqués pendant cette course (trois lignes au plus).
             float ay = ty + tileH + 18f;
+            const int maxRows = 3;
+            int total = rewards.CompletedMissions.Count + rewards.NewAchievements.Count;
             int shown = 0;
+            foreach (var mission in rewards.CompletedMissions)
+            {
+                if (shown == maxRows - 1 && total > maxRows) break;
+                var row = new Rect(x, ay, w, 46f);
+                UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "check_circle", UiTheme.Green);
+                const string claim = "À RÉCUPÉRER";
+                float tagW = ui.TextWidth(claim, 24f, UiFont.Black) + 24f * 1.1f;
+                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f - tagW - 16f, row.height), "Mission : " + mission.Text, 30f,
+                              Color.white, UiFont.Bold);
+                UiKit.Tag(ui, new Vector2(row.xMax - tagW, row.y + 5f), claim, UiTheme.Yellow, UiTheme.Ink, 24f);
+                ay += 52f;
+                shown++;
+            }
             foreach (var achievement in rewards.NewAchievements)
             {
-                if (shown == 2)
-                {
-                    ui.Text(new Rect(x, ay, w, 40f), $"+ {rewards.NewAchievements.Count - 2} autres succès", 28f, UiTheme.TextDim, UiFont.Bold);
-                    break;
-                }
+                if (shown >= maxRows - 1 && total > maxRows) break;
                 var row = new Rect(x, ay, w, 46f);
                 UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "trophy", UiTheme.Yellow);
                 ui.Text(new Rect(row.x + 50f, row.y, w - 200f, row.height), "Succès : " + achievement.Name, 30f, Color.white, UiFont.Bold);
@@ -171,7 +187,9 @@ namespace SnowRush.UI
                 ay += 52f;
                 shown++;
             }
-            if (shown == 0)
+            if (shown < total)
+                ui.Text(new Rect(x, ay, w, 40f), $"+ {total - shown} autres (missions et succès)", 28f, UiTheme.TextDim, UiFont.Bold);
+            if (total == 0)
                 ui.Text(new Rect(x, ay, w, 40f), "Pièces et gemmes s'ajoutent à ta collection.", 28f, UiTheme.TextDim, UiFont.SemiBold);
         }
 

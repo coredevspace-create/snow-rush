@@ -67,6 +67,9 @@ namespace SnowRush.UI
             float tileW = (rw - 2f * 18f) / 3f, tileY = card.y - 186f;
             if (EventTile(ui, "main_gifts", new Rect(rx, tileY, tileW, 168f), "gift", "CADEAUX", RewardsScreen.Pending(s)))
                 fe.Navigate(MenuPage.Gifts, s);
+            if (EventTile(ui, "main_missions", new Rect(rx + tileW + 18f, tileY, tileW, 168f), "missions", "MISSIONS",
+                          MissionsScreen.Pending(s)))
+                fe.Navigate(MenuPage.Missions, s);
 
             var play = new Rect(rx, safe.yMax - 36f - 160f, rw, 160f);
             float pulse = 1f + 0.025f * Mathf.Sin(ui.Time * 4f);

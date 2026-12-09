@@ -144,7 +144,7 @@ namespace SnowRush.Simulation
             if (head > 0) sb.Append(digits, 0, head);
             for (int i = head; i < digits.Length; i += 3)
             {
-                if (sb.Length > 0) sb.Append(' '); // espace fine insécable, comme dans le reste de l'interface
+                if (sb.Length > 0) sb.Append(' '); // même séparateur que les nombres de l'interface
                 sb.Append(digits, i, 3);
             }
             return (n < 0 ? "-" : "") + sb;
@@ -269,6 +269,28 @@ namespace SnowRush.Simulation
             foreach (var m in profile.ActiveMissions)
                 if (m.Done && !m.Claimed) n++;
             return n;
+        }
+
+        /// <summary>
+        /// Récupère d'un coup plusieurs missions terminées (celles des jours passés) : une seule récompense qui additionne
+        /// tout, multiplicateur compris. Null si aucune n'était à récupérer.
+        /// </summary>
+        public static RewardGrant ClaimAll(PlayerProfile profile, IReadOnlyList<MissionState> missions)
+        {
+            RewardGrant total = null;
+            foreach (var m in missions)
+            {
+                var grant = Claim(profile, m);
+                if (grant == null) continue;
+                if (total == null) total = grant;
+                else
+                {
+                    total.Coins += grant.Coins;
+                    total.Gems += grant.Gems;
+                    total.MultiplierTo = grant.MultiplierTo;
+                }
+            }
+            return total;
         }
 
         /// <summary>

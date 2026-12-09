@@ -101,6 +101,15 @@ namespace SnowRush.UI
             => Joins.Find(value, prefix, suffix, out int slot)
                ?? Joins.Store(slot, value, prefix, suffix, string.Concat(prefix, Number(value), suffix));
 
+        private static readonly string[] Multipliers = new string[101];
+
+        /// <summary>Multiplicateur au dixième : « x1,3 », « x3 » (de x0 à x10, textes gardés).</summary>
+        public static string Multiplier(float value)
+        {
+            int tenths = Mathf.Clamp(Mathf.RoundToInt(value * 10f), 0, Multipliers.Length - 1);
+            return Multipliers[tenths] ??= tenths % 10 == 0 ? "x" + tenths / 10 : "x" + tenths / 10 + "," + tenths % 10;
+        }
+
         public static string Flips(int flips) => flips switch
         {
             0 => "--",

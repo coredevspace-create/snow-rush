@@ -184,6 +184,9 @@ namespace SnowRush.UI
         }
 
         /// <summary>Barre de monnaies en haut à droite : pièces, gemmes, Premium et réglages (facultatif).</summary>
+        /// <summary>Bord gauche de la barre du haut (<see cref="TopBar"/> avec le bouton des réglages).</summary>
+        public static float TopBarLeft(UiCanvas ui) => ui.Safe.xMax - Margin - (64f + 8f + 22f) - (230f + 22f) - (210f + 26f) - 250f;
+
         public static TopBarAction TopBar(UiCanvas ui, PlayerProfile profile, bool settingsButton = true)
         {
             var action = TopBarAction.None;
@@ -227,14 +230,17 @@ namespace SnowRush.UI
             ui.Text(new Rect(back.xMax + 26f, back.y - 4f, 1000f, 96f), title, 76f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
             if (!string.IsNullOrEmpty(subtitle))
             {
+                // Jamais sous la barre du haut (pièces, gemmes) : sur un écran étroit (4:3), l'image part, puis le texte rétrécit.
+                float limit = TopBarLeft(ui) - 18f;
                 float x = back.xMax + 26f + ui.TextWidth(title, 76f, UiFont.Black) + 24f;
-                if (!string.IsNullOrEmpty(subtitleImage))
+                float subtitleW = ui.TextWidth(subtitle, 40f, UiFont.ExtraBold);
+                if (!string.IsNullOrEmpty(subtitleImage) && x + 84f + subtitleW <= limit)
                 {
                     // Image illustrée devant le sous-titre (trophée devant le compte des succès).
                     ui.Image(new Rect(x, back.y + 6f, 76f, 76f), subtitleImage, Color.white, UiFit.Contain);
                     x += 84f;
                 }
-                ui.Text(new Rect(x, back.y + 14f, 600f, 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
+                FitText(ui, new Rect(x, back.y + 14f, Mathf.Max(80f, limit - x), 70f), subtitle, 40f, UiTheme.Sky, UiFont.ExtraBold);
             }
             return clicked || ui.BackPressed;
         }

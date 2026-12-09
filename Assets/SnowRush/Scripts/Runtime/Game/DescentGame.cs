@@ -369,6 +369,7 @@ namespace SnowRush.Game
             MaxSpeedKmh = MaxSpeedKmh,
             Distance = finished && Mode == GameMode.Descente ? FinishDistance : Distance,
             DistancePoints = Score.DistancePoints,
+            ScoreMultiplier = Score.ScoreMultiplier,
         };
 
         // ------------------------------------------------------------------ Phases

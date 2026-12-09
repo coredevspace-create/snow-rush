@@ -21,8 +21,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (logique faite, écrans à faire) ;
-  4. route des trophées ; 5. collection
+  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des trophées ;
+  5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -130,7 +130,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 14 | `1f77148` | P2, 1/6 : REJOUER en moins de 2 s (départ court de 1 s, très grand bouton animé) |
 | 15 | `5ecd42b` | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
 | 16 | `e2a58ec` | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
-| 17 | (ce commit) | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
+| 17 | `fef2f52` | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
+| 18 | (ce commit) | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -491,6 +492,25 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   85 km/h en Descente, environ 150 pièces sur la piste, 30 points par seconde d'avance) : une mission du jour se fait
   en une à trois parties ; pas de compte à rebours.
 
+**Écrans** :
+
+- Accueil : tuile illustrée **MISSIONS** à côté de CADEAUX, **pastille rouge** = missions terminées à récupérer.
+- Page **MISSIONS** (`MissionsScreen`, fond « bg_rewards ») : en haut, le **multiplicateur** en grand (x1,4) et ses
+  20 crans de x1 à x3 (« Chaque mission récupérée : +0,1 à tous tes points, pour toujours ») ; en dessous, deux
+  colonnes DU JOUR et DE LA SEMAINE. Chaque mission : icône, texte, barre de progression (« 32 / 65 km/h »,
+  « 1,2 km / 3,5 km »), récompense (pièces, gemmes, +0,1). Terminée : carte dorée qui palpite et grand bouton
+  RÉCUPÉRER ; récupérée : cochée, en grisé. « Nouvelles missions chaque jour / chaque lundi », sans minuteur.
+- Missions des jours passés terminées mais pas récupérées : **une seule bande** en haut de la colonne (« 2 missions
+  terminées les jours passés », total des pièces et « +0,2 »), tout se récupère d'un toucher (`Missions.ClaimAll`).
+- Récupérer → plein écran « MISSION RÉUSSIE ! » (ou « MISSION DE LA SEMAINE ! ») avec le texte de la mission : pièces
+  (et gemmes) qui défilent, puis le **multiplicateur qui passe de x1,4 à x1,5** dans sa propre tuile, étincelles dorées.
+- En course : petite étiquette jaune « x1,4 » à côté de SCORE (seulement au-dessus de x1).
+- Écran de fin : étiquette « SCORE x1,6 » à côté du combo et du bonus de temps (si la place le permet) ; dans
+  RÉCOMPENSES, les missions terminées pendant la partie (« Mission : Atteins 65 km/h », « À RÉCUPÉRER »), puis les
+  succès, trois lignes au plus et « + N autres ».
+- En-têtes des pages (tous les écrans) : sur un écran étroit (4:3), l'image du sous-titre disparaît puis le texte
+  rétrécit pour ne jamais passer sous les compteurs de pièces et de gemmes (défaut vu sur CADEAUX et MISSIONS).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -589,6 +609,10 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   le maximum. Au plafond, une mission donne toujours ses pièces. Le multiplicateur ne baisse jamais (garde-fou).
 - **P2, les records comptent avec le multiplicateur** : c'est le principe d'un multiplicateur de score ; il ne monte
   qu'en jouant, il est donc juste qu'il serve aux records.
+- **P2, missions passées regroupées en une bande** : un joueur qui revient après quelques jours retrouve ses
+  récompenses (rien de perdu) sans que la page devienne illisible ; un seul toucher pour tout récupérer.
+- **P2, la récompense des missions se récupère à la main** (pas d'ajout automatique) : c'est le moment où le
+  multiplicateur monte, qui doit se voir ; la pastille rouge le rappelle sans insister.
 - **P2, pas de mission « joue N parties »** (garde-fou « pas d'incitation à jouer de façon excessive ») ; les
   missions demandent de bien jouer (figures, combo, descente propre), pas de jouer longtemps.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
@@ -705,8 +729,19 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 4. Quitter le jeu pendant l'animation d'un coffre : au retour, le contenu est bien là (donné avant l'animation).
 5. Écran de 4:3 (iPad) : la page CADEAUX et le plein écran restent lisibles (cartes plus étroites).
 
-**P2, 3/6 : missions (logique)** : rien de visible tant que les écrans (commit suivant) ne sont pas faits ; le score
-d'une partie reste le même qu'avant (multiplicateur x1).
+**P2, 3/6 : missions** :
+
+1. Accueil : tuile MISSIONS à côté de CADEAUX. Page MISSIONS : multiplicateur x1 (aucun cran allumé), 3 missions du
+   jour et 3 de la semaine, toutes à 0.
+2. Faire une Descente : à l'arrivée, les missions terminées apparaissent dans RÉCOMPENSES avec « À RÉCUPÉRER » ; au
+   menu, la tuile MISSIONS a une pastille rouge.
+3. RÉCUPÉRER : plein écran « MISSION RÉUSSIE ! », pièces, puis x1 → x1,1 ; la carte devient grisée et cochée ; un cran
+   jaune s'allume en haut de la page.
+4. Partie suivante : étiquette « x1,1 » à côté de SCORE ; chaque figure, pièce et bonus rapporte 10 % de plus ;
+   l'écran de fin montre « SCORE x1,1 ».
+5. Changer la date du PC au lendemain sans récupérer une mission terminée : elle est dans une bande dorée en haut
+   de DU JOUR, à côté de 3 nouvelles missions ; RÉCUPÉRER donne tout d'un coup.
+6. Écran 4:3 : l'en-tête MISSIONS ne passe pas sous les pièces ; cartes et bande lisibles.
 
 ## Bloqué
 

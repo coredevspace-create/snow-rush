@@ -19,6 +19,8 @@ namespace SnowRush.UI
         Credits,
         /// <summary>Cadeaux : calendrier de 7 jours et coffres gratuits.</summary>
         Gifts,
+        /// <summary>Missions du jour et de la semaine, multiplicateur de score permanent.</summary>
+        Missions,
     }
 
     /// <summary>
@@ -59,6 +61,7 @@ namespace SnowRush.UI
         private readonly CustomizeScreen _customize = new CustomizeScreen();
         private readonly ShopScreen _shop = new ShopScreen();
         private readonly RewardsScreen _gifts = new RewardsScreen();
+        private readonly MissionsScreen _missions = new MissionsScreen();
 
         /// <summary>Plein écran des récompenses (coffre à ouvrir, cadeau reçu), par-dessus les menus.</summary>
         public RewardOverlay Rewards { get; } = new RewardOverlay();
@@ -79,7 +82,8 @@ namespace SnowRush.UI
             {
                 case MenuPage.Shop: return "bg_shop";
                 case MenuPage.Customize: return "bg_customize";
-                case MenuPage.Gifts: return "bg_rewards";
+                case MenuPage.Gifts:
+                case MenuPage.Missions: return "bg_rewards";
                 default: return s.IsNight ? "bg_menu_night" : "bg_menu_day";
             }
         }
@@ -94,6 +98,8 @@ namespace SnowRush.UI
             switch (s.Phase)
             {
                 case SessionPhase.Menu:
+                    // Missions du jour (et de la semaine) tirées dès qu'on arrive au menu, un nouveau jour.
+                    if (Missions.Refresh(s.Profile, s.Today)) s.SaveProfile();
                     s.Showcase = ShowcasePage ? ShowcaseView.Customize : ShowcaseView.Menu;
                     s.Backdrop = BackdropOf(Page, s);
                     DrawMenuPage(ui, s);
@@ -155,6 +161,7 @@ namespace SnowRush.UI
                 case MenuPage.Settings: _menus.DrawSettings(ui, s, this); break;
                 case MenuPage.Credits: _menus.DrawCredits(ui, s, this); break;
                 case MenuPage.Gifts: _gifts.Draw(ui, s, this); break;
+                case MenuPage.Missions: _missions.Draw(ui, s, this); break;
             }
         }
 

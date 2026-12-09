@@ -112,11 +112,17 @@ namespace SnowRush.UI
             if (UiKit.IconButton(ui, "hud_pause", new Rect(x, y, 100f, 100f), "pause")) s.SetPaused(true);
 
             float sx = x + 128f;
+            var score = s.Score;
             ui.Text(new Rect(sx, y - 6f, 300f, 40f), "SCORE", 30f, UiTheme.TextDim, UiFont.ExtraBold, UiAlign.Left, UiTextFx.Outline);
+            if (score.ScoreMultiplier > 1.01f)
+            {
+                // Multiplicateur permanent (missions), à côté du libellé.
+                float lw = ui.TextWidth("SCORE", 30f, UiFont.ExtraBold);
+                UiKit.Tag(ui, new Vector2(sx + lw + 12f, y - 3f), UiFormat.Multiplier(score.ScoreMultiplier), UiTheme.Yellow, UiTheme.Ink, 22f);
+            }
             string scoreText = UiFormat.Number(Mathf.RoundToInt(_scoreShown));
             ui.Text(new Rect(sx, y + 22f, 600f, 92f), scoreText, 84f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Outline);
 
-            var score = s.Score;
             if (score.Combo > 1)
             {
                 float w = ui.TextWidth(scoreText, 84f, UiFont.Black);

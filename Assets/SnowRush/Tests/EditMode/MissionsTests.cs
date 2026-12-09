@@ -191,6 +191,24 @@ namespace SnowRush.Simulation.Tests
         }
 
         [Test]
+        public void ClaimAll_AddsEverything_AndSkipsWhatIsNotReady()
+        {
+            var p = new PlayerProfile();
+            var a = Add(p, "coins", 10, tier: 0, period: Today - 2);
+            var b = Add(p, "tricks", 10, weekly: true, period: Today - 7);
+            var c = Add(p, "combo", 5, tier: 1);
+            a.Progress = a.Target;
+            b.Progress = b.Target;
+            var grant = Missions.ClaimAll(p, new[] { a, b, c });
+            Assert.AreEqual(Missions.DailyCoins[0] + Missions.WeeklyCoins, grant.Coins);
+            Assert.AreEqual(Missions.WeeklyGems, grant.Gems);
+            Assert.AreEqual(1f, grant.MultiplierFrom, 1e-5f);
+            Assert.AreEqual(1.2f, grant.MultiplierTo, 1e-5f);
+            Assert.IsFalse(c.Claimed, "une mission pas terminée reste");
+            Assert.IsNull(Missions.ClaimAll(p, new[] { a, b, c }), "rien de plus à récupérer");
+        }
+
+        [Test]
         public void Claim_Weekly_AlsoGivesGems()
         {
             var p = new PlayerProfile();
@@ -246,7 +264,7 @@ namespace SnowRush.Simulation.Tests
             Assert.AreEqual("Réussis un backflip", new MissionState { Template = "backflips", Target = 1 }.Text);
             Assert.AreEqual("Parcours 3,5 km au total", new MissionState { Template = "distance", Target = 3500 }.Text);
             Assert.AreEqual("Parcours 700 m d'une traite en Sans fin", new MissionState { Template = "endless", Target = 700 }.Text);
-            Assert.AreEqual("Marque 15 000 points en une partie", new MissionState { Template = "score", Target = 15000 }.Text);
+            Assert.AreEqual("Marque 15 000 points en une partie", new MissionState { Template = "score", Target = 15000 }.Text);
             Assert.AreEqual("Atteins un combo x5", new MissionState { Template = "combo", Target = 5 }.Text);
         }
 

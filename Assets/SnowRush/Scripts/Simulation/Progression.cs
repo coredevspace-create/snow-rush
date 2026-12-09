@@ -113,6 +113,8 @@ namespace SnowRush.Simulation
         public float Distance;
         /// <summary>Points rapportés par la distance (mode Sans fin).</summary>
         public int DistancePoints;
+        /// <summary>Multiplicateur de score permanent appliqué pendant la partie (0 ou 1 : aucun).</summary>
+        public float ScoreMultiplier;
     }
 
     /// <summary>Ce que la descente a rapporté (affiché sur l'écran de fin).</summary>
