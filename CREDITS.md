@@ -20,7 +20,8 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
 
 ## Créé pour le projet (aucune licence tierce)
 
-- Interface : logo, pinceaux, cartes des modes et des pistes, avatar, designs des planches (`Tools/UiArt`).
+- Interface : logo, pinceaux, cartes des modes et des pistes, avatar, designs des planches, icône du bonnet
+  (`Tools/UiArt`).
 - Pièces, planche 3D, sapins (texture de branches générée), montagnes, tremplins, décor de piste (filets,
   balises, banderoles, arche de départ, drapeaux) : modélisés par code ; textures du décor générées par
   `Tools/ArtGen/generate_decor_textures.py` (police Barlow, ci-dessus).
@@ -28,6 +29,8 @@ Détail des fichiers Poly Haven et des retouches : `Assets/SnowRush/Art/ThirdPar
   texture de micro-facettes du scintillement générée par `Tools/ArtGen/generate_snow_sparkle.py` (bruit aléatoire).
 - Personnages : le rider de base vient de Meshy (ci-dessus) ; ses tenues sont des recolorations de sa texture
   (ci-dessus) ; bonnet, sac à dos et lampe frontale sont modélisés par code (`Player/RiderAccessoryMeshes.cs`) ;
+  vignettes des bonnets et des sacs (`Resources/UI/Accessories`) rendues avec Blender à partir de formes simples, par
+  `Tools/ArtGen/generate_rider_outfits.py --accessories` ;
   contour lumineux et bandes réfléchissantes de nuit : shader écrit pour le projet
   (`Resources/Shaders/RiderNightGlow.shader`).
 - Ciel de nuit, lune, projecteurs (mâts, halos, faisceaux, flaques de lumière) : shaders et maillages écrits pour le

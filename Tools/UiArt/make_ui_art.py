@@ -43,10 +43,19 @@ ICONS = {
     "back": "e5c4", "finish": "f06e", "fire": "e80e", "trending": "e8e5", "gift": "e8b1", "unlock": "e898",
     "restart": "f053", "vibration": "e62d", "goggles": "e8f4",
     "favorite": "e87d", "heart_broken": "eac2", "all_inclusive": "eb3d",
+    "sell": "f05b", "storefront": "ea12", "rotate": "e577", "swipe": "e9ec",
 }
 for name, code in ICONS.items():
     add(f"{OUT_UI}/Icons/ico_{name}.png", 128, 128,
         f'<div class="icon">&#x{code};</div>')
+
+# Bonnet à pompon (absent des Material Icons) : formes pleines blanches, même encombrement que les autres icônes.
+add(f"{OUT_UI}/Icons/ico_beanie.png", 128, 128, svg(128, 128, """
+<g fill="#FFFFFF">
+  <circle cx="64" cy="22" r="12"/>
+  <path d="M24 75 C24 48 42 36 64 36 C86 36 104 48 104 75 Z"/>
+  <rect x="17" y="80" width="94" height="28" rx="9"/>
+</g>"""))
 
 # ----------------------------------------------------------------------------------------------- Monnaies
 GOLD_DEFS = """

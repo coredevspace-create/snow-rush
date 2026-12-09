@@ -10,6 +10,11 @@ Usage (Python de Blender, module bpy 4.x, avec numpy, scipy et Pillow) :
     python Tools/ArtGen/generate_rider_outfits.py            # écrit les textures
     python Tools/ArtGen/generate_rider_outfits.py --preview  # + planche de contrôle (rendu Cycles, lent)
     python Tools/ArtGen/generate_rider_outfits.py --portraits  # + vignettes de l'interface (Resources/UI/Riders)
+    python Tools/ArtGen/generate_rider_outfits.py --accessories  # + vignettes des accessoires (Resources/UI/Accessories)
+    ... --renders-only  # rendus seuls, avec les textures déjà écrites
+Accessoires (bonnets, sacs à dos) : formes approchées de celles du jeu (RiderAccessoryMeshes.cs), couleurs lues dans
+Assets/SnowRush/Scripts/Simulation/AccessoryCatalog.cs (une seule source). Le rider porte son accessoire « signature »
+sur sa vignette (Blaze son bonnet, Nova son sac).
 Bandes réfléchissantes : rubans gris argent autour des avant-bras et des tibias, en travers du dos et à l'arrière du
 casque, peints sur toutes les tenues (le rider « kaki » compris). Leur masque (rider_reflective_mask.png, mêmes UV)
 les fait briller la nuit en jeu (shader SnowRush/Rider Night Glow).
@@ -18,6 +23,7 @@ Sortie : Assets/SnowRush/Resources/Riders/rider_<id>_albedo.jpg (les quatre ride
 aperçu : docs/images/RiderOutfits_Preview.png.
 """
 import os
+import re
 import sys
 
 import numpy as np
@@ -30,6 +36,8 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BLEND = os.path.join(ROOT, "Tools", "ArtGen", "RiderSource", "SnowRushRider_v2.blend")
 ALBEDO = os.path.join(ROOT, "Assets", "SnowRush", "Art", "Rider", "SnowRushRider_v2_Albedo.jpg")
 OUT_DIR = os.path.join(ROOT, "Assets", "SnowRush", "Resources", "Riders")
+ACCESSORY_SOURCE = os.path.join(ROOT, "Assets", "SnowRush", "Scripts", "Simulation", "AccessoryCatalog.cs")
+ACCESSORY_DIR = os.path.join(ROOT, "Assets", "SnowRush", "Resources", "UI", "Accessories")
 
 # Zones du corps (valeurs de la carte des zones).
 HEAD, JACKET, GLOVES, PANTS, BOOTS = 1, 2, 3, 4, 5
@@ -259,6 +267,24 @@ def build_masks(img, zmap, height):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    if "--renders-only" in sys.argv:
+        bpy.ops.wm.open_mainfile(filepath=BLEND)  # textures déjà écrites : seulement les rendus
+    else:
+        write_textures()
+
+    if "--preview" in sys.argv or "--portraits" in sys.argv or "--accessories" in sys.argv:
+        setup_scene()
+        accessories = build_accessories()
+        if "--preview" in sys.argv:
+            render_preview(accessories)
+        if "--portraits" in sys.argv:
+            render_portraits(accessories)
+        if "--accessories" in sys.argv:
+            render_accessories(accessories)
+
+
+def write_textures():
+    """Masque des bandes réfléchissantes et texture de chaque tenue (Resources/Riders)."""
     img = np.asarray(Image.open(ALBEDO).convert("RGB"), dtype=np.float64)
     size = img.shape[0]
     mesh = load_mesh()
@@ -290,20 +316,27 @@ def main():
         Image.fromarray(out.round().astype(np.uint8)).save(path, quality=90, optimize=True)
         print("écrit :", path)
 
-    if "--preview" in sys.argv or "--portraits" in sys.argv:
-        setup_scene()
-        accessories = build_accessories()
-        if "--preview" in sys.argv:
-            render_preview(accessories)
-        if "--portraits" in sys.argv:
-            render_portraits(accessories)
+
+def load_accessories():
+    """Accessoires du jeu, relus dans AccessoryCatalog.cs : identifiant, emplacement, rider d'origine, couleurs."""
+    text = open(ACCESSORY_SOURCE, encoding="utf-8").read()
+    items = []
+    for block in re.findall(r"new AccessoryDef\s*\{(.*?)\}", text, re.S):
+        def field(pattern):
+            m = re.search(pattern, block)
+            return m.group(1) if m else None
+        if field(r'Id\s*=\s*"([^"]+)"') is None:
+            continue  # « new AccessoryDef { … } » cité dans un commentaire
+        colors = [int(field(name + r"\s*=\s*0x([0-9A-Fa-f]{6})"), 16) for name in ("MainColor", "AccentColor", "DetailColor")]
+        items.append(dict(id=field(r'Id\s*=\s*"([^"]+)"'), slot=field(r"Slot\s*=\s*AccessorySlot\.(\w+)"),
+                          signature_of=field(r'SignatureOf\s*=\s*"([^"]+)"'), colors=colors))
+    if not items:
+        raise SystemExit("aucun accessoire lu dans " + ACCESSORY_SOURCE)
+    return items
 
 
-# Accessoires (mêmes formes et couleurs que le jeu : RiderAccessoryMeshes.cs et RiderCatalog.cs), pour les aperçus.
-ACCESSORIES = {
-    "braise": dict(beanie=(0xB82C26, 0x2C2A2E, 0xEEEEEE)),
-    "aurore": dict(backpack=(0x34363E, 0x30B6A6, 0x18181C)),
-}
+# Accessoires (mêmes formes que le jeu : RiderAccessoryMeshes.cs ; couleurs : AccessoryCatalog.cs).
+ACCESSORIES = load_accessories()
 
 
 def hex_color(rgb):
@@ -320,16 +353,30 @@ def plain_material(name, rgb, roughness):
     return m
 
 
+def smooth(obj, angle=None):
+    """Ombrage lisse d'un objet ; avec un angle, les arêtes plus vives que lui restent nettes."""
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    if angle is not None and hasattr(bpy.ops.object, "shade_smooth_by_angle"):
+        bpy.ops.object.shade_smooth_by_angle(angle=angle)
+    else:
+        bpy.ops.object.shade_smooth()
+
+
 def build_accessories():
-    """Bonnet et sac à dos approchés avec des primitives Blender (coordonnées du modèle : devant = -y)."""
+    """Bonnets et sacs à dos approchés avec des primitives Blender (coordonnées du modèle : devant = -y), cachés.
+    Renvoie {identifiant de l'accessoire: [objets]}."""
     import bmesh
     import math
     from mathutils import Vector
     objects = {}
-    for outfit_id, spec in ACCESSORIES.items():
+    for acc in ACCESSORIES:
+        outfit_id = acc["id"]
         parts = []
-        if "beanie" in spec:
-            main, cuff, pompom = spec["beanie"]
+        if acc["slot"] == "Hat":
+            main, cuff, pompom = acc["colors"]
             tilt = -math.atan2(0.055, 0.28)  # bord plus haut devant (au-dessus du masque)
             bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=(0, -0.02, 1.66))
             dome = bpy.context.object
@@ -353,8 +400,12 @@ def build_accessories():
             ball = bpy.context.object
             ball.data.materials.append(plain_material(outfit_id + "_pompon", pompom, 1.0))
             parts += [dome, band, ball]
-        if "backpack" in spec:
-            body, accent, strap = spec["backpack"]
+            # Laine lisse comme dans le jeu (normales calculées) : pas de facettes, arêtes du revers gardées.
+            smooth(dome)
+            smooth(ball)
+            smooth(band, angle=0.7)
+        else:
+            body, accent, strap = acc["colors"]
             tilt = math.radians(5.3)  # le haut du sac vient vers le dos
             pivot = Vector((0, 0.238, 1.17))
             rot = Vector((tilt, 0, 0))
@@ -384,11 +435,51 @@ def build_accessories():
 
 
 def show_outfit(outfit_id, accessories, tex):
+    """Tenue d'un rider, avec ses accessoires d'origine (ceux dont il est le rider « signature »)."""
     path = os.path.join(OUT_DIR, f"rider_{outfit_id}_albedo.jpg")
     tex.image = bpy.data.images.load(path)
-    for other, parts in accessories.items():
+    worn = {a["id"] for a in ACCESSORIES if a["signature_of"] == outfit_id}
+    for acc_id, parts in accessories.items():
         for o in parts:
-            o.hide_render = other != outfit_id
+            o.hide_render = acc_id not in worn
+
+
+def render_accessories(accessories):
+    """Vignettes des accessoires seuls, de trois quarts, fond transparent (Resources/UI/Accessories/acc_<id>.png)."""
+    import math
+    from mathutils import Vector
+    sc = bpy.context.scene
+    cam = sc.camera
+    sun = bpy.data.objects["sun"]
+    sc.cycles.samples = 64
+    sc.render.film_transparent = True
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.render.resolution_x = sc.render.resolution_y = 256
+    cam.data.lens = 70
+    cam.data.sensor_fit = "VERTICAL"
+    bpy.data.objects["RiderMesh"].hide_render = True
+    os.makedirs(ACCESSORY_DIR, exist_ok=True)
+    half_fov = math.atan(cam.data.sensor_height / 2 / cam.data.lens)
+    for acc in ACCESSORIES:
+        for acc_id, parts in accessories.items():
+            for o in parts:
+                o.hide_render = acc_id != acc["id"]
+        if acc["slot"] == "Hat":
+            # Bonnet vu de devant, de côté et un peu d'au-dessus (le pompon dépasse).
+            target, view, frame = Vector((0, -0.02, 1.755)), Vector((0.55, -0.75, 0.42)), 0.34
+        else:
+            # Sac vu de dos (le rider regarde vers -y), de côté et un peu d'au-dessus : rabat, poche et sangles.
+            target, view, frame = Vector((0, 0.25, 1.17)), Vector((-0.6, 0.8, 0.3)), 0.6
+        view.normalize()
+        cam.location = target + view * (frame / 2 / math.tan(half_fov))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        # Soleil du côté de la caméra, plus haut et décalé : volumes lisibles, pas de contre-jour.
+        light = (view + Vector((0, 0, 0.9)) + view.cross(Vector((0, 0, 1))) * 0.5).normalized()
+        sun.rotation_euler = light.to_track_quat("Z", "Y").to_euler()
+        sc.render.filepath = os.path.join(ACCESSORY_DIR, f"acc_{acc['id']}.png")
+        bpy.ops.render.render(write_still=True)
+        print("vignette :", sc.render.filepath)
+    bpy.data.objects["RiderMesh"].hide_render = False
 
 
 def setup_scene():

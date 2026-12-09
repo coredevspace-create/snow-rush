@@ -16,7 +16,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
   qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus). En cours : P1d
   (BOUTIQUE et PERSONNALISATION séparées), en trois commits : 1) logique (accessoires séparés des riders, offres du
-  jour, noms américains) : fait ; 2) vignettes des accessoires et icônes ; 3) les deux écrans. Ensuite : les images.
+  jour, noms américains) : fait ; 2) vignettes des accessoires et icônes : fait ; 3) les deux écrans. Ensuite : les
+  images.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -113,7 +114,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 5 | `2da0a00` | P1e : erreur « BeginImportAsyncTask… » vérifiée : bug de Unity, notre code n'en est pas la cause |
 | 6 | `606e75f` | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
 | 7 | `a2f4bf5` | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
-| 8 | (ce commit) | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
+| 8 | `03b5072` | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
+| 9 | (ce commit) | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -296,6 +298,16 @@ reproduit l'éclairage URP de nuit (en course et dans le menu, avant et après).
 
 Pour cette étape, l'écran de personnalisation existant est seulement adapté (il montre les nouveaux noms et Blaze avec
 son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
+
+**2/3, images** :
+
+- Vignettes des 11 accessoires, seuls, de trois quarts, fond transparent (`Resources/UI/Accessories/acc_<id>.png`,
+  256 × 256), rendues avec Blender : `python Tools/ArtGen/generate_rider_outfits.py --renders-only --accessories`.
+  Les couleurs sont relues dans `AccessoryCatalog.cs` : une seule source, le jeu et les vignettes ne peuvent pas
+  diverger. Bonnets lissés comme dans le jeu (la vignette de Blaze en profite).
+- Icônes ajoutées : étiquette de prix (offres), boutique, 360° (aperçu qui tourne), glisser, et un bonnet dessiné pour
+  le projet (absent des Material Icons). Rendues seules : `node Tools/UiArt/render.js Icons/ico_<nom>.png`.
+- Import : dossier `Resources/UI`, donc mêmes réglages automatiques que le reste de l'interface.
 
 ## Décisions
 
