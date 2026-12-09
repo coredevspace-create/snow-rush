@@ -33,6 +33,18 @@ namespace SnowRush.Simulation
         GameOver,
         /// <summary>Bouton de l'interface.</summary>
         Click,
+        /// <summary>Récompense reçue (cadeau, mission, palier, set) : « ta-da » brillant.</summary>
+        Reward,
+        /// <summary>Compteur qui défile (score de l'écran de fin) : petit « tic » aigu.</summary>
+        Tick,
+        /// <summary>Coffre qui s'ouvre : couvercle qui saute, souffle et accord scintillant.</summary>
+        ChestOpen,
+        /// <summary>Montée de niveau : fanfare montante et accord tenu.</summary>
+        LevelUp,
+        /// <summary>Nouveau record : coup de tampon et deux accords triomphants.</summary>
+        Record,
+        /// <summary>« Presque ! » : deux notes douces qui montent, pour encourager.</summary>
+        Almost,
     }
 
     /// <summary>
@@ -73,6 +85,12 @@ namespace SnowRush.Simulation
                 SoundId.Finish => Finish(rate),
                 SoundId.GameOver => GameOver(rate),
                 SoundId.Click => Click(rate, rng),
+                SoundId.Reward => RewardJingle(rate, rng),
+                SoundId.Tick => TickBlip(rate),
+                SoundId.ChestOpen => ChestOpenSound(rate, rng),
+                SoundId.LevelUp => LevelUpFanfare(rate, rng),
+                SoundId.Record => RecordFanfare(rate, rng),
+                SoundId.Almost => AlmostChime(rate),
                 _ => new float[1],
             };
             if (!IsLoop(id)) FadeEdges(s, rate);
@@ -217,6 +235,78 @@ namespace SnowRush.Simulation
             var s = Buffer(0.05f, rate);
             AddNote(s, rate, 0f, 1500f, 0.008f, 0.6f, 0f, 0f);
             AddNoise(s, rate, rng, 0f, 0.0005f, 0.004f, 0.3f, Biquad.HighPass(3000f, 0.7f, rate));
+            return s;
+        }
+
+        // ------------------------------------------------------------------ Interface : récompenses
+
+        private static float[] RewardJingle(int rate, Rng rng)
+        {
+            var s = Buffer(0.95f, rate);
+            AddNote(s, rate, 0f, 783.99f, 0.1f, 0.55f, length: 0.08f);     // sol
+            AddNote(s, rate, 0.07f, 1046.5f, 0.1f, 0.55f, length: 0.08f);  // do
+            AddNote(s, rate, 0.14f, 1318.51f, 0.1f, 0.55f, length: 0.08f); // mi
+            AddNote(s, rate, 0.21f, 1567.98f, 0.4f, 0.8f);                 // sol aigu, tenu...
+            AddNote(s, rate, 0.21f, 1046.5f, 0.4f, 0.4f);                  // ... sur un do
+            AddNoise(s, rate, rng, 0.2f, 0.01f, 0.3f, 0.12f, Biquad.HighPass(6500f, 0.7f, rate)); // scintillement
+            return s;
+        }
+
+        private static float[] TickBlip(int rate)
+        {
+            var s = Buffer(0.045f, rate);
+            AddNote(s, rate, 0f, 2093f, 0.012f, 0.6f, 0.15f, 0f); // do très aigu, très bref
+            return s;
+        }
+
+        private static float[] ChestOpenSound(int rate, Rng rng)
+        {
+            var s = Buffer(1.3f, rate);
+            AddThump(s, rate, 0f, 150f, 80f, 0.02f, 0.06f, 0.9f);                                // le couvercle saute
+            AddNoise(s, rate, rng, 0f, 0.002f, 0.05f, 0.4f, Biquad.BandPass(900f, 0.8f, rate));  // bois
+            AddSwoosh(s, rate, rng, 0.02f, 0.35f, 0.35f, 700f, 3200f);                           // souffle qui monte
+            AddNote(s, rate, 0.12f, 1046.5f, 0.5f, 0.45f);                                       // accord de do...
+            AddNote(s, rate, 0.12f, 1318.51f, 0.5f, 0.4f);
+            AddNote(s, rate, 0.12f, 1567.98f, 0.5f, 0.4f);
+            AddNote(s, rate, 0.2f, 2093f, 0.45f, 0.3f);                                          // ... et le do aigu
+            AddNoise(s, rate, rng, 0.12f, 0.02f, 0.45f, 0.15f, Biquad.HighPass(6000f, 0.7f, rate));
+            return s;
+        }
+
+        private static float[] LevelUpFanfare(int rate, Rng rng)
+        {
+            var s = Buffer(1.6f, rate);
+            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f }; // do mi sol do
+            for (int i = 0; i < notes.Length; i++) AddNote(s, rate, i * 0.09f, notes[i], 0.12f, 0.55f, length: 0.085f);
+            AddNote(s, rate, 0.36f, 1046.5f, 0.7f, 0.6f); // accord final tenu
+            AddNote(s, rate, 0.36f, 1318.51f, 0.7f, 0.5f);
+            AddNote(s, rate, 0.36f, 1567.98f, 0.7f, 0.5f);
+            AddNote(s, rate, 0.36f, 523.25f, 0.7f, 0.35f);
+            AddNoise(s, rate, rng, 0.36f, 0.02f, 0.5f, 0.14f, Biquad.HighPass(6000f, 0.7f, rate));
+            return s;
+        }
+
+        private static float[] RecordFanfare(int rate, Rng rng)
+        {
+            var s = Buffer(1.8f, rate);
+            AddThump(s, rate, 0f, 120f, 60f, 0.03f, 0.12f, 0.6f);       // coup de tampon
+            AddNote(s, rate, 0f, 783.99f, 0.12f, 0.45f, length: 0.13f);  // « ta » : sol, si, ré
+            AddNote(s, rate, 0f, 987.77f, 0.12f, 0.4f, length: 0.13f);
+            AddNote(s, rate, 0f, 1174.66f, 0.12f, 0.4f, length: 0.13f);
+            AddNote(s, rate, 0.16f, 1046.5f, 0.9f, 0.55f);               // « daaa » : do, mi, sol, do aigu, do grave
+            AddNote(s, rate, 0.16f, 1318.51f, 0.9f, 0.45f);
+            AddNote(s, rate, 0.16f, 1567.98f, 0.9f, 0.45f);
+            AddNote(s, rate, 0.16f, 2093f, 0.7f, 0.3f);
+            AddNote(s, rate, 0.16f, 523.25f, 0.9f, 0.35f);
+            AddNoise(s, rate, rng, 0.16f, 0.02f, 0.6f, 0.16f, Biquad.HighPass(6000f, 0.7f, rate));
+            return s;
+        }
+
+        private static float[] AlmostChime(int rate)
+        {
+            var s = Buffer(0.6f, rate);
+            AddNote(s, rate, 0f, 659.25f, 0.12f, 0.5f, length: 0.12f); // mi
+            AddNote(s, rate, 0.13f, 783.99f, 0.25f, 0.6f);             // sol : ça monte, on y est presque
             return s;
         }
 

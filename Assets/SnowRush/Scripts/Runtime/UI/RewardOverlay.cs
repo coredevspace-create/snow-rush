@@ -41,6 +41,9 @@ namespace SnowRush.UI
         /// <summary>Ce qui a été reçu (révélation).</summary>
         private RewardGrant _grant;
         private bool _burstDone;
+        /// <summary>Sons de la révélation déjà joués : tics du premier nombre qui défile, montée du multiplicateur.</summary>
+        private int _ticks;
+        private bool _multiplierSound;
         private readonly UiParticles _particles = new UiParticles(180);
 
         public bool Active => _stage != Stage.Hidden;
@@ -84,6 +87,8 @@ namespace SnowRush.UI
             _title = title;
             _subtitle = subtitle;
             _burstDone = false;
+            _ticks = 0;
+            _multiplierSound = false;
             _particles.Clear();
         }
 
@@ -204,6 +209,9 @@ namespace SnowRush.UI
             if (!_burstDone)
             {
                 _burstDone = true;
+                _ticks = 0;
+                _multiplierSound = false;
+                UiCanvas.PlaySound(chest ? UiSound.ChestOpen : UiSound.Reward);
                 var at = chest ? center + new Vector2(0f, -60f) : new Vector2(ui.W * 0.5f, ui.H * 0.45f);
                 _particles.Burst(at, 70, UiParticleShape.Confetti, 1250f, 110f);
                 _particles.Burst(at, 18, UiParticleShape.Sparkle, 700f, 360f, null, 110f, 1.1f);
@@ -338,12 +346,27 @@ namespace SnowRush.UI
                     // L'ancien multiplicateur, puis le nouveau.
                     bool after = age <= 0f || local > 0.55f;
                     text = UiFormat.Multiplier(after ? e.To : e.From);
+                    if (after && age > 0f && !_multiplierSound)
+                    {
+                        _multiplierSound = true;
+                        UiCanvas.PlaySound(UiSound.Reward, 1.26f); // une tierce plus haut : le multiplicateur monte
+                    }
                 }
                 else if (e.Amount > 0)
                 {
                     // Les nombres défilent jusqu'à la valeur reçue.
                     float k = age > 0f ? 1f - Mathf.Pow(1f - Mathf.Clamp01(local / 0.9f), 3f) : 1f;
-                    text = "+" + UiFormat.Number(Mathf.RoundToInt(e.Amount * k));
+                    text = UiFormat.Join("+", Mathf.RoundToInt(e.Amount * k));
+                    if (i == 0 && age > 0f)
+                    {
+                        // Petits tics de plus en plus aigus pendant que le premier nombre défile.
+                        int due = Mathf.Min(10, (int)(local / 0.08f));
+                        if (due > _ticks)
+                        {
+                            _ticks = due;
+                            UiCanvas.PlaySound(UiSound.Tick, 1f + 0.04f * due);
+                        }
+                    }
                 }
                 else text = e.Label;
                 UiKit.FitText(ui, new Rect(r.x + 12f, r.y + r.height * 0.66f, r.width - 24f, r.height * 0.2f), text, 46f * scale,

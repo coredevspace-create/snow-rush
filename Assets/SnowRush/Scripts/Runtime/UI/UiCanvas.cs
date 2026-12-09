@@ -23,6 +23,23 @@ namespace SnowRush.UI
         Right,
     }
 
+    /// <summary>Sons de l'interface demandés par les écrans (joués par le jeu, <c>SnowRush.Audio.GameAudio</c>).</summary>
+    public enum UiSound
+    {
+        /// <summary>Récompense reçue (cadeau, mission, palier de la route, set).</summary>
+        Reward,
+        /// <summary>Compteur qui défile.</summary>
+        Tick,
+        /// <summary>Coffre qui s'ouvre.</summary>
+        ChestOpen,
+        /// <summary>Montée de niveau.</summary>
+        LevelUp,
+        /// <summary>Nouveau record.</summary>
+        Record,
+        /// <summary>« Presque ! » (record manqué de peu).</summary>
+        Almost,
+    }
+
     /// <summary>Effet de lisibilité d'un texte posé sur la neige ou sur une image.</summary>
     public enum UiTextFx
     {
@@ -164,6 +181,12 @@ namespace SnowRush.UI
 
         /// <summary>Un bouton vient d'être touché (son de clic). Pas pour les boutons <c>silent</c>.</summary>
         public static event System.Action ButtonClicked;
+
+        /// <summary>Un écran demande un son (récompense, compteur, record...) ; hauteur : 1 = son d'origine.</summary>
+        public static event System.Action<UiSound, float> SoundRequested;
+
+        /// <summary>Joue un son d'interface (sans effet hors du jeu : aperçus, tests).</summary>
+        public static void PlaySound(UiSound sound, float pitch = 1f) => SoundRequested?.Invoke(sound, pitch);
 
         /// <summary>
         /// Bouton tactile : réagit quand le doigt se lève sur le bouton après s'y être posé (glisser hors du bouton annule).

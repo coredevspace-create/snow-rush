@@ -6,14 +6,34 @@ namespace SnowRush.UI
     /// <summary>
     /// Écran de fin de partie : score (compteur animé), nouveau record, statistiques (temps et pièces de la Descente,
     /// distance et points de distance du mode Sans fin), expérience gagnée avec la barre de niveau, récompenses (pièces,
-    /// gemmes, succès) et les boutons MENU et REJOUER.
+    /// gemmes, flocons, missions, succès) et les boutons MENU et REJOUER.
+    /// Le « jus » : le score défile avec des tics, un nouveau record tombe comme un tampon (tremblement, confettis,
+    /// fanfare), un record manqué de peu dit « PRESQUE ! », une montée de niveau fait éclater le badge et annonce ce qui
+    /// se débloque. Rien de tout cela ne bloque REJOUER.
     /// </summary>
     public sealed class ResultsScreen
     {
         /// <summary>Le rider freine après la ligne : l'écran apparaît un peu après l'arrivée.</summary>
         private const float RevealDelay = 1.1f;
+        /// <summary>Le score a fini de défiler : moment du record (ou du « presque »).</summary>
+        private const float RecordAt = 1.25f;
+        /// <summary>Durée du tampon NOUVEAU RECORD (et de celui de la montée de niveau) au centre de son panneau.</summary>
+        private const float StampTime = 1.5f;
 
-        public void Reset() { }
+        private readonly UiParticles _particles = new UiParticles(200);
+        private int _ticks;
+        private bool _checked, _recordFx, _almostFx, _levelFx;
+        private float _levelTime;
+        private string _recordValue, _almostText, _unlockText;
+
+        public void Reset()
+        {
+            _particles.Clear();
+            _ticks = 0;
+            _checked = _recordFx = _almostFx = _levelFx = false;
+            _levelTime = 0f;
+            _recordValue = _almostText = _unlockText = null;
+        }
 
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
         {
@@ -30,6 +50,24 @@ namespace SnowRush.UI
             var rewards = s.LastRewards ?? new RunRewards();
             var profile = s.Profile;
             var safe = ui.Safe;
+            _particles.Update(ui.DeltaTime);
+            bool record = endless ? rewards.NewBestScore || rewards.NewBestDistance : rewards.NewBestScore || rewards.NewBestTime;
+            if (!_checked)
+            {
+                _checked = true;
+                Prepare(report, rewards, profile, record);
+            }
+
+            // Le score défile : petits tics de plus en plus aigus.
+            if (age < 1.2f && report.Score > 0)
+            {
+                int due = Mathf.Min(14, (int)(age / 0.085f));
+                if (due > _ticks)
+                {
+                    _ticks = due;
+                    UiCanvas.PlaySound(UiSound.Tick, 1f + 0.035f * due);
+                }
+            }
 
             // Fond de l'arrivée (arche, chalet), en fondu sur la vue de la course, assombri pour la lecture.
             ui.Image(new Rect(0f, 0f, ui.W, ui.H), "bg_results", UiCanvas.WithAlpha(Color.white, appear), UiFit.Cover);
@@ -49,10 +87,43 @@ namespace SnowRush.UI
             float leftW = total * 0.54f, rightW = total - leftW - gap;
             float x0 = ui.W * 0.5f - total * 0.5f;
             float y0 = safe.y + 222f, h = 640f;
-            var left = new Rect(x0 - 60f * (1f - appear), y0, leftW, h);
-            var right = new Rect(x0 + leftW + gap + 60f * (1f - appear), y0, rightW, h);
+            // Le tampon du record fait trembler les panneaux.
+            var shake = Vector2.zero;
+            if (record && age >= RecordAt && age < RecordAt + 0.6f)
+            {
+                float st = age - RecordAt, amp = 16f * Mathf.Exp(-st * 7f);
+                shake = new Vector2(Mathf.Sin(st * 73f) * amp, Mathf.Cos(st * 61f) * amp * 0.6f);
+            }
+            var left = new Rect(x0 - 60f * (1f - appear) + shake.x, y0 + shake.y, leftW, h);
+            var right = new Rect(x0 + leftW + gap + 60f * (1f - appear) + shake.x, y0 + shake.y, rightW, h);
             DrawScorePanel(ui, left, report, rewards, profile, age);
-            DrawRewardsPanel(ui, right, profile, rewards, age);
+            DrawRewardsPanel(ui, right, profile, rewards, age, record);
+            // Les particules passent derrière les tampons : les confettis jaillissent de derrière, le texte reste lisible.
+            _particles.Draw(ui);
+
+            if (record && age >= RecordAt)
+            {
+                if (!_recordFx)
+                {
+                    _recordFx = true;
+                    UiCanvas.PlaySound(UiSound.Record);
+                    var at = new Vector2(left.center.x, left.y + 260f);
+                    _particles.Burst(at, 90, UiParticleShape.Confetti, 1350f, 130f);
+                    _particles.Burst(at, 22, UiParticleShape.Sparkle, 750f, 360f, null, 100f, 1.1f);
+                }
+                if (age < RecordAt + StampTime)
+                    Stamp(ui, new Vector2(left.center.x, left.y + 260f), left.width - 60f, "brush_yellow", "NOUVEAU RECORD !", _recordValue,
+                          UiTheme.Ink, age - RecordAt);
+            }
+            else if (_almostText != null && age >= RecordAt && !_almostFx)
+            {
+                _almostFx = true;
+                UiCanvas.PlaySound(UiSound.Almost);
+            }
+            if (_levelFx && age < _levelTime + StampTime)
+                Stamp(ui, new Vector2(right.center.x, right.y + 400f), right.width - 40f, "brush_blue",
+                      UiFormat.Join("NIVEAU ", rewards.LevelAfter, " !"), _unlockText != null ? "Nouveaux objets en boutique" : null,
+                      UiTheme.Yellow, age - _levelTime);
 
             // REJOUER : le plus gros bouton de l'écran, un seul geste pour repartir (départ court : en course en 1 s).
             float by = Mathf.Min(safe.yMax - 168f, y0 + h + 18f);
@@ -67,6 +138,58 @@ namespace SnowRush.UI
                 s.StartRun();
         }
 
+        /// <summary>
+        /// Ce que l'écran annoncera, calculé une fois : valeur du record, « presque » (à moins de 20 % du record, sans
+        /// l'avoir battu), objets que la montée de niveau débloque en boutique.
+        /// </summary>
+        private void Prepare(in RunReport report, RunRewards rewards, PlayerProfile profile, bool record)
+        {
+            bool endless = report.Mode == GameMode.Endless;
+            if (record)
+                _recordValue = rewards.NewBestScore ? UiFormat.Join(null, report.Score, " POINTS")
+                    : endless ? UiFormat.Distance(report.Distance) : "TEMPS " + UiFormat.Time(report.Time);
+            else if (endless)
+            {
+                float best = profile.BestDistanceFor(report.Map);
+                if (best > 0f && report.Distance >= best * 0.8f && report.Distance < best)
+                    _almostText = "à " + UiFormat.Distance(best - report.Distance) + " du record";
+            }
+            else
+            {
+                int best = profile.BestScoreFor(report.Map, report.Mode);
+                if (best > 0 && report.Score >= best * 0.8f && report.Score < best)
+                    _almostText = "à " + UiFormat.Number(best - report.Score) + " pts du record";
+            }
+
+            if (!rewards.LevelUp) return;
+            var names = new System.Text.StringBuilder();
+            int count = 0;
+            foreach (var item in Shop.All)
+            {
+                if (item.UnlockLevel <= rewards.LevelBefore || item.UnlockLevel > rewards.LevelAfter || profile.Owns(item)) continue;
+                if (count < 3) names.Append(count == 0 ? "" : ", ").Append(item.Kind == ShopItemKind.Accessory ? item.Name : item.KindName + " " + item.Name);
+                count++;
+            }
+            if (count > 3) names.Append("…");
+            if (count > 0) _unlockText = "Niveau " + rewards.LevelAfter + " : " + names;
+        }
+
+        /// <summary>
+        /// Tampon au centre d'un panneau : tombe de haut (grand puis à sa taille), rebondit un peu, puis s'efface.
+        /// <paramref name="t"/> : temps depuis son arrivée.
+        /// </summary>
+        private static void Stamp(UiCanvas ui, Vector2 center, float maxWidth, string brush, string title, string value, Color valueColor,
+                                  float t)
+        {
+            float scale = t < 0.22f ? Mathf.Lerp(2.6f, 1f, Ease(t / 0.22f)) : 1f + 0.05f * Mathf.Exp(-(t - 0.22f) * 7f) * Mathf.Sin((t - 0.22f) * 38f);
+            // Il s'en va en rapetissant pendant qu'il s'efface.
+            float leave = Mathf.Clamp01((t - (StampTime - 0.3f)) / 0.3f);
+            float alpha = Mathf.Clamp01(t / 0.08f) * (1f - leave);
+            scale *= 1f - 0.2f * leave;
+            float w = Mathf.Min(860f, maxWidth), hgt = value != null ? 210f : 170f;
+            UiKit.Banner(ui, UiCanvas.Scale(UiCanvas.Centered(center, w, hgt), scale), brush, title, value, valueColor, -5f, alpha);
+        }
+
         /// <summary>Bannière avant les résultats : « ARRIVÉE ! » (Descente) ou « FIN DE PARTIE » (Sans fin, plus de vies).</summary>
         private static void DrawArrival(UiCanvas ui, float t, bool endless)
         {
@@ -76,7 +199,7 @@ namespace SnowRush.UI
             else UiKit.Banner(ui, r, "brush_yellow", "ARRIVÉE !", null, Color.white, -3f, a);
         }
 
-        private static void DrawScorePanel(UiCanvas ui, Rect r, RunReport report, RunRewards rewards, PlayerProfile profile, float age)
+        private void DrawScorePanel(UiCanvas ui, Rect r, RunReport report, RunRewards rewards, PlayerProfile profile, float age)
         {
             UiKit.Panel(ui, r, 34f);
             float x = r.x + 40f, w = r.width - 80f;
@@ -86,11 +209,18 @@ namespace SnowRush.UI
             ui.Text(new Rect(x, r.y + 46f, w, 130f), scoreText, 124f, Color.white, UiFont.Black, UiAlign.Left, UiTextFx.Shadow);
 
             float sw = ui.TextWidth(UiFormat.Number(report.Score), 124f, UiFont.Black);
-            if (rewards.NewBestScore && age > 1.0f)
+            var ribbonRect = new Rect(x + sw + 34f, r.y + 62f, Mathf.Min(420f, r.xMax - 30f - (x + sw + 34f)), 96f);
+            // Le tampon du record se pose ensuite à côté du score, en ruban.
+            float ribbonAt = RecordAt + StampTime - 0.15f;
+            if (rewards.NewBestScore && age > ribbonAt)
+                UiKit.Banner(ui, UiCanvas.Scale(ribbonRect, HudScreen.PopScale(age - ribbonAt)), "brush_yellow", "NOUVEAU RECORD !", null,
+                             Color.white, -4f);
+            else if (_almostText != null && age > RecordAt)
             {
-                float pop = HudScreen.PopScale(age - 1.0f);
-                var ribbon = UiCanvas.Scale(new Rect(x + sw + 34f, r.y + 62f, Mathf.Min(420f, r.xMax - 30f - (x + sw + 34f)), 96f), pop);
-                UiKit.Banner(ui, ribbon, "brush_yellow", "NOUVEAU RECORD !", null, Color.white, -4f);
+                // Record manqué de peu : on encourage, avec ce qu'il manquait.
+                var almost = new Rect(ribbonRect.x, ribbonRect.y - 6f, ribbonRect.width, 108f);
+                UiKit.Banner(ui, UiCanvas.Scale(almost, HudScreen.PopScale(age - RecordAt)), "brush_blue", "PRESQUE !", _almostText,
+                             UiTheme.Yellow, -4f);
             }
             float tagX = x;
             if (report.MaxCombo > 1)
@@ -131,7 +261,7 @@ namespace SnowRush.UI
         private static void Row(UiCanvas ui, Rect r, string icon, string label, string value, Color color, string note)
             => UiKit.StatRow(ui, r, icon, label, value, color, note);
 
-        private static void DrawRewardsPanel(UiCanvas ui, Rect r, PlayerProfile profile, RunRewards rewards, float age)
+        private void DrawRewardsPanel(UiCanvas ui, Rect r, PlayerProfile profile, RunRewards rewards, float age, bool record)
         {
             UiKit.Panel(ui, r, 34f);
             float x = r.x + 40f, w = r.width - 80f;
@@ -139,15 +269,34 @@ namespace SnowRush.UI
             // Expérience : la barre se remplit depuis l'XP d'avant la course.
             ui.Text(new Rect(x, r.y + 18f, w, 44f), "EXP GAGNÉE", 36f, UiTheme.TextDim, UiFont.Black);
             ui.Text(new Rect(x, r.y + 50f, w, 90f), "+" + UiFormat.Number(rewards.XpGained) + " EXP", 82f, UiTheme.Sky, UiFont.Black);
-            float k = Ease(Mathf.Clamp01((age - 0.4f) / 1.4f));
+            // Une fête à la fois : avec un record, la barre attend la fin du tampon ; avec une montée de niveau, la fin du
+            // score qui défile.
+            float fillStart = record ? RecordAt + 0.9f : rewards.LevelUp ? RecordAt + 0.3f : 0.4f;
+            float k = Ease(Mathf.Clamp01((age - fillStart) / 1.4f));
             int xpBefore = Mathf.Max(0, profile.Xp - rewards.XpGained);
             int xpNow = Mathf.RoundToInt(Mathf.Lerp(xpBefore, profile.Xp, k));
             int level = Levels.LevelFromXp(xpNow, out int into, out int needed);
-            UiKit.LevelBadge(ui, new Vector2(x + 52f, r.y + 196f), 110f, level);
+            var badge = new Vector2(x + 52f, r.y + 196f);
+            if (rewards.LevelUp && level > rewards.LevelBefore && !_levelFx)
+            {
+                // La barre passe le niveau : le badge éclate, fanfare, tampon « NIVEAU 5 ! ».
+                _levelFx = true;
+                _levelTime = age;
+                UiCanvas.PlaySound(UiSound.LevelUp);
+                _particles.Burst(badge, 40, UiParticleShape.Confetti, 1100f, 140f);
+                _particles.Burst(badge, 12, UiParticleShape.Sparkle, 650f, 360f, null, 64f, 0.9f);
+            }
+            float badgePop = _levelFx ? 1f + 0.45f * Mathf.Exp(-(age - _levelTime) * 5f) : 1f;
+            if (_levelFx) ui.Image(UiCanvas.Centered(badge, 240f * badgePop, 240f * badgePop), "glow",
+                                   new Color(0.47f, 0.78f, 1f, 0.6f * Mathf.Exp(-(age - _levelTime) * 1.5f)), UiFit.Stretch);
+            UiKit.LevelBadge(ui, badge, 110f * badgePop, level);
             UiKit.Bar(ui, new Rect(x + 128f, r.y + 180f, w - 128f, 30f), into / (float)needed, UiTheme.Sky);
-            ui.Text(new Rect(x + 128f, r.y + 214f, w - 128f, 40f), $"NIV. {level}   {UiFormat.Number(into)} / {UiFormat.Number(needed)}",
-                    28f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
-            if (rewards.LevelUp && level > rewards.LevelBefore)
+            bool levelTag = rewards.LevelUp && level > rewards.LevelBefore;
+            // Avec l'étiquette « NIVEAU SUPÉRIEUR ! », le niveau est déjà dans le badge : seulement l'XP (place en 4:3).
+            string xpText = levelTag ? $"{UiFormat.Number(into)} / {UiFormat.Number(needed)}"
+                : $"NIV. {level}   {UiFormat.Number(into)} / {UiFormat.Number(needed)}";
+            ui.Text(new Rect(x + 128f, r.y + 214f, w - 128f, 40f), xpText, 28f, UiTheme.TextDim, UiFont.Bold, UiAlign.Right);
+            if (levelTag)
                 UiKit.Tag(ui, new Vector2(x + 128f, r.y + 216f), "NIVEAU SUPÉRIEUR !", UiTheme.Yellow, UiTheme.Ink, 26f);
 
             // Récompenses.
@@ -164,10 +313,20 @@ namespace SnowRush.UI
             float ay = ty + tileH + 18f;
             const int maxRows = 3;
             int roadTiers = Road.ReachedWith(profile.Flakes) - Road.ReachedWith(profile.Flakes - rewards.FlakesGained);
-            int total = rewards.CompletedMissions.Count + (roadTiers > 0 ? 1 : 0) + rewards.NewAchievements.Count;
+            bool unlocks = _unlockText != null && _levelFx;
+            int total = (unlocks ? 1 : 0) + rewards.CompletedMissions.Count + (roadTiers > 0 ? 1 : 0) + rewards.NewAchievements.Count;
             int shown = 0;
             const string claim = "À RÉCUPÉRER";
             float tagW = ui.TextWidth(claim, 24f, UiFont.Black) + 24f * 1.1f;
+            if (unlocks)
+            {
+                // Montée de niveau : ce qui se débloque en boutique.
+                var row = new Rect(x, ay, w, 46f);
+                UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "unlock", UiTheme.Sky);
+                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 50f, row.height), _unlockText, 30f, Color.white, UiFont.Bold);
+                ay += 52f;
+                shown++;
+            }
             foreach (var mission in rewards.CompletedMissions)
             {
                 if (shown == maxRows - 1 && total > maxRows) break;

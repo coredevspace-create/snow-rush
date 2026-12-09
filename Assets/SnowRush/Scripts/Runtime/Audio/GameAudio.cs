@@ -15,7 +15,9 @@ namespace SnowRush.Audio
     /// <item>boucles qui suivent le rider : glisse (vitesse, neige), carre (virage serré, dérapage, freinage), vent
     /// (vitesse, plus fort en l'air, léger dans les menus) ;</item>
     /// <item>sons brefs : saut, réception (plus lourde si elle est approximative), chute, pièce (de plus en plus aiguë
-    /// quand les pièces s'enchaînent), figure, compte à rebours et départ, arrivée ou fin de partie, boutons.</item>
+    /// quand les pièces s'enchaînent), figure, compte à rebours et départ, arrivée ou fin de partie, boutons ;</item>
+    /// <item>sons des écrans (<see cref="UiCanvas.PlaySound"/>) : récompense, coffre, montée de niveau, record,
+    /// « presque ! », compteur qui défile.</item>
     /// </list>
     /// Sons en 2D (la caméra suit le rider). Volume général : réglage « Volume des sons » des paramètres
     /// (<see cref="AudioListener.volume"/>, appliqué par l'interface). En pause, tout se tait sauf les boutons.
@@ -39,6 +41,8 @@ namespace SnowRush.Audio
         [SerializeField, Range(0f, 1f)] private float countdownVolume = 0.45f;
         [SerializeField, Range(0f, 1f)] private float finishVolume = 0.55f;
         [SerializeField, Range(0f, 1f)] private float clickVolume = 0.3f;
+        [Tooltip("Sons des récompenses : cadeau, coffre, montée de niveau, record, « presque ! », compteurs.")]
+        [SerializeField, Range(0f, 1f)] private float rewardVolume = 0.5f;
 
         [Header("Glisse et vent")]
         [Tooltip("Vitesse (m/s) où la glisse commence à s'entendre, et où elle est à plein volume.")]
@@ -241,6 +245,7 @@ namespace SnowRush.Audio
             game.TrickLanded += OnTrick;
             game.CoinCollected += OnCoin;
             UiCanvas.ButtonClicked += OnButton;
+            UiCanvas.SoundRequested += OnUiSound;
             _subscribed = true;
         }
 
@@ -259,6 +264,7 @@ namespace SnowRush.Audio
                 game.CoinCollected -= OnCoin;
             }
             UiCanvas.ButtonClicked -= OnButton;
+            UiCanvas.SoundRequested -= OnUiSound;
             _subscribed = false;
         }
 
@@ -298,6 +304,20 @@ namespace SnowRush.Audio
         {
             if (_clips == null || clickVolume <= 0f) return;
             _ui.PlayOneShot(_clips[(int)SoundId.Click], clickVolume);
+        }
+
+        private void OnUiSound(UiSound sound, float pitch)
+        {
+            var (id, volume) = sound switch
+            {
+                UiSound.Reward => (SoundId.Reward, 1f),
+                UiSound.Tick => (SoundId.Tick, 0.35f),
+                UiSound.ChestOpen => (SoundId.ChestOpen, 1f),
+                UiSound.LevelUp => (SoundId.LevelUp, 1f),
+                UiSound.Record => (SoundId.Record, 1f),
+                _ => (SoundId.Almost, 0.7f),
+            };
+            Play(id, rewardVolume * volume, pitch);
         }
 
         // ------------------------------------------------------------------ Lecture

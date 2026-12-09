@@ -426,9 +426,11 @@ namespace SnowRush.UI
             float titleSize = r.height * 0.42f;
             bool hasValue = !string.IsNullOrEmpty(value);
             var titleRect = hasValue ? new Rect(r.x, r.y + r.height * 0.06f, r.width, r.height * 0.5f) : r;
-            ui.Text(titleRect, title, titleSize, UiCanvas.WithAlpha(Color.white, alpha), UiFont.Black, UiAlign.Center, UiTextFx.Shadow);
+            // Textes réduits si besoin pour rester sur le coup de pinceau (ruban étroit d'un écran 4:3).
+            var inner = new Rect(titleRect.x + r.height * 0.3f, titleRect.y, titleRect.width - r.height * 0.6f, titleRect.height);
+            FitText(ui, inner, title, titleSize, UiCanvas.WithAlpha(Color.white, alpha), UiFont.Black, UiAlign.Center, UiTextFx.Shadow);
             if (hasValue)
-                ui.Text(new Rect(r.x, r.y + r.height * 0.5f, r.width, r.height * 0.44f), value, r.height * 0.34f,
+                FitText(ui, new Rect(inner.x, r.y + r.height * 0.5f, inner.width, r.height * 0.44f), value, r.height * 0.34f,
                         UiCanvas.WithAlpha(valueColor, alpha), UiFont.Black, UiAlign.Center, UiTextFx.Shadow);
             ui.PopRotation();
         }

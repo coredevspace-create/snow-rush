@@ -20,11 +20,12 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   logo, pièce, gemme, cartes des modes et des pistes, planches Gold Rush, Éclair et Minuit remplacés), images 2/3
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
-- **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des sommets
-  (fait) ; 5. collection et sets (fait)
-  (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
-  missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
+- **P2 fait** (rétention), en six étapes : 1. REJOUER en moins de 2 s ; 2. récompenses, coffres gratuits et
+  calendrier de 7 jours ; 3. missions et multiplicateur permanent ; 4. route des sommets ; 5. collection et sets ;
+  6. « jus » (sons des récompenses, NOUVEAU RECORD, « PRESQUE ! », montée de niveau). Les dernières images (cadeau,
+  missions, coffres, fond des récompenses) sont arrivées avec les étapes 2 à 4.
+- **Prochaine étape : P3** (identité visuelle, animations d'écran, décor, sons, optimisation mobile), puis le bilan
+  final.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -135,7 +136,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 19 | `2c2d80b` | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
 | 20 | `c99aede` | P2, 4/6 (écrans) : page ROUTE, tuile avec pastille, flocons et palier atteint sur l'écran de fin, 1 test |
 | 21 | `e5c2c22` | P2, 5/6 (logique) : 7 sets de la collection (chaque objet dans un set), récompense bonus, 7 tests |
-| 22 | (ce commit) | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
+| 22 | `12a4322` | P2, 5/6 (écrans) : page COLLECTION, carte et pastilles, objet manquant ouvert en boutique, titres 4:3 |
+| 23 | (ce commit) | P2, 6/6 : le « jus » (6 sons de récompense, NOUVEAU RECORD, PRESQUE !, montée de niveau), 1 test |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -591,6 +593,40 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - Correction 4:3 (toutes les pages) : un titre trop long (PERSONNALISATION) rétrécit au lieu de passer sous les
   pièces, et le sous-titre disparaît s'il n'a plus la place (COLLECTION).
 
+### 6/6 : le « jus »
+
+**Sons** (`Simulation/SoundSynth.cs`, calculés par code comme tous les sons du jeu, testés) : six nouveaux sons :
+récompense (« ta-da » brillant), tic du compteur, coffre qui s'ouvre (couvercle, souffle, accord scintillant), montée
+de niveau (fanfare montante), nouveau record (coup de tampon et deux accords), « presque » (deux notes douces qui
+montent). Les écrans les demandent par `UiCanvas.PlaySound` ; `GameAudio` les joue (curseur `Reward Volume` dans
+l'inspecteur, 0,5, sous le volume général des paramètres). Test : plus le moment est grand, plus le son dure.
+
+**Écran de fin** (`UI/ResultsScreen.cs`), dans l'ordre :
+
+1. Le score défile pendant 1,2 s avec des petits tics de plus en plus aigus.
+2. **Nouveau record** (score ; temps de la Descente ; distance du Sans fin) : un tampon jaune « NOUVEAU RECORD ! »
+   avec la valeur (« 21 430 POINTS », « TEMPS 1:22,3 », « 2,9 km ») tombe sur le panneau du score ; les panneaux
+   tremblent, confettis et étincelles jaillissent de derrière le tampon, fanfare. Il s'en va en 1,5 s (il rapetisse
+   en s'effaçant) et laisse le ruban « NOUVEAU RECORD ! » à côté du score.
+3. **Record manqué de peu** (au moins 80 % du record, sans le battre) : ruban bleu « PRESQUE ! » avec ce qui
+   manquait (« à 2 570 pts du record », « à 225 m du record ») et deux notes douces.
+4. **Montée de niveau** : la barre d'XP passe le niveau, le badge grossit et éclate (lueur, confettis), fanfare ;
+   tampon bleu « NIVEAU 5 ! / Nouveaux objets en boutique » sous le badge ; étiquette « NIVEAU SUPÉRIEUR ! » ; en tête
+   des récompenses, la ligne « Niveau 5 : Rider Nova, Planche Minuit, Sac Minuit » (objets débloqués qu'on n'a pas,
+   trois au plus).
+5. Une fête à la fois : avec un record, la barre d'XP attend la fin du tampon ; avec une montée de niveau, la fin du
+   score qui défile.
+6. Rien ne bloque REJOUER : le bouton est là dès l'apparition des panneaux.
+
+**Récompenses plein écran** (`UI/RewardOverlay.cs`) : « ta-da » à la révélation (coffre : son du coffre), tics
+pendant que le premier nombre défile, une note plus haute quand le multiplicateur de score monte.
+
+**Déjà en place depuis les étapes 2 à 5** : particules (confettis, étincelles, pièces, gemmes), nombres qui
+défilent, cartes qui pulsent, pastilles rouges (CADEAUX, MISSIONS, ROUTE, PERSONNALISATION, carte COLLECTION).
+
+**Bannières** (`UiKit.Banner`) : titre et valeur réduits si besoin pour rester sur le coup de pinceau (ruban étroit
+d'un écran 4:3). En 4:3, l'étiquette « NIVEAU SUPÉRIEUR ! » ne chevauche plus l'XP (le niveau est dans le badge).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -715,6 +751,14 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   multiplicateur monte, qui doit se voir ; la pastille rouge le rappelle sans insister.
 - **P2, pas de mission « joue N parties »** (garde-fou « pas d'incitation à jouer de façon excessive ») ; les
   missions demandent de bien jouer (figures, combo, descente propre), pas de jouer longtemps.
+- **P2, la montée de niveau est un tampon, pas un écran à fermer** : REJOUER reste à un seul geste. Le tampon dure
+  1,5 s ; la ligne des objets débloqués reste dans les récompenses.
+- **P2, sons des récompenses calculés par code**, comme les autres sons du jeu : aucun fichier audio à créditer,
+  timbres accordés entre eux, durée qui grandit avec l'importance du moment.
+- **P2, « PRESQUE ! » à partir de 80 % du record**, dit en positif (ce qui manquait), jamais de message qui
+  culpabilise ni de compte à rebours ; pas de « presque » quand il n'y a pas encore de record.
+- **P2, une fête à la fois** : record d'abord, niveau ensuite ; les particules passent derrière les tampons pour que
+  le texte reste lisible.
 - **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
   tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
@@ -866,6 +910,21 @@ CRÉDITS → 7 lignes, dont « Illustrations », toutes dans le panneau.
 4. Toucher un objet grisé (ex. Sac Glacier) : la boutique s'ouvre sur SACS À DOS, Sac Glacier essayé sur le rider.
    Retour depuis COLLECTION : la personnalisation.
 5. Écran 4:3 : les titres PERSONNALISATION et COLLECTION ne passent plus sous les pièces.
+
+**P2, 6/6 : le « jus »** (son allumé) :
+
+1. Battre le record de la Descente : le score défile avec des tics ; « NOUVEAU RECORD ! 21 430 POINTS » tombe sur
+   le panneau, l'écran tremble, confettis, fanfare ; puis le ruban à côté du score.
+2. Finir à 80-99 % du record : ruban bleu « PRESQUE ! à … pts du record », deux notes douces. En Sans fin : « à … m
+   du record ».
+3. Monter de niveau (ex. 4 → 5) : le badge éclate, tampon « NIVEAU 5 ! », ligne « Niveau 5 : … » dans les
+   récompenses.
+4. Record et niveau dans la même course : le niveau arrive après le tampon du record.
+5. Toucher REJOUER pendant les effets : la course repart tout de suite.
+6. CADEAUX : récupérer un cadeau (ta-da, tics), ouvrir un coffre (son du coffre) ; MISSIONS : le multiplicateur
+   monte (note plus haute).
+7. Inspecteur de `GameAudio` : curseur `Reward Volume` (0,5) ; les sons suivent aussi le volume des paramètres.
+8. Écran 4:3 : l'étiquette « NIVEAU SUPÉRIEUR ! » ne chevauche plus l'XP ; rubans RECORD et PRESQUE lisibles.
 
 ## Bloqué
 

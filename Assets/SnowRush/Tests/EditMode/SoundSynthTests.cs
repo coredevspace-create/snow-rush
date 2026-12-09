@@ -109,6 +109,21 @@ namespace SnowRush.Simulation.Tests
             }
         }
 
+        [Test]
+        public void ScreenSounds_GrowWithTheMoment()
+        {
+            // Plus le moment est grand, plus le son dure : tic du compteur < « presque » < récompense < niveau < record.
+            int Len(SoundId id) => SoundSynth.Generate(id).Length;
+            Assert.Less(Len(SoundId.Tick), SoundSynth.SampleRate / 15, "le tic reste un tic (il se répète vite)");
+            Assert.Less(Len(SoundId.Tick), Len(SoundId.Almost));
+            Assert.Less(Len(SoundId.Almost), Len(SoundId.Reward));
+            Assert.Less(Len(SoundId.Reward), Len(SoundId.LevelUp));
+            Assert.LessOrEqual(Len(SoundId.LevelUp), Len(SoundId.Record));
+            // Le tic sonne sur son do aigu (2 093 Hz), pas sur du bruit.
+            var tick = SoundSynth.Generate(SoundId.Tick);
+            Assert.Greater(Goertzel(tick, 0, tick.Length, 2093.0), 20.0 * Goertzel(tick, 0, tick.Length, 1500.0), "note du tic");
+        }
+
         private static float Rms(float[] s, int from, int to)
         {
             double sum = 0.0;
