@@ -38,8 +38,8 @@ namespace SnowRush.EditorTools
             settings.presetVersion = CameraSettings.CurrentPresetVersion;
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[SnowRush] Réglages caméra « {name} » mis à jour (v{CameraSettings.CurrentPresetVersion}) : caméra plus " +
-                      "proche et plus basse, rider dans le bas de l'écran, caméra de chute, collisions.");
+            Debug.Log($"[SnowRush] Réglages caméra « {name} » mis à jour (v{CameraSettings.CurrentPresetVersion}) : valeurs de " +
+                      "référence ; pendant les sauts, le rider reste cadré près du centre de l'écran, même en retombant vite.");
         }
 
         /// <summary>Glisse : seules les valeurs changées par une version sont reprises (les autres réglages restent).</summary>

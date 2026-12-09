@@ -68,5 +68,28 @@ namespace SnowRush.Simulation
             if (MathF.Abs(target - current) <= maxDelta) return target;
             return current + MathF.Sign(target - current) * maxDelta;
         }
+
+        /// <summary>
+        /// Ressort critique vers <paramref name="target"/> (même calcul que <c>Mathf.SmoothDamp</c> de Unity, sans vitesse
+        /// maximale) : arrive en <paramref name="smoothTime"/> secondes environ, sans jamais dépasser la cible.
+        /// </summary>
+        public static float SmoothDamp(float current, float target, ref float velocity, float smoothTime, float dt)
+        {
+            smoothTime = MathF.Max(1e-4f, smoothTime);
+            if (!(dt > 0f)) return current;
+            float omega = 2f / smoothTime;
+            float x = omega * dt;
+            float exp = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x);
+            float change = current - target;
+            float temp = (velocity + omega * change) * dt;
+            velocity = (velocity - omega * temp) * exp;
+            float output = target + (change + temp) * exp;
+            if (target - current > 0f == output > target)
+            {
+                output = target;
+                velocity = 0f;
+            }
+            return output;
+        }
     }
 }

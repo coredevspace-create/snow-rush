@@ -48,6 +48,12 @@ namespace SnowRush.Data
         [Tooltip("Hauteur et distance supplémentaires en l'air pour mieux voir la réception.")]
         public float airExtraHeight = 0.8f;
         public float airExtraDistance = 0.8f;
+        [Tooltip("Position verticale du rider à l'écran pendant un saut (0,5 = centre) : on voit ses figures.")]
+        [Range(0.4f, 0.8f)] public float airScreenY = 0.56f;
+        [Tooltip("Écart vertical le plus grand entre la hauteur suivie et le rider (m), au sol puis en l'air : même en " +
+                 "retombant vite après un tremplin, le rider ne sort jamais du cadre.")]
+        public float maxVerticalLagGround = 0.35f;
+        public float maxVerticalLagAir = 0.6f;
 
         [Header("Chute")]
         [Tooltip("Pendant une chute, la caméra garde son cap, recule et monte pour regarder le rider glisser.")]
@@ -59,6 +65,8 @@ namespace SnowRush.Data
         [Tooltip("Durée de la transition vers le cadrage de chute (s).")]
         public float crashBlendTime = 0.45f;
         public float crashVerticalSmooth = 0.25f;
+        [Tooltip("Écart vertical le plus grand entre la hauteur suivie et le rider pendant une chute (m).")]
+        public float crashMaxVerticalLag = 1.2f;
 
         [Header("Secousses")]
         public float landingShakeAmplitude = 0.14f;
@@ -80,6 +88,6 @@ namespace SnowRush.Data
 
         /// <summary>Version des valeurs par défaut : permet à l'outil de génération de mettre à jour un asset ancien.</summary>
         [HideInInspector] public int presetVersion; // 0 = asset créé avant le versionnage.
-        public const int CurrentPresetVersion = 3;
+        public const int CurrentPresetVersion = 4;
     }
 }

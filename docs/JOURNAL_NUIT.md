@@ -7,7 +7,8 @@ Journaux des nuits précédentes : [9 décembre](JOURNAL_NUIT_2026-12-09.md) (P1
 
 ## Où en est-on (à lire en premier pour reprendre)
 
-- **N0 en cours** : branche créée, journal de la nuit précédente archivé, demande recopiée, plan ci-dessous.
+- **N0 fait** : branche créée, journal de la nuit précédente archivé, demande recopiée, plan ci-dessous.
+- **N1 fait** : caméra des sauts, le rider reste cadré près du centre de l'écran pendant tout le saut.
 - **Pour reprendre :** `git fetch origin nuit/2026-12-10` puis `git checkout nuit/2026-12-10`, lire « Plan », puis
   « Fait, commit par commit » et la partie de l'étape en cours.
 - **Pour tester dans Unity :** passer d'abord sur la branche `nuit/2026-12-10` (un `git pull` sur une autre branche
@@ -50,8 +51,8 @@ La demande dit « On fait une nouvelle nuit » : les règles des nuits précéde
 
 | Étape | Contenu | État |
 |---|---|---|
-| N0 | Branche, journal archivé, demande recopiée, plan | en cours |
-| N1 | Caméra des sauts : le rider reste au centre de l'écran en l'air (il sortait par le bas) | à faire |
+| N0 | Branche, journal archivé, demande recopiée, plan | fait |
+| N1 | Caméra des sauts : le rider reste au centre de l'écran en l'air (il sortait par le bas) | fait |
 | N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | à faire |
 | N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | à faire |
 | N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | à faire |
@@ -69,7 +70,32 @@ demande, reçoit la plus grande part de la fin de nuit.
 
 | # | Commit | Contenu |
 |---|---|---|
-| 1 | (ce commit) | N0 : branche créée, journal du 9 décembre archivé, demande recopiée, règles et plan |
+| 1 | `5efecb5` | N0 : branche créée, journal du 9 décembre archivé, demande recopiée, règles et plan |
+| 2 | (ce commit) | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
+
+## N1 : caméra des sauts
+
+**Cause.** En l'air, la hauteur suivie par la caméra était lissée en 0,3 s (pour une caméra souple), sans limite. Un
+rider qui retombe d'un tremplin à 8 à 15 m/s laissait la caméra 2,5 à 4 m plus haut que lui (retard ≈ vitesse × 0,3 s).
+Le rider, déjà placé aux trois quarts de la hauteur de l'écran, descendait encore de 25° environ : il sortait par le bas
+de l'image. Le test le mesure : plus de 2,5 m de retard sur un saut type avec l'ancien calcul.
+
+**Correction** (`Simulation/VerticalFollow.cs`, `Camera/RiderCameraController.cs`) :
+
+- la hauteur suivie reste lissée, mais ne s'écarte jamais de plus de 0,35 m du rider au sol et de 0,6 m en l'air
+  (1,2 m pendant une chute) : quand l'écart atteint la borne, la caméra accompagne la chute à la vitesse du rider ;
+- si la borne se resserre d'un coup (réception), l'écart se réduit à 2 m/s au plus : aucun saut d'image ;
+- en l'air, la caméra vise le rider lui-même et le remonte vers le centre de l'écran (56 % de la hauteur au lieu de
+  72 %) : on voit ses rotations et ses grabs ; le regard le suit de plus près ;
+- au sol, rien ne change (mêmes lissages, même cadrage dans le bas de l'écran).
+
+Réglages nouveaux dans `Camera_Default` (section « Virages et sauts ») : `Air Screen Y`, `Max Vertical Lag Ground`,
+`Max Vertical Lag Air` ; section « Chute » : `Crash Max Vertical Lag`. Les réglages caméra passent en version 4 :
+l'asset existant reprend les valeurs de référence tout seul à l'ouverture du projet (message dans la Console).
+
+Tests (`VerticalFollowTests`, 3) : sur un saut type (départ à +5 m/s, réception 8 m plus bas), le retard reste sous
+0,6 m et la caméra ne bouge jamais plus vite que le rider ; des bosses de 20 cm restent lissées (la borne ne rend pas la
+caméra raide) ; le ressort atteint sa cible sans la dépasser.
 
 ## Décisions
 
@@ -81,7 +107,14 @@ demande, reçoit la plus grande part de la fin de nuit.
 
 ## À tester dans Unity
 
-Rien encore pour cette nuit.
+**N1, caméra des sauts** :
+
+1. À l'ouverture du projet, la Console affiche une fois « Réglages caméra « Camera_Default » mis à jour (v4) ».
+2. Jouer ALPES en Descente (grands tremplins) : pendant le saut, le rider monte vers le centre de l'écran et y reste,
+   y compris quand il retombe ; on voit ses rotations ; la réception reste visible, sans à-coup de caméra.
+3. Petits sauts et bosses : la caméra reste aussi calme qu'avant.
+4. Réglages fins, en Play Mode, dans `Camera_Default` : `Air Screen Y` (0,5 = centre exact), `Max Vertical Lag Air`
+   (plus petit = caméra qui colle davantage au rider).
 
 ## Bloqué
 
