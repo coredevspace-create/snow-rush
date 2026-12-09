@@ -85,7 +85,9 @@ namespace SnowRush.Simulation
         public string Image;
 
         /// <summary>Clé unique dans toute la boutique (« board:toxic », « rider:glacier », « acc:bonnet_or »).</summary>
-        public string Key => KeyOf(Kind, Id);
+        public string Key => _key ??= KeyOf(Kind, Id);
+
+        private string _key;
 
         public bool PaidInGems => PriceGems > 0;
 
@@ -163,6 +165,55 @@ namespace SnowRush.Simulation
                 if (item.Kind == kind && (kind != ShopItemKind.Accessory || item.Slot == slot)) list.Add(item);
             return list;
         }
+
+        private static ShopItem[][] _forSale;
+        private static ShopItem[][] _collections;
+
+        /// <summary>Comme <see cref="InCategory"/>, gardé en mémoire : rien n'est créé à chaque image de l'écran.</summary>
+        public static ShopItem[] ForSale(ShopItemKind kind, AccessorySlot slot = AccessorySlot.Hat)
+        {
+            _forSale ??= new ShopItem[4][];
+            int index = FamilyIndex(kind, slot);
+            return _forSale[index] ??= InCategory(kind, slot).ToArray();
+        }
+
+        /// <summary>
+        /// Toute la collection d'une famille, vendue ou non (rider et planche de départ, accessoires offerts avec un
+        /// rider), dans l'ordre du catalogue. Gardée en mémoire.
+        /// </summary>
+        public static ShopItem[] Collection(ShopItemKind kind, AccessorySlot slot = AccessorySlot.Hat)
+        {
+            _collections ??= new ShopItem[4][];
+            int index = FamilyIndex(kind, slot);
+            if (_collections[index] != null) return _collections[index];
+            var list = new List<ShopItem>();
+            switch (kind)
+            {
+                case ShopItemKind.Rider:
+                    foreach (var r in RiderCatalog.All) list.Add(Of(r));
+                    break;
+                case ShopItemKind.Board:
+                    foreach (var b in BoardCatalog.All) list.Add(Of(b));
+                    break;
+                default:
+                    foreach (var a in AccessoryCatalog.All)
+                        if (a.Slot == slot) list.Add(Of(a));
+                    break;
+            }
+            return _collections[index] = list.ToArray();
+        }
+
+        /// <summary>Nombre d'objets de la liste que le joueur possède.</summary>
+        public static int Owned(PlayerProfile profile, ShopItem[] items)
+        {
+            int owned = 0;
+            foreach (var item in items)
+                if (profile.Owns(item)) owned++;
+            return owned;
+        }
+
+        private static int FamilyIndex(ShopItemKind kind, AccessorySlot slot)
+            => kind == ShopItemKind.Rider ? 0 : kind == ShopItemKind.Board ? 1 : slot == AccessorySlot.Hat ? 2 : 3;
     }
 
     /// <summary>Une offre du jour : un objet à prix réduit, achetable une fois.</summary>

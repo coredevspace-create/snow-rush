@@ -56,11 +56,19 @@ namespace SnowRush.UI
         private static readonly TextCache Distances = new TextCache();
         private static readonly TextCache Times = new TextCache();
         private static readonly TextCache Joins = new TextCache();
+        private static readonly TextCache Ratios = new TextCache();
         private static readonly char[] Digits = new char[16];
 
         /// <summary>Nombre entier, milliers séparés par une espace : « 12 450 », « -1 200 ».</summary>
         public static string Number(int value)
             => Numbers.Find(value, null, null, out int slot) ?? Numbers.Store(slot, value, null, null, FormatNumber(value));
+
+        /// <summary>Compteur de collection : « 3/12 » (nombres de 0 à 65 535).</summary>
+        public static string Ratio(int count, int total)
+        {
+            int key = (count & 0xFFFF) << 16 | (total & 0xFFFF);
+            return Ratios.Find(key, null, null, out int slot) ?? Ratios.Store(slot, key, null, null, count + "/" + total);
+        }
 
         /// <summary>Distance : « 850 m » en dessous d'un kilomètre, puis « 1,2 km » (au dixième).</summary>
         public static string Distance(float meters)

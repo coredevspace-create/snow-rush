@@ -85,6 +85,16 @@ namespace SnowRush.UI.Tests
         }
 
         [Test]
+        public void Ratio_ShowsCountOverTotal_AndIsKept()
+        {
+            Assert.AreEqual("3/12", UiFormat.Ratio(3, 12));
+            Assert.AreEqual("0/5", UiFormat.Ratio(0, 5));
+            Assert.AreSame(UiFormat.Ratio(7, 26), UiFormat.Ratio(7, 26), "compteur de collection : pas de texte recréé à chaque image");
+            Assert.AreEqual("2/1", UiFormat.Ratio(2, 1));
+            Assert.AreEqual("1/2", UiFormat.Ratio(1, 2));
+        }
+
+        [Test]
         public void SameValue_GivesTheSameTextWithoutRebuildingIt()
         {
             Assert.AreSame(UiFormat.Number(4321), UiFormat.Number(4321));

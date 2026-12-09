@@ -31,11 +31,7 @@ namespace SnowRush.UI
             float slide = (1f - appear) * -80f;
             float x = safe.x + m + slide, y = safe.y + 304f, bw = 480f, bh = 100f, gap = 18f;
             if (MenuButton(ui, "main_maps", new Rect(x, y, bw, bh), "map", "MAPS")) fe.Navigate(MenuPage.Maps, s);
-            if (MenuButton(ui, "main_shop", new Rect(x, y + (bh + gap), bw, bh), "cart", "BOUTIQUE"))
-            {
-                fe.Navigate(MenuPage.Customize, s);
-                fe.Toast("Les planches s'achètent avec les pièces et les gemmes gagnées en jeu");
-            }
+            if (MenuButton(ui, "main_shop", new Rect(x, y + (bh + gap), bw, bh), "cart", "BOUTIQUE")) fe.Navigate(MenuPage.Shop, s);
             if (MenuButton(ui, "main_custom", new Rect(x, y + 2f * (bh + gap), bw, bh), "hanger", "PERSONNALISATION"))
                 fe.Navigate(MenuPage.Customize, s);
             if (MenuButton(ui, "main_friends", new Rect(x, y + 3f * (bh + gap), bw, bh), "groups", "AMIS"))

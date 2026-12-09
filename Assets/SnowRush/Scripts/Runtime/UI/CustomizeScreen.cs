@@ -1,382 +1,318 @@
+using System;
 using SnowRush.Simulation;
 using UnityEngine;
 
 namespace SnowRush.UI
 {
     /// <summary>
-    /// Personnalisation : catégories à gauche, rider au centre (scène 3D), grille à droite avec la fiche de l'objet
-    /// choisi (rareté, description, ÉQUIPER ou ACHETER avec la monnaie gagnée en jeu).
-    ///   - Riders : tenues (couleurs, casque, masque) et accessoires (bonnet, sac à dos), débloqués avec les pièces ;
-    ///   - Snowboards : designs de planche.
-    /// L'objet touché est essayé sur le rider ; en quittant l'écran, le rider reprend son équipement.
-    /// Les autres catégories ne sont pas encore faites : elles restent marquées BIENTÔT.
+    /// Personnalisation : on y équipe ce que l'on possède, sans rien acheter (les achats se font en boutique).
+    ///   - Riders, Snowboards, Bonnets, Sacs à dos : seulement les objets à soi (rider et planche de départ, achats de la
+    ///     boutique, accessoires offerts avec un rider). Toucher un objet l'équipe tout de suite ; « AUCUN » retire le
+    ///     bonnet ou le sac ;
+    ///   - compteur de collection par rayon (« 3/6 ») et au total, et une case « + N en boutique » pour le reste ;
+    ///   - Effets et Poses n'existent pas encore : marqués BIENTÔT.
+    /// Le rider au centre porte l'équipement ; on le fait tourner au doigt pour le voir sous tous les angles.
     /// </summary>
     public sealed class CustomizeScreen
     {
-        private struct Category
+        private enum Tab
         {
-            public string Name, Icon;
+            Riders,
+            Boards,
+            Hats,
+            Packs,
+            Effects,
+            Poses,
+        }
+
+        private struct TabDef
+        {
+            public string Name, Title, Icon;
             public bool Available;
         }
 
-        private const int RidersCategory = 0, BoardsCategory = 1;
-
-        private static readonly Category[] Categories =
+        private static readonly TabDef[] Tabs =
         {
-            new Category { Name = "Riders", Icon = "person", Available = true },
-            new Category { Name = "Snowboards", Icon = "snowboard", Available = true },
-            new Category { Name = "Accessoires", Icon = "goggles" },
-            new Category { Name = "Sac à dos", Icon = "backpack" },
-            new Category { Name = "Effets", Icon = "effects" },
-            new Category { Name = "Poses", Icon = "pose" },
+            new TabDef { Name = "Riders", Title = "RIDERS", Icon = "person", Available = true },
+            new TabDef { Name = "Snowboards", Title = "SNOWBOARDS", Icon = "snowboard", Available = true },
+            new TabDef { Name = "Bonnets", Title = "BONNETS", Icon = "beanie", Available = true },
+            new TabDef { Name = "Sacs à dos", Title = "SACS À DOS", Icon = "backpack", Available = true },
+            new TabDef { Name = "Effets", Title = "EFFETS", Icon = "effects" },
+            new TabDef { Name = "Poses", Title = "POSES", Icon = "pose" },
         };
 
-        private int _category = RidersCategory;
-        private string _board;
-        private string _rider;
+        private static readonly string[] TabIds = { "custom_tab_0", "custom_tab_1", "custom_tab_2", "custom_tab_3", "custom_tab_4", "custom_tab_5" };
 
+        private Tab _tab = Tab.Riders;
+        /// <summary>Objet qu'on vient d'équiper : petit rebond de sa case.</summary>
+        private string _pop;
+        private float _popTime = -10f;
+
+        private static ShopItem[] ItemsOf(Tab tab) => tab switch
+        {
+            Tab.Riders => Shop.Collection(ShopItemKind.Rider),
+            Tab.Boards => Shop.Collection(ShopItemKind.Board),
+            Tab.Hats => Shop.Collection(ShopItemKind.Accessory, AccessorySlot.Hat),
+            Tab.Packs => Shop.Collection(ShopItemKind.Accessory, AccessorySlot.Pack),
+            _ => Array.Empty<ShopItem>(),
+        };
+
+        private static ShopTab ShopTabOf(Tab tab) => tab switch
+        {
+            Tab.Boards => ShopTab.Boards,
+            Tab.Hats => ShopTab.Hats,
+            Tab.Packs => ShopTab.Packs,
+            _ => ShopTab.Riders,
+        };
+
+        /// <summary>Entrée dans la personnalisation : le rider porte son équipement réel.</summary>
         public void Open(IGameSession s)
         {
-            _board = s.Profile.EquippedBoard;
-            _rider = s.Profile.EquippedRider;
-            s.PreviewBoard(_board);
-            s.PreviewLook(s.Profile.Look.WithRider(RiderCatalog.Get(_rider)));
+            _pop = null;
+            s.PreviewLook(s.Profile.Look);
+            s.PreviewBoard(null);
         }
 
         public void Draw(UiCanvas ui, IGameSession s, FrontEnd fe)
         {
             var safe = ui.Safe;
             var profile = s.Profile;
-            if (string.IsNullOrEmpty(_board) || string.IsNullOrEmpty(_rider)) Open(s);
+            if (float.IsNaN(_popTime)) _popTime = ui.Time;
 
             UiKit.EdgeShade(ui, new Rect(0f, 0f, 560f + safe.x, ui.H), true, new Color(0.02f, 0.05f, 0.13f, 0.8f));
             if (UiKit.Header(ui, "PERSONNALISATION")) fe.Back(s);
             fe.HandleTopBar(UiKit.TopBar(ui, profile), s);
 
-            // Catégories.
-            float cx = safe.x + UiKit.Margin, cy = safe.y + 150f, cw = 330f, chH = 84f, cgap = 12f;
-            for (int i = 0; i < Categories.Length; i++)
+            // Rayons, avec le compteur de collection de chacun.
+            float cx = safe.x + UiKit.Margin, cy = safe.y + 150f, cw = 330f, ch = 84f, gap = 12f;
+            int ownedTotal = 0, total = 0;
+            for (int i = 0; i < Tabs.Length; i++)
             {
-                var c = Categories[i];
-                var r = new Rect(cx, cy + i * (chH + cgap), cw, chH);
-                var state = ui.Button("cat_" + i, r);
-                bool active = i == _category;
-                ui.Fill(r, active ? UiTheme.Blue : (state.Pressed ? UiTheme.PanelLight : UiTheme.Panel), 20f);
-                if (!active) ui.Border(r, UiTheme.Stroke, 2f, 20f);
-                Color label = active ? Color.white : (c.Available ? new Color(0.9f, 0.94f, 1f) : UiTheme.TextDim);
-                UiKit.Icon(ui, new Rect(r.x + 18f, r.y + 18f, chH - 36f, chH - 36f), c.Icon, c.Available ? Color.white : UiTheme.TextDim);
-                ui.Text(new Rect(r.x + chH + 4f, r.y, cw - chH - 10f, chH), c.Name, 36f, label, UiFont.Black);
-                if (!c.Available)
-                {
-                    float tagW = ui.TextWidth("BIENTÔT", 20f, UiFont.Black) + 22f;
-                    UiKit.Tag(ui, new Vector2(r.xMax - tagW - 10f, r.y - 10f), "BIENTÔT", UiTheme.Orange, UiTheme.Ink, 20f);
-                    if (state.Clicked) fe.Toast(c.Name + " : bientôt disponible");
-                }
-                else if (state.Clicked && !active)
-                {
-                    _category = i;
-                }
+                var def = Tabs[i];
+                var items = ItemsOf((Tab)i);
+                int owned = Shop.Owned(profile, items);
+                ownedTotal += owned;
+                total += items.Length;
+                string note = def.Available ? UiFormat.Ratio(owned, items.Length) : null;
+                if (!UiKit.CategoryButton(ui, TabIds[i], new Rect(cx, cy + i * (ch + gap), cw, ch), def.Icon, def.Name, i == (int)_tab,
+                                          def.Available, note))
+                    continue;
+                if (!def.Available) fe.Toast(def.Name + " : bientôt disponible");
+                else _tab = (Tab)i;
             }
-
-            float cardY = cy + Categories.Length * (chH + cgap) + 6f;
-            UiKit.ProfileCard(ui, new Rect(cx, Mathf.Min(cardY, safe.yMax - 36f - 132f), cw + 120f, 132f), profile);
+            float cardY = cy + Tabs.Length * (ch + gap) + 6f;
+            DrawCollection(ui, new Rect(cx, Mathf.Min(cardY, safe.yMax - 36f - 112f), cw + 70f, 112f), ownedTotal, total);
 
             float pw = Mathf.Min(800f, safe.width * 0.44f);
             var panel = new Rect(safe.xMax - UiKit.Margin - pw, safe.y + 140f, pw, safe.yMax - 36f - (safe.y + 140f));
             UiKit.Panel(ui, panel, 32f);
-            if (_category == RidersCategory) DrawRiders(ui, s, fe, panel);
-            else DrawBoards(ui, s, fe, panel);
+            DrawOwned(ui, s, fe, panel);
+
+            // Rider au centre : on le fait tourner au doigt (après les boutons, qui gardent la priorité).
+            float ax = cx + cw + 20f;
+            fe.Turntable.Update(ui, new Rect(ax, safe.y + 130f, panel.x - 20f - ax, safe.yMax - 36f - (safe.y + 130f)));
         }
 
-        // ------------------------------------------------------------------ Riders
+        private static void DrawCollection(UiCanvas ui, Rect r, int owned, int total)
+        {
+            UiKit.Panel(ui, r, 26f);
+            var line = new Rect(r.x + 24f, r.y + 12f, r.width - 48f, 48f);
+            UiKit.Icon(ui, new Rect(line.x, line.y + 8f, 32f, 32f), "star", UiTheme.Gold);
+            ui.Text(new Rect(line.x + 42f, line.y, line.width - 42f, line.height), "COLLECTION", 34f, Color.white, UiFont.Black);
+            ui.Text(line, UiFormat.Ratio(owned, total), 34f, UiTheme.Gold, UiFont.Black, UiAlign.Right);
+            UiKit.Bar(ui, new Rect(r.x + 24f, r.y + 70f, r.width - 48f, 20f), total > 0 ? owned / (float)total : 0f, UiTheme.Gold);
+        }
 
-        private void DrawRiders(UiCanvas ui, IGameSession s, FrontEnd fe, Rect panel)
+        // ------------------------------------------------------------------ Objets possédés
+
+        private void DrawOwned(UiCanvas ui, IGameSession s, FrontEnd fe, Rect panel)
         {
             var profile = s.Profile;
-            var riders = RiderCatalog.All;
-            int owned = 0;
-            foreach (var r in riders) if (profile.OwnsRider(r.Id)) owned++;
-            float pw = panel.width;
-            ui.Text(new Rect(panel.x + 34f, panel.y + 18f, pw - 68f, 60f), "RIDERS", 50f, Color.white, UiFont.Black);
-            ui.Text(new Rect(panel.x + 34f, panel.y + 18f, pw - 68f, 60f), $"{owned}/{riders.Length}", 40f, UiTheme.Sky, UiFont.Black,
-                    UiAlign.Right);
+            var items = ItemsOf(_tab);
+            int owned = Shop.Owned(profile, items);
+            var title = new Rect(panel.x + 34f, panel.y + 18f, panel.width - 68f, 60f);
+            ui.Text(title, Tabs[(int)_tab].Title, 50f, Color.white, UiFont.Black);
+            ui.Text(title, UiFormat.Ratio(owned, items.Length), 40f, UiTheme.Sky, UiFont.Black, UiAlign.Right);
 
-            const int columns = 4;
-            float gx = panel.x + 26f, gy = panel.y + 92f, gw = pw - 52f, gap = 14f;
-            float cellW = (gw - (columns - 1) * gap) / columns;
-            float detailsH = 360f;
-            int rows = (riders.Length + columns - 1) / columns;
-            float cellH = Mathf.Min(cellW * 1.6f, (panel.yMax - detailsH - gy - (rows - 1) * gap - 60f) / rows);
-            int level = profile.Level;
-            for (int i = 0; i < riders.Length; i++)
+            bool accessory = _tab == Tab.Hats || _tab == Tab.Packs;
+            var slot = _tab == Tab.Hats ? AccessorySlot.Hat : AccessorySlot.Pack;
+            int missing = items.Length - owned;
+            int cells = owned + (accessory ? 1 : 0) + (missing > 0 ? 1 : 0);
+            const float detailsH = 250f, gap = 14f;
+            float gx = panel.x + 26f, gy = panel.y + 92f, gw = panel.width - 52f;
+            var grid = new Vector2(gw, panel.yMax - detailsH - 18f - gy);
+            bool riders = _tab == Tab.Riders, boards = _tab == Tab.Boards;
+            int columns = UiCanvas.Grid(cells, grid, riders ? 1.4f : boards ? 2f : 1f, gap, boards ? 4 : 3, boards ? 6 : 4, out var cell);
+            float cellW = cell.x, cellH = cell.y;
+
+            int index = 0;
+            if (accessory)
             {
-                var rider = riders[i];
-                var r = new Rect(gx + (i % columns) * (cellW + gap), gy + (i / columns) * (cellH + gap), cellW, cellH);
-                if (ui.Button("rider_" + rider.Id, r).Clicked && _rider != rider.Id)
+                var r = Cell(index++, columns, gx, gy, cellW, cellH, gap);
+                bool bare = string.IsNullOrEmpty(profile.EquippedIn(slot));
+                string id = slot == AccessorySlot.Hat ? "custom_no_hat" : "custom_no_pack";
+                if (ui.Button(id, r).Clicked && !bare)
                 {
-                    _rider = rider.Id;
-                    s.PreviewLook(s.Profile.Look.WithRider(rider));
+                    profile.Unequip(slot);
+                    Equipped(s, id);
                 }
-                DrawRiderCell(ui, r, rider, profile, level, rider.Id == _rider);
+                DrawNoneCell(ui, r, bare, Pop(ui, id));
             }
-            float hintY = gy + rows * (cellH + gap);
-            ui.Text(new Rect(gx, hintY, gw, 44f), "Touche un rider pour l'essayer.", 28f, UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+            foreach (var item in items)
+            {
+                if (!profile.Owns(item)) continue;
+                var r = Cell(index++, columns, gx, gy, cellW, cellH, gap);
+                bool equipped = ShopScreen.IsEquipped(profile, item);
+                if (ui.Button(item.Key, r).Clicked && !equipped && Equip(profile, item)) Equipped(s, item.Key);
+                DrawCell(ui, r, item, equipped, Pop(ui, item.Key));
+            }
+            if (missing > 0)
+            {
+                var r = Cell(index, columns, gx, gy, cellW, cellH, gap);
+                var state = ui.Button("custom_more", r);
+                DrawMoreCell(ui, r, missing, state.Pressed);
+                if (state.Clicked) fe.OpenShop(ShopTabOf(_tab), s);
+            }
 
-            DrawRiderDetails(ui, s, fe, new Rect(panel.x + 26f, panel.yMax - detailsH, pw - 52f, detailsH - 22f), RiderCatalog.Get(_rider));
+            DrawEquipped(ui, profile, new Rect(gx, panel.yMax - detailsH, gw, detailsH - 22f), accessory, slot);
         }
 
-        private static void DrawRiderCell(UiCanvas ui, Rect r, RiderDef rider, PlayerProfile profile, int level, bool selected)
-        {
-            bool owned = profile.OwnsRider(rider.Id);
-            bool equipped = profile.EquippedRider == rider.Id;
-            bool levelLocked = !owned && level < rider.UnlockLevel;
-            Color rarity = UiTheme.RarityColor(rider.Rarity);
+        private static Rect Cell(int index, int columns, float x, float y, float w, float h, float gap)
+            => new Rect(x + (index % columns) * (w + gap), y + (index / columns) * (h + gap), w, h);
 
-            ui.Fill(r, owned ? UiTheme.PanelLight : new Color(0.04f, 0.08f, 0.17f, 0.95f), 16f);
+        private static bool Equip(PlayerProfile profile, ShopItem item) => item.Kind switch
+        {
+            ShopItemKind.Rider => profile.EquipRider(item.Id),
+            ShopItemKind.Board => profile.Equip(item.Id),
+            _ => profile.EquipAccessory(item.Id),
+        };
+
+        /// <summary>Après un changement d'équipement : sauvegarde, rider rhabillé, rebond de la case touchée.</summary>
+        private void Equipped(IGameSession s, string key)
+        {
+            s.SaveProfile();
+            s.PreviewLook(s.Profile.Look);
+            s.PreviewBoard(null);
+            _pop = key;
+            _popTime = float.NaN; // l'heure est prise à l'affichage
+        }
+
+        /// <summary>Échelle du rebond de la case qu'on vient d'équiper (1 sinon).</summary>
+        private float Pop(UiCanvas ui, string key)
+        {
+            if (_pop == null || _pop != key || float.IsNaN(_popTime)) return 1f;
+            float t = (ui.Time - _popTime) / 0.35f;
+            return t < 0f || t >= 1f ? 1f : 1f + 0.08f * Mathf.Sin(t * Mathf.PI);
+        }
+
+        private static void DrawCell(UiCanvas ui, Rect r, ShopItem item, bool equipped, float pop)
+        {
+            r = UiCanvas.Scale(r, pop);
+            Color rarity = UiTheme.RarityColor(item.Rarity);
+            ui.Fill(r, UiTheme.PanelLight, 16f);
             ui.Fill(new Rect(r.x, r.y, r.width, r.height * 0.7f), UiCanvas.WithAlpha(rarity, 0.14f), 16f);
-            // Portrait (Resources/UI/Riders, rendu par Tools/ArtGen/generate_rider_outfits.py --portraits).
-            float nameH = 40f;
-            var portrait = new Rect(r.x + 6f, r.y + 6f, r.width - 12f, r.height - nameH - 12f);
-            ui.Image(portrait, "Riders/rider_" + rider.Id, levelLocked ? new Color(0.45f, 0.5f, 0.6f, 0.75f) : Color.white, UiFit.Cover, 12f);
-            ui.Text(new Rect(r.x, r.yMax - nameH - 4f, r.width, nameH), rider.Name.ToUpperInvariant(), 30f,
-                    owned ? Color.white : UiTheme.TextDim, UiFont.Black, UiAlign.Center);
-            ui.Fill(new Rect(r.x + 10f, r.yMax - 8f, r.width - 20f, 4f), rarity, 2f);
-
-            if (!owned)
-            {
-                var band = new Rect(r.x + 8f, portrait.yMax - 48f, r.width - 16f, 42f);
-                ui.Fill(band, new Color(0.01f, 0.03f, 0.08f, 0.85f), 12f);
-                if (levelLocked)
-                {
-                    UiKit.Icon(ui, new Rect(band.x + 8f, band.y + 7f, 28f, 28f), "lock", Color.white);
-                    ui.Text(new Rect(band.x + 30f, band.y, band.width - 32f, band.height), "NIV. " + rider.UnlockLevel, 28f, Color.white,
-                            UiFont.Black, UiAlign.Center);
-                }
-                else
-                {
-                    ui.Image(new Rect(band.x + 4f, band.y + 4f, 34f, 34f), "coin", Color.white, UiFit.Contain);
-                    ui.Text(new Rect(band.x + 34f, band.y, band.width - 36f, band.height), ShortPrice(rider.PriceCoins), 28f,
-                            UiTheme.Gold, UiFont.Black, UiAlign.Center);
-                }
-            }
-
-            if (equipped) ui.Border(r, UiTheme.Gold, 5f, 16f);
-            else if (selected) ui.Border(r, UiTheme.Sky, 4f, 16f);
-            if (equipped)
-            {
-                var check = new Rect(r.xMax - 40f, r.y - 8f, 46f, 46f);
-                ui.Fill(check, UiTheme.Gold, 23f);
-                UiKit.Icon(ui, UiCanvas.Inset(check, 6f), "check_circle", UiTheme.Ink);
-            }
+            const float nameH = 38f;
+            ShopScreen.ItemImage(ui, new Rect(r.x + 7f, r.y + 7f, r.width - 14f, r.height - nameH - 18f), item, Color.white);
+            UiKit.FitText(ui, new Rect(r.x + 6f, r.yMax - nameH - 10f, r.width - 12f, nameH), item.Name, 28f, Color.white, UiFont.Black,
+                          UiAlign.Center);
+            ui.Fill(new Rect(r.x + 10f, r.yMax - 7f, r.width - 20f, 4f), rarity, 2f);
+            if (equipped) EquippedMark(ui, r);
         }
 
-        private static void DrawRiderDetails(UiCanvas ui, IGameSession s, FrontEnd fe, Rect r, RiderDef rider)
+        /// <summary>Case « AUCUN » : retire le bonnet ou le sac.</summary>
+        private static void DrawNoneCell(UiCanvas ui, Rect r, bool equipped, float pop)
         {
-            var profile = s.Profile;
+            r = UiCanvas.Scale(r, pop);
+            ui.Fill(r, new Color(0.04f, 0.08f, 0.17f, 0.95f), 16f);
+            float icon = Mathf.Min(r.width, r.height) * 0.36f;
+            UiKit.Icon(ui, UiCanvas.Centered(new Vector2(r.center.x, r.center.y - 18f), icon, icon), "close", UiTheme.TextDim);
+            ui.Text(new Rect(r.x, r.yMax - 48f, r.width, 38f), "AUCUN", 28f, UiTheme.TextDim, UiFont.Black, UiAlign.Center);
+            if (equipped) EquippedMark(ui, r);
+        }
+
+        /// <summary>Case « + N en boutique » : ce qui manque à la collection de ce rayon.</summary>
+        private static void DrawMoreCell(UiCanvas ui, Rect r, int missing, bool pressed)
+        {
+            var face = pressed ? new Rect(r.x, r.y + 4f, r.width, r.height) : r;
+            ui.Fill(face, UiCanvas.WithAlpha(UiTheme.Blue, pressed ? 0.35f : 0.22f), 16f);
+            ui.Border(face, UiCanvas.WithAlpha(UiTheme.Sky, 0.55f), 3f, 16f);
+            float icon = Mathf.Min(face.width, face.height) * 0.3f;
+            UiKit.Icon(ui, UiCanvas.Centered(new Vector2(face.center.x, face.center.y - icon * 0.9f), icon, icon), "cart", UiTheme.Sky);
+            ui.Text(new Rect(face.x, face.center.y - 20f, face.width, 52f), UiFormat.Join("+", missing), 46f, Color.white, UiFont.Black,
+                    UiAlign.Center);
+            UiKit.FitText(ui, new Rect(face.x + 6f, face.center.y + 32f, face.width - 12f, 34f), "EN BOUTIQUE", 24f, UiTheme.Sky,
+                          UiFont.Black, UiAlign.Center);
+        }
+
+        private static void EquippedMark(UiCanvas ui, Rect r)
+        {
+            ui.Border(r, UiTheme.Gold, 5f, 16f);
+            var check = new Rect(r.xMax - 40f, r.y - 8f, 46f, 46f);
+            ui.Fill(check, UiTheme.Gold, 23f);
+            UiKit.Icon(ui, UiCanvas.Inset(check, 6f), "check_circle", UiTheme.Ink);
+        }
+
+        // ------------------------------------------------------------------ Fiche de l'objet porté
+
+        private static readonly System.Collections.Generic.Dictionary<string, string> GiftTexts =
+            new System.Collections.Generic.Dictionary<string, string>();
+
+        /// <summary>« Offert avec Blaze » (gardé : rien d'alloué à chaque image).</summary>
+        private static string GiftText(string riderId)
+        {
+            if (!GiftTexts.TryGetValue(riderId, out var text))
+                GiftTexts[riderId] = text = "Offert avec " + RiderCatalog.Get(riderId).Name;
+            return text;
+        }
+
+        private void DrawEquipped(UiCanvas ui, PlayerProfile profile, Rect r, bool accessory, AccessorySlot slot)
+        {
             ui.Fill(r, new Color(1f, 1f, 1f, 0.05f), 22f);
             float x = r.x + 26f, w = r.width - 52f;
-            ui.Text(new Rect(x, r.y + 12f, w, 64f), rider.Name, 56f, Color.white, UiFont.Black);
-            float nameW = ui.TextWidth(rider.Name, 56f, UiFont.Black);
-            Color rarity = UiTheme.RarityColor(rider.Rarity);
-            UiKit.Tag(ui, new Vector2(x + nameW + 22f, r.y + 24f), BoardCatalog.RarityName(rider.Rarity).ToUpperInvariant(),
-                      UiCanvas.WithAlpha(rarity, 0.25f), rarity, 26f);
-            // Couleurs de la tenue.
-            for (int i = 0; i < 2; i++)
+            string name, description, extra = null;
+            Rarity rarity;
+            switch (_tab)
             {
-                var dot = new Rect(x + w - 92f + i * 48f, r.y + 22f, 40f, 40f);
-                ui.Fill(dot, Color.white, 20f);
-                ui.Fill(UiCanvas.Inset(dot, 3f), Rgb(i == 0 ? rider.AccentColor : rider.BaseColor), 17f);
-            }
-            ui.Text(new Rect(x, r.y + 76f, w, 44f), rider.Description, 30f, UiTheme.TextDim, UiFont.SemiBold);
-            UiKit.Icon(ui, new Rect(x, r.y + 126f, 34f, 34f), "goggles", UiTheme.Sky);
-            ui.Text(new Rect(x + 44f, r.y + 120f, w - 44f, 44f), rider.Gear, 28f, UiTheme.Sky, UiFont.Bold);
-
-            var button = new Rect(x, r.yMax - 106f, w, 92f);
-            if (profile.OwnsRider(rider.Id))
-            {
-                if (profile.EquippedRider == rider.Id)
-                {
-                    UiKit.DrawButton(ui, button, "ÉQUIPÉ", "check_circle", UiButtonStyle.Secondary, false, false, 44f);
-                }
-                else if (UiKit.Button(ui, "rider_equip", button, "ÉQUIPER", null, UiButtonStyle.Primary, true, 48f))
-                {
-                    profile.EquipRider(rider.Id);
-                    s.SaveProfile();
-                    s.PreviewLook(s.Profile.Look.WithRider(rider));
-                    fe.Toast(rider.Name + " équipé");
-                }
-                return;
-            }
-
-            string price = UiFormat.Number(rider.PriceCoins);
-            switch (profile.CanBuy(rider))
-            {
-                case PlayerProfile.BuyResult.LevelTooLow:
-                    UiKit.DrawButton(ui, button, "NIVEAU " + rider.UnlockLevel + " REQUIS", "lock", UiButtonStyle.Dark, false, false, 42f);
+                case Tab.Riders:
+                    var rider = RiderCatalog.Get(profile.EquippedRider);
+                    (name, description, rarity, extra) = (rider.Name, rider.Description, rider.Rarity, rider.Gear);
                     break;
-                case PlayerProfile.BuyResult.NotEnoughCoins:
-                    UiKit.DrawButton(ui, button, "DÉBLOQUER " + price, null, UiButtonStyle.Primary, false, false, 44f);
-                    ui.Image(new Rect(button.xMax - 74f, button.y + 22f, 48f, 48f), "coin", new Color(1f, 1f, 1f, 0.6f), UiFit.Contain);
-                    ui.Text(new Rect(x, button.y - 40f, w, 36f), "Pas assez de pièces : ramasse-en en descente", 26f, UiTheme.Orange, UiFont.Bold);
+                case Tab.Boards:
+                    var board = BoardCatalog.Get(profile.EquippedBoard);
+                    (name, description, rarity) = (board.Name, board.Description, board.Rarity);
                     break;
                 default:
-                    if (UiKit.Button(ui, "rider_buy", button, "DÉBLOQUER " + price, null, UiButtonStyle.Primary, true, 46f)
-                        && profile.Buy(rider) == PlayerProfile.BuyResult.Bought)
+                    var worn = accessory ? AccessoryCatalog.Find(profile.EquippedIn(slot)) : null;
+                    if (worn == null)
                     {
-                        profile.EquipRider(rider.Id);
-                        s.SaveProfile();
-                        s.PreviewLook(s.Profile.Look.WithRider(rider));
-                        fe.Toast(rider.Name + " débloqué et équipé !");
+                        ui.Text(new Rect(x, r.y + 12f, w, 64f), slot == AccessorySlot.Hat ? "Pas de bonnet" : "Pas de sac à dos", 52f,
+                                Color.white, UiFont.Black);
+                        ui.Text(new Rect(x, r.y + 82f, w, 44f),
+                                slot == AccessorySlot.Hat ? "Touche un bonnet pour le mettre." : "Touche un sac pour le mettre.", 30f,
+                                UiTheme.TextDim, UiFont.SemiBold);
+                        return;
                     }
-                    ui.Image(new Rect(button.xMax - 74f, button.y + 22f, 48f, 48f), "coin", Color.white, UiFit.Contain);
+                    (name, description, rarity) = (worn.Name, worn.Description, worn.Rarity);
+                    if (worn.SignatureOf != null) extra = GiftText(worn.SignatureOf);
                     break;
             }
-        }
 
-        private static Color Rgb(uint rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+            Color color = UiTheme.RarityColor(rarity);
+            string status = _tab == Tab.Boards ? "ÉQUIPÉE" : "ÉQUIPÉ";
+            float statusW = ui.TextWidth(status, 26f, UiFont.Black) + 64f;
+            float nameW = Mathf.Min(ui.TextWidth(name, 52f, UiFont.Black), w - statusW - 190f);
+            UiKit.FitText(ui, new Rect(x, r.y + 12f, nameW + 4f, 64f), name, 52f, Color.white);
+            UiKit.Tag(ui, new Vector2(x + nameW + 20f, r.y + 26f), ShopScreen.RarityLabel(rarity), UiCanvas.WithAlpha(color, 0.25f), color, 24f);
+            var chip = new Rect(r.xMax - 26f - statusW, r.y + 22f, statusW, 44f);
+            ui.Fill(chip, UiCanvas.WithAlpha(UiTheme.Gold, 0.2f), 22f);
+            UiKit.Icon(ui, new Rect(chip.x + 12f, chip.y + 7f, 30f, 30f), "check_circle", UiTheme.Gold);
+            ui.Text(new Rect(chip.x + 48f, chip.y, chip.width - 54f, chip.height), status, 26f, UiTheme.Gold, UiFont.Black);
 
-        // ------------------------------------------------------------------ Snowboards
-
-        private void DrawBoards(UiCanvas ui, IGameSession s, FrontEnd fe, Rect panel)
-        {
-            var profile = s.Profile;
-            var boards = BoardCatalog.All;
-            int owned = 0;
-            foreach (var b in boards) if (profile.Owns(b.Id)) owned++;
-            float pw = panel.width;
-            ui.Text(new Rect(panel.x + 34f, panel.y + 18f, pw - 68f, 60f), "SNOWBOARDS", 50f, Color.white, UiFont.Black);
-            ui.Text(new Rect(panel.x + 34f, panel.y + 18f, pw - 68f, 60f), $"{owned}/{boards.Length}", 40f, UiTheme.Sky, UiFont.Black,
-                    UiAlign.Right);
-
-            const int columns = 6;
-            float gx = panel.x + 26f, gy = panel.y + 92f, gw = pw - 52f, gap = 12f;
-            float cellW = (gw - (columns - 1) * gap) / columns;
-            float detailsH = 250f;
-            int rows = (boards.Length + columns - 1) / columns;
-            float cellH = Mathf.Min(cellW * 2.3f, (panel.yMax - detailsH - gy - (rows - 1) * gap - 14f) / rows);
-            int level = profile.Level;
-            for (int i = 0; i < boards.Length; i++)
-            {
-                var b = boards[i];
-                var r = new Rect(gx + (i % columns) * (cellW + gap), gy + (i / columns) * (cellH + gap), cellW, cellH);
-                if (ui.Button("board_" + b.Id, r).Clicked && _board != b.Id)
-                {
-                    _board = b.Id;
-                    s.PreviewBoard(b.Id);
-                }
-                DrawBoardCell(ui, r, b, profile, level, b.Id == _board);
-            }
-
-            DrawBoardDetails(ui, s, fe, new Rect(panel.x + 26f, panel.yMax - detailsH, pw - 52f, detailsH - 22f), BoardCatalog.Get(_board));
-        }
-
-        private static void DrawBoardCell(UiCanvas ui, Rect r, BoardDef b, PlayerProfile profile, int level, bool selected)
-        {
-            bool owned = profile.Owns(b.Id);
-            bool equipped = profile.EquippedBoard == b.Id;
-            bool levelLocked = !owned && level < b.UnlockLevel;
-            Color rarity = UiTheme.RarityColor(b.Rarity);
-
-            ui.Fill(r, owned ? UiTheme.PanelLight : new Color(0.04f, 0.08f, 0.17f, 0.95f), 16f);
-            ui.Fill(new Rect(r.x, r.y, r.width, r.height * 0.6f), UiCanvas.WithAlpha(rarity, 0.12f), 16f);
-            float bh = r.height - (owned ? 22f : 56f);
-            float bw = bh * (200f / 720f);
-            ui.Image(new Rect(r.center.x - bw * 0.5f, r.y + 10f, bw, bh - 10f), "Boards/board_" + b.Id,
-                     levelLocked ? new Color(0.45f, 0.5f, 0.6f, 0.7f) : Color.white, UiFit.Contain);
-            ui.Fill(new Rect(r.x + 10f, r.yMax - 8f, r.width - 20f, 4f), rarity, 2f);
-
-            if (!owned)
-            {
-                var band = new Rect(r.x + 4f, r.yMax - 52f, r.width - 8f, 40f);
-                ui.Fill(band, new Color(0.01f, 0.03f, 0.08f, 0.85f), 12f);
-                if (levelLocked)
-                {
-                    UiKit.Icon(ui, new Rect(band.x + 6f, band.y + 6f, 28f, 28f), "lock", Color.white);
-                    ui.Text(new Rect(band.x + 30f, band.y, band.width - 32f, band.height), "NIV. " + b.UnlockLevel, 26f, Color.white,
-                            UiFont.Black, UiAlign.Center);
-                }
-                else
-                {
-                    bool gems = b.PriceGems > 0;
-                    ui.Image(new Rect(band.x + 2f, band.y + 3f, 34f, 34f), gems ? "gem" : "coin", Color.white, UiFit.Contain);
-                    ui.Text(new Rect(band.x + 34f, band.y, band.width - 36f, band.height), ShortPrice(gems ? b.PriceGems : b.PriceCoins), 26f,
-                            gems ? UiTheme.Gem : UiTheme.Gold, UiFont.Black, UiAlign.Center);
-                }
-            }
-
-            if (equipped) ui.Border(r, UiTheme.Gold, 5f, 16f);
-            else if (selected) ui.Border(r, UiTheme.Sky, 4f, 16f);
-            if (equipped)
-            {
-                var check = new Rect(r.xMax - 40f, r.y - 8f, 46f, 46f);
-                ui.Fill(check, UiTheme.Gold, 23f);
-                UiKit.Icon(ui, UiCanvas.Inset(check, 6f), "check_circle", UiTheme.Ink);
-            }
-        }
-
-        private static string ShortPrice(int price) => price >= 10000 ? (price / 1000) + "k" : UiFormat.Number(price);
-
-        private static void DrawBoardDetails(UiCanvas ui, IGameSession s, FrontEnd fe, Rect r, BoardDef b)
-        {
-            var profile = s.Profile;
-            ui.Fill(r, new Color(1f, 1f, 1f, 0.05f), 22f);
-            float x = r.x + 26f, w = r.width - 52f;
-            ui.Text(new Rect(x, r.y + 12f, w, 64f), b.Name, 56f, Color.white, UiFont.Black);
-            float nameW = ui.TextWidth(b.Name, 56f, UiFont.Black);
-            Color rarity = UiTheme.RarityColor(b.Rarity);
-            UiKit.Tag(ui, new Vector2(x + nameW + 22f, r.y + 24f), BoardCatalog.RarityName(b.Rarity).ToUpperInvariant(),
-                      UiCanvas.WithAlpha(rarity, 0.25f), rarity, 26f);
-            ui.Text(new Rect(x, r.y + 76f, w, 44f), b.Description, 30f, UiTheme.TextDim, UiFont.SemiBold);
-
-            var button = new Rect(x, r.yMax - 106f, w, 92f);
-            bool owned = profile.Owns(b.Id);
-            if (owned)
-            {
-                if (profile.EquippedBoard == b.Id)
-                {
-                    UiKit.DrawButton(ui, button, "ÉQUIPÉE", "check_circle", UiButtonStyle.Secondary, false, false, 44f);
-                }
-                else if (UiKit.Button(ui, "board_equip", button, "ÉQUIPER", null, UiButtonStyle.Primary, true, 48f))
-                {
-                    profile.Equip(b.Id);
-                    s.SaveProfile();
-                    s.PreviewBoard(b.Id);
-                    fe.Toast(b.Name + " équipée");
-                }
-                return;
-            }
-
-            var check = profile.CanBuy(b);
-            bool gems = b.PriceGems > 0;
-            string price = UiFormat.Number(gems ? b.PriceGems : b.PriceCoins);
-            switch (check)
-            {
-                case PlayerProfile.BuyResult.LevelTooLow:
-                    UiKit.DrawButton(ui, button, "NIVEAU " + b.UnlockLevel + " REQUIS", "lock", UiButtonStyle.Dark, false, false, 42f);
-                    break;
-                case PlayerProfile.BuyResult.NotEnoughCoins:
-                case PlayerProfile.BuyResult.NotEnoughGems:
-                    UiKit.DrawButton(ui, button, "ACHETER " + price, null, UiButtonStyle.Primary, false, false, 44f);
-                    ui.Image(new Rect(button.xMax - 74f, button.y + 22f, 48f, 48f), gems ? "gem" : "coin", new Color(1f, 1f, 1f, 0.6f),
-                             UiFit.Contain);
-                    ui.Text(new Rect(x, button.y - 40f, w, 36f),
-                            gems ? "Pas assez de gemmes : monte de niveau et réussis des succès" : "Pas assez de pièces : ramasse-en en descente",
-                            26f, UiTheme.Orange, UiFont.Bold);
-                    break;
-                default:
-                    if (UiKit.Button(ui, "board_buy", button, "ACHETER " + price, null, UiButtonStyle.Primary, true, 46f))
-                    {
-                        if (profile.Buy(b) == PlayerProfile.BuyResult.Bought)
-                        {
-                            profile.Equip(b.Id);
-                            s.SaveProfile();
-                            s.PreviewBoard(b.Id);
-                            fe.Toast(b.Name + " achetée et équipée !");
-                        }
-                    }
-                    ui.Image(new Rect(button.xMax - 74f, button.y + 22f, 48f, 48f), gems ? "gem" : "coin", Color.white, UiFit.Contain);
-                    break;
-            }
+            float y = r.y + 82f;
+            y += UiKit.Paragraph(ui, new Rect(x, y, w, 80f), description, 30f, UiTheme.TextDim);
+            if (extra == null) return;
+            UiKit.Icon(ui, new Rect(x, y + 10f, 30f, 30f), _tab == Tab.Riders ? "goggles" : "gift", UiTheme.Sky);
+            ui.Text(new Rect(x + 40f, y + 4f, w - 40f, 42f), extra, 28f, UiTheme.Sky, UiFont.Bold);
         }
     }
 }

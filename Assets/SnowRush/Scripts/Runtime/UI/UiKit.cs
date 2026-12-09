@@ -256,6 +256,88 @@ namespace SnowRush.UI
             return w;
         }
 
+        /// <summary>Largeur de <see cref="Price"/> pour ce prix (pour le centrer ou l'aligner à droite).</summary>
+        public static float PriceWidth(UiCanvas ui, int price, float size, int oldPrice = 0)
+        {
+            float w = size * 1.2f + ui.TextWidth(UiFormat.Number(price), size, UiFont.Black);
+            if (oldPrice > price) w += ui.TextWidth(UiFormat.Number(oldPrice), size * 0.62f, UiFont.Bold) + size * 0.42f;
+            return w;
+        }
+
+        /// <summary>
+        /// Prix en pièces ou en gemmes, posé à droite de <paramref name="leftMiddle"/> ; l'ancien prix barré devant
+        /// (offre du jour) si <paramref name="oldPrice"/> est plus grand.
+        /// </summary>
+        public static void Price(UiCanvas ui, Vector2 leftMiddle, int price, bool gems, float size, int oldPrice = 0, float alpha = 1f)
+        {
+            float x = leftMiddle.x, y = leftMiddle.y;
+            if (oldPrice > price)
+            {
+                string old = UiFormat.Number(oldPrice);
+                float os = size * 0.62f;
+                float ow = ui.TextWidth(old, os, UiFont.Bold);
+                ui.Text(new Rect(x, y - os * 0.75f, ow + 6f, os * 1.5f), old, os, UiCanvas.WithAlpha(UiTheme.TextDim, alpha), UiFont.Bold);
+                ui.Fill(new Rect(x - 4f, y - 2f, ow + 8f, 4f), UiCanvas.WithAlpha(UiTheme.Red, alpha), 2f);
+                x += ow + size * 0.42f;
+            }
+            float icon = size * 1.05f;
+            ui.Image(new Rect(x, y - icon * 0.5f, icon, icon), gems ? "gem" : "coin", UiCanvas.WithAlpha(Color.white, alpha), UiFit.Contain);
+            x += size * 1.2f;
+            string text = UiFormat.Number(price);
+            ui.Text(new Rect(x, y - size * 0.75f, ui.TextWidth(text, size, UiFont.Black) + 8f, size * 1.5f), text, size,
+                    UiCanvas.WithAlpha(gems ? UiTheme.Gem : UiTheme.Gold, alpha), UiFont.Black);
+        }
+
+        /// <summary>Texte d'une ligne réduit si besoin pour tenir dans <paramref name="r"/> (noms longs, petits écrans).</summary>
+        public static void FitText(UiCanvas ui, Rect r, string text, float size, Color color, UiFont font = UiFont.Black,
+                                   UiAlign align = UiAlign.Left, UiTextFx fx = UiTextFx.None)
+        {
+            float w = ui.TextWidth(text, size, font);
+            if (w > r.width && w > 0f) size *= Mathf.Max(0.55f, r.width / w);
+            ui.Text(r, text, size, color, font, align, fx);
+        }
+
+        /// <summary>
+        /// Rayon de la colonne de gauche (boutique, personnalisation) : icône, nom, compteur facultatif à droite (« 3/6 »),
+        /// étiquette BIENTÔT si le rayon n'existe pas encore, pastille rouge facultative (nombre de nouveautés).
+        /// </summary>
+        public static bool CategoryButton(UiCanvas ui, string id, Rect r, string icon, string label, bool active, bool available = true,
+                                          string note = null, int badge = 0)
+        {
+            var state = ui.Button(id, r);
+            ui.Fill(r, active ? UiTheme.Blue : (state.Pressed ? UiTheme.PanelLight : UiTheme.Panel), 20f);
+            if (!active) ui.Border(r, UiTheme.Stroke, 2f, 20f);
+            float h = r.height;
+            Icon(ui, new Rect(r.x + 18f, r.y + 18f, h - 36f, h - 36f), icon, available ? Color.white : UiTheme.TextDim);
+            float noteW = 0f;
+            if (!string.IsNullOrEmpty(note))
+            {
+                noteW = ui.TextWidth(note, 28f, UiFont.Black) + 14f;
+                ui.Text(new Rect(r.xMax - noteW - 10f, r.y, noteW, h), note, 28f, active ? Color.white : UiTheme.Sky, UiFont.Black,
+                        UiAlign.Center);
+            }
+            Color text = active ? Color.white : (available ? new Color(0.9f, 0.94f, 1f) : UiTheme.TextDim);
+            FitText(ui, new Rect(r.x + h + 4f, r.y, r.width - h - 14f - noteW, h), label, 36f, text);
+            if (!available)
+            {
+                float tagW = ui.TextWidth("BIENTÔT", 20f, UiFont.Black) + 22f;
+                Tag(ui, new Vector2(r.xMax - tagW - 10f, r.y - 10f), "BIENTÔT", UiTheme.Orange, UiTheme.Ink, 20f);
+            }
+            if (badge > 0) Badge(ui, new Vector2(r.xMax - 6f, r.y + 6f), badge);
+            return state.Clicked;
+        }
+
+        /// <summary>Pastille rouge avec un nombre (nouveautés), centrée sur <paramref name="center"/>.</summary>
+        public static void Badge(UiCanvas ui, Vector2 center, int count)
+        {
+            string text = UiFormat.Number(count);
+            float d = 40f, w = Mathf.Max(d, ui.TextWidth(text, 26f, UiFont.Black) + 20f);
+            var r = new Rect(center.x - w * 0.5f, center.y - d * 0.5f, w, d);
+            ui.Fill(r, Color.white, d * 0.5f);
+            ui.Fill(UiCanvas.Inset(r, 3f), UiTheme.Red, d * 0.5f - 3f);
+            ui.Text(r, text, 26f, Color.white, UiFont.Black, UiAlign.Center);
+        }
+
         /// <summary>Badge de niveau : losange bleu avec le numéro.</summary>
         public static void LevelBadge(UiCanvas ui, Vector2 center, float size, int level)
         {

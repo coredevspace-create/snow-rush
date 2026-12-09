@@ -1,3 +1,5 @@
+using System;
+using SnowRush.Simulation;
 using UnityEngine;
 
 namespace SnowRush.UI
@@ -7,7 +9,10 @@ namespace SnowRush.UI
         Main,
         Modes,
         Maps,
+        /// <summary>Personnalisation : équiper ce que l'on possède.</summary>
         Customize,
+        /// <summary>Boutique : acheter avec la monnaie gagnée en jeu.</summary>
+        Shop,
         Records,
         Achievements,
         Settings,
@@ -27,10 +32,20 @@ namespace SnowRush.UI
         private MenuPage _returnPage = MenuPage.Main;
         private SessionPhase _lastPhase = (SessionPhase)(-1);
 
+        // Fenêtre ouverte (titre non nul) : information (COMPRIS) ou confirmation (ANNULER / action).
         private string _modalTitle;
         private string _modalText;
         private string _modalIcon;
-        private bool _modalConfirmReset;
+        private string _modalImage;
+        private UiFit _modalImageFit;
+        private Color _modalAccent;
+        private Action<IGameSession> _modalConfirm;
+        private string _modalConfirmLabel;
+        private string _modalConfirmIcon;
+        private UiButtonStyle _modalConfirmStyle;
+        private int _modalPrice;
+        private int _modalOldPrice;
+        private bool _modalPriceGems;
         private float _modalTime;
 
         private string _toast;
@@ -40,6 +55,13 @@ namespace SnowRush.UI
         private readonly ResultsScreen _results = new ResultsScreen();
         private readonly MenuScreens _menus = new MenuScreens();
         private readonly CustomizeScreen _customize = new CustomizeScreen();
+        private readonly ShopScreen _shop = new ShopScreen();
+        private ShopTab _shopTab = ShopTab.Offers;
+
+        /// <summary>Aperçu 3D du rider qu'on fait tourner au doigt (boutique et personnalisation).</summary>
+        public ShowcaseTurntable Turntable { get; } = new ShowcaseTurntable();
+
+        private bool ShowcasePage => Page == MenuPage.Customize || Page == MenuPage.Shop;
 
         public void Draw(UiCanvas ui, IGameSession s)
         {
@@ -51,8 +73,9 @@ namespace SnowRush.UI
             switch (s.Phase)
             {
                 case SessionPhase.Menu:
-                    s.Showcase = Page == MenuPage.Customize ? ShowcaseView.Customize : ShowcaseView.Menu;
+                    s.Showcase = ShowcasePage ? ShowcaseView.Customize : ShowcaseView.Menu;
                     DrawMenuPage(ui, s);
+                    s.PreviewYaw = ShowcasePage ? Turntable.Yaw : 0f;
                     break;
                 case SessionPhase.Countdown:
                 case SessionPhase.Running:
@@ -99,6 +122,7 @@ namespace SnowRush.UI
                 case MenuPage.Modes: _menus.DrawModes(ui, s, this); break;
                 case MenuPage.Maps: _menus.DrawMaps(ui, s, this); break;
                 case MenuPage.Customize: _customize.Draw(ui, s, this); break;
+                case MenuPage.Shop: _shop.Draw(ui, s, this); break;
                 case MenuPage.Records: _menus.DrawRecords(ui, s, this); break;
                 case MenuPage.Achievements: _menus.DrawAchievements(ui, s, this); break;
                 case MenuPage.Settings: _menus.DrawSettings(ui, s, this); break;
@@ -112,14 +136,26 @@ namespace SnowRush.UI
         {
             if (page == Page) return;
             if (page == MenuPage.Settings) _returnPage = Page == MenuPage.Credits ? _returnPage : Page;
-            if (Page == MenuPage.Customize)
+            if (ShowcasePage)
             {
+                // Fin de l'essayage : le rider reprend son équipement et se remet de face.
                 s.PreviewBoard(null);
                 s.PreviewLook(s.Profile.Look);
+                Turntable.Reset();
             }
             if (page == MenuPage.Customize) _customize.Open(s);
+            if (page == MenuPage.Shop) _shop.Open(s, _shopTab);
             Page = page;
             PageTime = 0f;
+        }
+
+        /// <summary>Ouvre la boutique sur un rayon (depuis la personnalisation : « à débloquer en boutique »).</summary>
+        public void OpenShop(ShopTab tab, IGameSession s)
+        {
+            _shopTab = tab;
+            if (Page == MenuPage.Shop) _shop.Open(s, tab);
+            else Navigate(MenuPage.Shop, s);
+            _shopTab = ShopTab.Offers; // depuis l'accueil, la boutique s'ouvre sur les offres du jour
         }
 
         /// <summary>Retour depuis une page secondaire.</summary>
@@ -138,10 +174,13 @@ namespace SnowRush.UI
             switch (action)
             {
                 case UiKit.TopBarAction.BuyCoins:
+                    // Pas de paquets de monnaie : tout s'achète avec ce que l'on gagne en jeu.
+                    Info("PIÈCES", "Les pièces se ramassent sur la piste, en Descente comme en Sans fin. Elles achètent riders, " +
+                                   "planches et accessoires en boutique. Aucun achat en argent réel.", "coin");
+                    break;
                 case UiKit.TopBarAction.BuyGems:
-                    ComingSoon("BOUTIQUE", "Les packs de pièces et de gemmes arriveront avec un paiement sécurisé, vérifié sur nos serveurs. " +
-                                           "Rien n'est vendu pour l'instant : les pièces se gagnent en descente, les gemmes en montant de niveau " +
-                                           "et avec les succès.", "cart");
+                    Info("GEMMES", "Les gemmes se gagnent en montant de niveau et en réussissant des succès. Elles achètent les " +
+                                   "objets épiques et légendaires de la boutique. Aucun achat en argent réel.", "gem");
                     break;
                 case UiKit.TopBarAction.Premium:
                     ComingSoon("PASSE PREMIUM", "Le Passe Premium arrivera avec les achats sécurisés (vérifiés sur serveur). " +
@@ -156,22 +195,72 @@ namespace SnowRush.UI
         // ------------------------------------------------------------------ Fenêtres et messages
 
         /// <summary>Fenêtre d'information pour une fonction pas encore disponible (jamais de faux achat).</summary>
-        public void ComingSoon(string title, string text, string icon = "info")
+        public void ComingSoon(string title, string text, string icon = "info") => OpenModal(title, text, icon);
+
+        /// <summary>Fenêtre d'information illustrée par une image de Resources/UI (« coin », « gem »).</summary>
+        private void Info(string title, string text, string image)
         {
-            _modalTitle = title;
-            _modalText = text;
-            _modalIcon = icon;
-            _modalConfirmReset = false;
-            _modalTime = 0f;
+            OpenModal(title, text, null);
+            _modalImage = image;
+            _modalImageFit = UiFit.Contain;
+            _modalAccent = image == "gem" ? UiTheme.Gem : UiTheme.Gold;
+        }
+
+        /// <summary>Demande une confirmation : ANNULER, ou <paramref name="label"/> qui lance <paramref name="onConfirm"/>.</summary>
+        public void Confirm(string title, string text, string icon, string label, string labelIcon, UiButtonStyle style,
+                            Action<IGameSession> onConfirm)
+        {
+            OpenModal(title, text, icon);
+            _modalConfirm = onConfirm;
+            _modalConfirmLabel = label;
+            _modalConfirmIcon = labelIcon;
+            _modalConfirmStyle = style;
+        }
+
+        /// <summary>
+        /// Confirmation d'achat : image de l'objet, prix (l'ancien barré pour une offre du jour), ANNULER / ACHETER.
+        /// Toujours avec la monnaie gagnée en jeu.
+        /// </summary>
+        public void ConfirmPurchase(ShopItem item, int priceCoins, int priceGems, Action<IGameSession> onBuy)
+        {
+            bool gems = item.PaidInGems;
+            string kind = item.KindName.ToLowerInvariant();
+            string rarity = BoardCatalog.RarityName(item.Rarity).ToLowerInvariant();
+            Confirm("ACHETER ?",
+                    $"« {item.Name} » ({kind}, {rarity}), payé avec tes {(gems ? "gemmes" : "pièces")} gagnées en jeu.",
+                    "cart", "ACHETER", "cart", UiButtonStyle.Primary, onBuy);
+            _modalImage = item.Image;
+            _modalImageFit = item.Kind == ShopItemKind.Rider ? UiFit.Cover : UiFit.Contain;
+            _modalAccent = UiTheme.RarityColor(item.Rarity);
+            _modalPriceGems = gems;
+            _modalPrice = gems ? priceGems : priceCoins;
+            _modalOldPrice = gems ? item.PriceGems : item.PriceCoins;
         }
 
         public void ConfirmReset()
+            => Confirm("RÉINITIALISER ?",
+                       "Toute la progression de cet appareil sera effacée : pièces, gemmes, niveau, riders, planches, accessoires, " +
+                       "records et succès.", "restart", "EFFACER", "restart", UiButtonStyle.Danger, s =>
+                       {
+                           s.ResetProgress();
+                           Toast("Progression réinitialisée");
+                       });
+
+        private void OpenModal(string title, string text, string icon)
         {
-            _modalTitle = "RÉINITIALISER ?";
-            _modalText = "Toute la progression de cet appareil sera effacée : pièces, gemmes, niveau, planches, records et succès.";
-            _modalIcon = "restart";
-            _modalConfirmReset = true;
+            _modalTitle = title;
+            _modalText = text;
+            _modalIcon = icon ?? "info";
+            _modalImage = null;
+            _modalConfirm = null;
+            _modalPrice = _modalOldPrice = 0;
             _modalTime = 0f;
+        }
+
+        private void CloseModal()
+        {
+            _modalTitle = null;
+            _modalConfirm = null;
         }
 
         public void Toast(string text)
@@ -187,39 +276,63 @@ namespace SnowRush.UI
             ui.Fill(new Rect(0f, 0f, ui.W, ui.H), UiCanvas.WithAlpha(UiTheme.Dim, appear * 1.2f));
 
             float w = 980f;
-            float textSize = 34f;
+            float textSize = 34f, lineHeight = textSize * 1.22f;
             var lines = UiTextWrap.Lines(ui, _modalText, textSize, UiFont.SemiBold, w - 120f);
-            float h = 330f + lines.Length * textSize * 1.22f;
+            bool image = _modalImage != null;
+            bool price = _modalPrice > 0;
+            float top = image ? 104f : 62f; // le titre passe sous l'icône ou sous l'image
+            float h = 330f + (top - 62f) + lines.Length * lineHeight + (price ? 96f : 0f);
             var panel = UiCanvas.Scale(UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.5f), w, h), 0.92f + 0.08f * appear);
             UiKit.Panel(ui, panel, 36f, UiTheme.PanelSolid);
 
-            var iconRect = new Rect(panel.center.x - 50f, panel.y - 50f, 100f, 100f);
-            ui.Fill(iconRect, UiTheme.Blue, 50f);
-            ui.Border(iconRect, new Color(1f, 1f, 1f, 0.5f), 4f, 50f);
-            UiKit.Icon(ui, UiCanvas.Inset(iconRect, 24f), _modalIcon, Color.white);
+            if (image)
+            {
+                var box = new Rect(panel.center.x - 82f, panel.y - 82f, 164f, 164f);
+                ui.Fill(new Rect(box.x, box.y + 8f, box.width, box.height), new Color(0f, 0.01f, 0.05f, 0.35f), 32f);
+                ui.Fill(box, UiTheme.PanelLight, 32f);
+                ui.Fill(box, UiCanvas.WithAlpha(_modalAccent, 0.2f), 32f);
+                ui.Image(UiCanvas.Inset(box, _modalImageFit == UiFit.Cover ? 6f : 14f), _modalImage, Color.white, _modalImageFit, 26f);
+                ui.Border(box, _modalAccent, 4f, 32f);
+            }
+            else
+            {
+                var iconRect = new Rect(panel.center.x - 50f, panel.y - 50f, 100f, 100f);
+                ui.Fill(iconRect, UiTheme.Blue, 50f);
+                ui.Border(iconRect, new Color(1f, 1f, 1f, 0.5f), 4f, 50f);
+                UiKit.Icon(ui, UiCanvas.Inset(iconRect, 24f), _modalIcon, Color.white);
+            }
 
-            ui.Text(new Rect(panel.x, panel.y + 62f, panel.width, 80f), _modalTitle, 62f, Color.white, UiFont.Black, UiAlign.Center);
+            ui.Text(new Rect(panel.x, panel.y + top, panel.width, 80f), _modalTitle, 62f, Color.white, UiFont.Black, UiAlign.Center);
+            float ty = panel.y + top + 88f;
             for (int i = 0; i < lines.Length; i++)
-                ui.Text(new Rect(panel.x + 60f, panel.y + 150f + i * textSize * 1.22f, panel.width - 120f, textSize * 1.22f), lines[i],
-                        textSize, UiTheme.TextDim, UiFont.SemiBold, UiAlign.Center);
+                ui.Text(new Rect(panel.x + 60f, ty + i * lineHeight, panel.width - 120f, lineHeight), lines[i], textSize, UiTheme.TextDim,
+                        UiFont.SemiBold, UiAlign.Center);
+            if (price)
+            {
+                const float size = 58f;
+                float pw = UiKit.PriceWidth(ui, _modalPrice, size, _modalOldPrice);
+                UiKit.Price(ui, new Vector2(panel.center.x - pw * 0.5f, ty + lines.Length * lineHeight + 50f), _modalPrice, _modalPriceGems,
+                            size, _modalOldPrice);
+            }
 
             float by = panel.yMax - 130f;
-            if (_modalConfirmReset)
+            if (_modalConfirm != null)
             {
                 if (UiKit.Button(ui, "modal_cancel", new Rect(panel.center.x - 330f, by, 300f, 96f), "ANNULER", null, UiButtonStyle.Dark)
                     || ui.BackPressed)
-                    _modalTitle = null;
-                if (UiKit.Button(ui, "modal_reset", new Rect(panel.center.x + 30f, by, 300f, 96f), "EFFACER", "restart", UiButtonStyle.Danger))
+                    CloseModal();
+                else if (UiKit.Button(ui, "modal_confirm", new Rect(panel.center.x + 30f, by, 300f, 96f), _modalConfirmLabel,
+                                      _modalConfirmIcon, _modalConfirmStyle))
                 {
-                    _modalTitle = null;
-                    s.ResetProgress();
-                    Toast("Progression réinitialisée");
+                    var action = _modalConfirm;
+                    CloseModal(); // avant l'action : elle peut ouvrir une autre fenêtre
+                    action(s);
                 }
             }
             else if (UiKit.Button(ui, "modal_ok", new Rect(panel.center.x - 170f, by, 340f, 96f), "COMPRIS", null, UiButtonStyle.Primary)
                      || ui.BackPressed)
             {
-                _modalTitle = null;
+                CloseModal();
             }
         }
 

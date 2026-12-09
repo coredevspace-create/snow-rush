@@ -198,6 +198,33 @@ namespace SnowRush.Simulation.Tests
                 Assert.AreEqual(AccessorySlot.Hat, hat.Slot);
         }
 
+        [Test]
+        public void Collection_HoldsEveryItem_SoldOrGiven_AndCountsWhatThePlayerOwns()
+        {
+            var riders = Shop.Collection(ShopItemKind.Rider);
+            var boards = Shop.Collection(ShopItemKind.Board);
+            var hats = Shop.Collection(ShopItemKind.Accessory, AccessorySlot.Hat);
+            var packs = Shop.Collection(ShopItemKind.Accessory, AccessorySlot.Pack);
+            Assert.AreEqual(RiderCatalog.All.Length, riders.Length);
+            Assert.AreEqual(BoardCatalog.All.Length, boards.Length);
+            Assert.AreEqual(AccessoryCatalog.All.Length, hats.Length + packs.Length);
+            Assert.AreSame(hats, Shop.Collection(ShopItemKind.Accessory, AccessorySlot.Hat), "gardée en mémoire");
+            Assert.AreEqual("bonnet_blaze", hats[0].Id, "le bonnet offert avec Blaze fait partie de la collection");
+            foreach (var pack in packs) Assert.AreEqual(AccessorySlot.Pack, pack.Slot);
+
+            var forSale = Shop.ForSale(ShopItemKind.Accessory, AccessorySlot.Pack);
+            Assert.AreSame(forSale, Shop.ForSale(ShopItemKind.Accessory, AccessorySlot.Pack));
+            Assert.AreEqual(Shop.InCategory(ShopItemKind.Accessory, AccessorySlot.Pack).Count, forSale.Length);
+
+            var p = new PlayerProfile();
+            Assert.AreEqual(1, Shop.Owned(p, riders), "le rider de départ");
+            Assert.AreEqual(1, Shop.Owned(p, boards), "la planche de départ");
+            Assert.AreEqual(0, Shop.Owned(p, hats));
+            var rich = Rich();
+            Assert.AreEqual(PlayerProfile.BuyResult.Bought, rich.Buy(RiderCatalog.Get("braise")));
+            Assert.AreEqual(1, Shop.Owned(rich, hats), "Blaze vient avec son bonnet");
+        }
+
         // ------------------------------------------------------------------ Offres du jour
 
         [Test]

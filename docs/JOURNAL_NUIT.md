@@ -14,10 +14,10 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   Descente 864 × 1152 (portrait, à recadrer), cartes FREERIDE et SNOWPARK 1152 × 864.
 - **Temps 2 en cours** (autonomie totale). Fait : P1a (chute au départ), P1e (erreur de la Console : bug de Unity,
   pas notre code), P1c (aperçu blanc de Braise : cause trouvée et corrigée), P1b (rider visible la nuit : lumière
-  qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus). En cours : P1d
-  (BOUTIQUE et PERSONNALISATION séparées), en trois commits : 1) logique (accessoires séparés des riders, offres du
-  jour, noms américains) : fait ; 2) vignettes des accessoires et icônes : fait ; 3) les deux écrans. Ensuite : les
-  images.
+  qui le suit, contour, bandes réfléchissantes, lampe frontale ; éclaire aussi l'aperçu des menus), P1d
+  (BOUTIQUE et PERSONNALISATION séparées, en trois commits : logique, vignettes, puis les deux écrans avec le rider
+  qu'on fait tourner au doigt). Suivant : les images (traitement, import, CREDITS, remplacement de l'interface
+  provisoire), puis P2 et P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
   « Décisions »).
 - **Pour reprendre :** `git fetch origin nuit/2026-12-09` puis `git merge --ff-only FETCH_HEAD`, regarder ce qui est
@@ -115,7 +115,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 6 | `606e75f` | P1c : aperçu tout blanc de Braise corrigé (normales nulles du revers du bonnet) + test des accessoires |
 | 7 | `a2f4bf5` | P1b : rider visible la nuit (lumière qui le suit, contour, bandes réfléchissantes, lampe frontale en option) |
 | 8 | `03b5072` | P1d, 1/3 : accessoires séparés des riders, offres du jour (logique et tests), noms Chase / Skye / Blaze / Nova |
-| 9 | (ce commit) | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
+| 9 | `5abf7fa` | P1d, 2/3 : vignettes des 11 accessoires (Blender), icônes étiquette, boutique, 360°, glisser, bonnet |
+| 10 | (ce commit) | P1d, 3/3 : écrans BOUTIQUE et PERSONNALISATION séparés, essayage, achat confirmé, rider qu'on fait tourner |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -264,7 +265,7 @@ reproduit l'éclairage URP de nuit (en course et dans le menu, avant et après).
 - Le calque 30 est pris s'il n'existe pas de calque « Rider ». S'il sert déjà à autre chose, nommer un calque libre
   « Rider » : le code le prend automatiquement.
 
-## P1d : BOUTIQUE et PERSONNALISATION séparées (en cours)
+## P1d : BOUTIQUE et PERSONNALISATION séparées
 
 **Avant** : les deux boutons du menu ouvraient la même page (la personnalisation, où l'on achetait et équipait).
 
@@ -309,6 +310,40 @@ son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
   le projet (absent des Material Icons). Rendues seules : `node Tools/UiArt/render.js Icons/ico_<nom>.png`.
 - Import : dossier `Resources/UI`, donc mêmes réglages automatiques que le reste de l'interface.
 
+**3/3, les deux écrans** :
+
+- **Menu principal** : BOUTIQUE ouvre la boutique, PERSONNALISATION la personnalisation : deux pages distinctes
+  (`MenuPage.Shop`, `MenuPage.Customize`), avec le même cadrage du rider au centre.
+- **BOUTIQUE** (`ShopScreen`) : rayons à gauche (Offres du jour, Riders, Snowboards, Bonnets, Sacs à dos), rider au
+  centre, panneau à droite.
+  - Offres du jour : 3 cartes (image, famille, rareté, remise en biais, ancien prix barré, nouveau prix, ACHETER),
+    « Nouvelles offres chaque jour » sans compte à rebours, et le rappel « Pièces et gemmes se gagnent en jeu. Aucun
+    achat en argent réel. ». Pastille rouge sur le rayon, vue depuis les autres rayons : offres encore à prendre.
+  - Rayons : tout ce qui est en vente, prix en pièces ou en gemmes, niveau requis (cadenas), « À TOI » pour ce qui est
+    déjà acheté, compteur « à toi 1/3 ». Fiche en bas : nom, rareté, description, équipement fourni (riders), ACHETER
+    avec le prix. Grille adaptée au nombre d'objets (peu d'objets : grandes cases).
+  - Essayage : toucher un objet le montre sur le rider (rider, planche, bonnet et sac s'additionnent) ; « MA TENUE »
+    remet l'équipement réel ; en sortant de la page, le rider reprend son équipement.
+  - Achat : fenêtre de confirmation (image de l'objet, prix, ancien prix barré pour une offre, ANNULER / ACHETER), puis
+    « Nouveau dans ta collection : … » et un éclat doré ; le bouton devient ÉQUIPER. Sans assez de monnaie, le bouton
+    reste touchable et dit combien il manque et comment en gagner.
+- **PERSONNALISATION** (`CustomizeScreen`) : seulement ce qu'on possède. Toucher un objet l'équipe (sauvegardé tout de
+  suite, petit rebond de la case) ; « AUCUN » retire le bonnet ou le sac ; compteur par rayon (« 2/6 ») et carte
+  COLLECTION au total ; case « + N EN BOUTIQUE » qui ouvre la boutique sur le bon rayon ; fiche de l'objet porté
+  (« Offert avec Blaze » pour un accessoire signature). Effets et Poses restent BIENTÔT.
+- **Rider qu'on fait tourner** (`ShowcaseTurntable`) : glisser le doigt dans la zone du rider le fait tourner sur
+  lui-même, avec un peu d'élan au lâcher ; l'aide « Glisse pour faire tourner » s'efface au premier geste ; le rider
+  revient de face en quittant la page. Nouveau geste du canevas : `UiCanvas.Drag` (le doigt reste à la zone jusqu'à ce
+  qu'il se lève ; les boutons gardent la priorité).
+- **Fenêtres** : la confirmation devient générique (`FrontEnd.Confirm`, `ConfirmPurchase`) ; la réinitialisation de
+  la progression l'utilise aussi.
+- **« + » des pastilles de pièces et de gemmes** : il explique comment les gagner (il annonçait des packs « bientôt »).
+- **Correctif** : un appui très bref (posé et levé dans la même image) ne déclenche plus deux boutons superposés (le
+  bouton ACHETER posé sur une carte d'offre).
+- **Tests** : 6 tests d'interface (`UiCanvasInputTests` : glisser, doigt pris par un bouton, page changée, appui bref,
+  grille ; compteur « 3/12 ») et 1 test de collection (`ShopTests`). Écrans vérifiés en aperçu hors Unity : offres,
+  essai, confirmation, achat, rayons, joueur débutant sans assez de pièces, personnalisation.
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -349,6 +384,20 @@ son bonnet) ; les deux nouveaux écrans arrivent à l'étape 3.
   changent chaque jour. Rien n'est perdu à ne pas revenir, et seuls des objets achetables sont proposés.
 - **Noms américains appliqués dès maintenant** (prévus avec les images) : le catalogue des riders était modifié pour
   les accessoires, et cela évite tout de suite le doublon entre le rider et la planche « Aurore ».
+- **P1d, la boutique s'ouvre sur les offres du jour**, la première encore à prendre déjà essayée sur le rider : on
+  voit tout de suite ce qu'elle donne, sans rien toucher.
+- **P1d, acheter n'équipe pas** : la boutique achète, la personnalisation équipe. Pour ne pas obliger à changer de
+  page, le bouton devient ÉQUIPER juste après l'achat.
+- **P1d, dans la personnalisation, toucher = équiper** : tout ce qui y est montré est à soi, il n'y a rien à
+  confirmer. Le reste de la collection est à un toucher (« + N EN BOUTIQUE »).
+- **P1d, « + » des pièces et des gemmes** : il n'y a pas de paquets de monnaie à vendre (demande : sans argent réel).
+  Le bouton explique donc comment gagner pièces et gemmes, au lieu d'annoncer des packs.
+- **P1d, textes neutres** (« À TOI », « Nouveau dans ta collection : Skye ») : les riders ont des prénoms épicènes,
+  on n'accorde pas d'adjectif avec eux.
+- **P1d, monnaie insuffisante** : le bouton ACHETER reste touchable et dit combien il manque (« Il te manque 50
+  pièces : ramasse-les en descente »), sans pression ni minuterie.
+- **P1d, sens de rotation** : glisser vers la droite fait passer l'avant du rider vers la droite, comme un plateau
+  tournant qu'on pousse du doigt ; 0,3° par unité de glissé (la largeur de la zone fait un demi-tour).
 
 ## À tester dans Unity
 
@@ -386,8 +435,25 @@ le rider s'affiche normalement, avec son bonnet rouge, sans écran blanc. Test R
 **P1e, erreur de la Console** : cliquer sur l'erreur « BeginImportAsyncTask… » et vérifier que sa pile d'appels ne
 cite aucun fichier `Assets/SnowRush/…` (voir la section P1e).
 
-**P1d, étape 1 (logique)** : Personnalisation > Riders : les noms sont Chase, Skye, Blaze et Nova ; Blaze équipé porte
-son bonnet, Nova son sac. Avec une ancienne sauvegarde où Braise était équipé, il garde son bonnet.
+**P1d, BOUTIQUE et PERSONNALISATION** :
+
+1. Menu : BOUTIQUE ouvre la page BOUTIQUE (offres du jour), PERSONNALISATION la page PERSONNALISATION : deux pages
+   différentes. Les noms des riders sont Chase, Skye, Blaze et Nova.
+2. Boutique > Offres du jour : 3 offres, remise et ancien prix barré ; la première est déjà portée par le rider.
+   Toucher une autre carte : le rider la porte. « MA TENUE » remet l'équipement réel.
+3. Glisser le doigt (ou la souris) sur le rider, dans la boutique puis dans la personnalisation : il tourne sur
+   lui-même et garde un peu d'élan. Vers la droite, l'avant du rider doit partir vers la droite. Si c'est l'inverse,
+   me le dire (une ligne : le signe de `step` dans `ShowcaseTurntable.Update`). Le rider doit rester posé sur la neige
+   en tournant. En revenant au menu principal, il est de nouveau de face.
+4. Acheter une offre : ACHETER → fenêtre avec l'image et le prix → ACHETER : pièces débitées, message « Nouveau dans
+   ta collection », le bouton devient ÉQUIPER. Les deux autres offres ne changent pas. Le lendemain (ou en avançant
+   la date du PC), trois nouvelles offres.
+5. Rayons Riders, Snowboards, Bonnets, Sacs à dos : prix, cadenas de niveau, « À TOI ». Avec peu de pièces, le bouton
+   dit combien il manque. Le « + » des pièces et des gemmes explique comment les gagner.
+6. Personnalisation : seulement les objets possédés ; toucher équipe (bordure dorée) ; AUCUN retire le bonnet ; Blaze
+   équipé remet son bonnet ; « + N EN BOUTIQUE » ouvre la boutique sur le bon rayon ; Effets et Poses : BIENTÔT.
+7. Quitter le jeu et le relancer : l'équipement est gardé, et les offres du jour sont les mêmes le même jour. Avec une
+   ancienne sauvegarde où Braise était équipé, il garde son bonnet.
 
 ## Bloqué
 

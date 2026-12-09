@@ -52,6 +52,19 @@ namespace SnowRush.UI
         public bool Down;
     }
 
+    /// <summary>État d'une zone qu'on fait glisser au doigt (aperçu 3D qu'on fait tourner) pour l'image en cours.</summary>
+    public struct UiDrag
+    {
+        /// <summary>Un doigt tient la zone.</summary>
+        public bool Active;
+        /// <summary>Le doigt vient de se poser sur la zone (cette image).</summary>
+        public bool Began;
+        /// <summary>Le doigt vient de se lever (cette image).</summary>
+        public bool Ended;
+        /// <summary>Déplacement du doigt depuis l'image précédente (unités virtuelles).</summary>
+        public Vector2 Delta;
+    }
+
     /// <summary>Un doigt (ou la souris) vu par l'interface, en unités virtuelles (origine en haut à gauche).</summary>
     public struct UiPointer
     {
@@ -101,7 +114,10 @@ namespace SnowRush.UI
         protected readonly List<UiPointer> Pointers = new List<UiPointer>(8);
         private readonly Dictionary<string, int> _captures = new Dictionary<string, int>();
         private readonly HashSet<int> _capturedPointers = new HashSet<int>();
+        /// <summary>Doigts posés et levés dans la même image, déjà pris par un bouton : pas de second clic dessous.</summary>
+        private readonly HashSet<int> _tappedPointers = new HashSet<int>();
         private readonly HashSet<string> _seenButtons = new HashSet<string>();
+        private readonly Dictionary<string, Vector2> _dragLast = new Dictionary<string, Vector2>();
         private readonly List<string> _stale = new List<string>(4); // réutilisée : rien d'alloué à chaque image
 
         // ------------------------------------------------------------------ Dessin
@@ -141,6 +157,7 @@ namespace SnowRush.UI
             for (int i = 0; i < _stale.Count; i++) Release(_stale[i]);
             _stale.Clear();
             _seenButtons.Clear();
+            _tappedPointers.Clear();
         }
 
         // ------------------------------------------------------------------ Boutons
@@ -183,11 +200,12 @@ namespace SnowRush.UI
 
             foreach (var p in Pointers)
             {
-                if (!p.Began || _capturedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
+                if (!p.Began || _capturedPointers.Contains(p.Id) || _tappedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
                 state.Down = true;
                 if (p.Ended)
                 {
                     state.Clicked = true; // appui et relâchement dans la même image (clic très bref)
+                    _tappedPointers.Add(p.Id); // un bouton posé dessous (carte autour du bouton) ne clique pas aussi
                     if (!silent) ButtonClicked?.Invoke();
                     break;
                 }
@@ -199,10 +217,55 @@ namespace SnowRush.UI
             return state;
         }
 
+        /// <summary>
+        /// Zone qu'on fait glisser au doigt : le doigt posé dedans la garde jusqu'à ce qu'il se lève, même s'il en sort.
+        /// À appeler après les boutons posés sur la même zone : un doigt déjà pris par un bouton ne la fait pas glisser.
+        /// </summary>
+        public UiDrag Drag(string id, Rect r)
+        {
+            var state = new UiDrag();
+            _seenButtons.Add(id);
+            OnButtonDrawn(id, r);
+            if (!InputEnabled)
+            {
+                Release(id);
+                return state;
+            }
+
+            if (_captures.TryGetValue(id, out int pointerId))
+            {
+                if (TryGetPointer(pointerId, out var p))
+                {
+                    if (_dragLast.TryGetValue(id, out var last)) state.Delta = p.Position - last;
+                    _dragLast[id] = p.Position;
+                    state.Active = !p.Ended;
+                    if (p.Ended)
+                    {
+                        state.Ended = true;
+                        Release(id);
+                    }
+                }
+                else Release(id);
+                return state;
+            }
+
+            foreach (var p in Pointers)
+            {
+                if (!p.Began || p.Ended || _capturedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
+                _captures[id] = p.Id;
+                _capturedPointers.Add(p.Id);
+                _dragLast[id] = p.Position;
+                state.Active = state.Began = true;
+                break;
+            }
+            return state;
+        }
+
         private void Release(string id)
         {
             if (_captures.TryGetValue(id, out int pointerId)) _capturedPointers.Remove(pointerId);
             _captures.Remove(id);
+            _dragLast.Remove(id);
         }
 
         private bool TryGetPointer(int id, out UiPointer pointer)
@@ -231,5 +294,26 @@ namespace SnowRush.UI
         public static Rect Scale(Rect r, float s) => Centered(r.center, r.width * s, r.height * s);
 
         public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
+
+        /// <summary>
+        /// Colonnes d'une grille de <paramref name="count"/> cases de proportions <paramref name="aspect"/> (hauteur sur
+        /// largeur) : les plus grandes cases qui tiennent dans <paramref name="area"/>, entre <paramref name="minColumns"/>
+        /// et <paramref name="maxColumns"/> colonnes (peu d'objets : grandes cases). <paramref name="cell"/> : taille des cases.
+        /// </summary>
+        public static int Grid(int count, Vector2 area, float aspect, float gap, int minColumns, int maxColumns, out Vector2 cell)
+        {
+            count = Mathf.Max(1, count);
+            int columns = Mathf.Max(1, minColumns);
+            for (; columns < maxColumns; columns++)
+            {
+                float w = (area.x - (columns - 1) * gap) / columns;
+                int r = (count + columns - 1) / columns;
+                if (r * w * aspect + (r - 1) * gap <= area.y + 0.5f) break;
+            }
+            float width = (area.x - (columns - 1) * gap) / columns;
+            int rows = (count + columns - 1) / columns;
+            cell = new Vector2(width, Mathf.Min(width * aspect, (area.y - (rows - 1) * gap) / rows));
+            return columns;
+        }
     }
 }
