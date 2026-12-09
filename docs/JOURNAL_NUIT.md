@@ -21,8 +21,8 @@ Journal de la nuit précédente (étapes A à G) : [JOURNAL_NUIT_2026-12-08.md](
   (fonds illustrés derrière le rider 3D : accueil de jour et de nuit, boutique, personnalisation ; fond de l'écran de
   fin), images 3/3 (trophée illustré sur la page SUCCÈS, illustrations citées dans les CRÉDITS du jeu).
 - **P2 en cours** (rétention), en six étapes : 1. REJOUER en moins de 2 s (fait) ; 2. récompenses, coffres gratuits
-  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des trophées ;
-  5. collection
+  et calendrier de 7 jours (fait) ; 3. missions et multiplicateur permanent (fait) ; 4. route des sommets
+  (logique faite, écrans à faire) ; 5. collection
   (compteurs, sets) ; 6. « jus » (particules, sons, montée de niveau, « presque ! »). Les dernières images (cadeau,
   missions, coffres, fond des récompenses) arrivent avec les étapes 2 à 4. Puis P3.
 - **Demande ajoutée** : donner aux riders des noms dans le style américain, comme dans Subway Surfers (voir
@@ -131,7 +131,8 @@ comment, ce qui bloque, la suite) et tout pousser sur `nuit/2026-12-09`.
 | 15 | `5ecd42b` | P2, 2/6 (logique) : récompenses, coffres gratuits au contenu connu d'avance, calendrier de 7 jours, 13 tests |
 | 16 | `e2a58ec` | P2, 2/6 (écrans) : page CADEAUX, tuile de l'accueil avec pastille rouge, ouverture animée des coffres, particules |
 | 17 | `fef2f52` | P2, 3/6 (logique) : missions du jour et de la semaine, multiplicateur de score permanent (x1 → x3), 13 tests |
-| 18 | (ce commit) | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
+| 18 | `3da0944` | P2, 3/6 (écrans) : page MISSIONS, tuile avec pastille, multiplicateur en course et à l'arrivée, en-têtes 4:3 |
+| 19 | (ce commit) | P2, 4/6 (logique) : route des sommets, flocons gagnés en jouant, 30 paliers, icône flocon, 7 tests |
 
 ## P1a : chute au départ (diagnostic et correction)
 
@@ -511,6 +512,22 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
 - En-têtes des pages (tous les écrans) : sur un écran étroit (4:3), l'image du sous-titre disparaît puis le texte
   rétrécit pour ne jamais passer sous les compteurs de pièces et de gemmes (défaut vu sur CADEAUX et MISSIONS).
 
+### 4/6 : route des sommets (« route des trophées » à la SNOW RUSH)
+
+**Logique** (`Simulation/Road.cs`, testée par `RoadTests`) :
+
+- Chaque partie rapporte des **flocons** (`Road.FlakesFor`, appelé par `ApplyRun`) : descente terminée +10, sans chute
+  +5, 1 flocon pour 2 figures (10 au plus), combo x5 +3, nouveau record +5 ; en Sans fin, 1 flocon par 100 m (30 au
+  plus) à la place de l'arrivée. Une partie quittée garde ses figures. **Les flocons ne se perdent jamais.**
+- **30 paliers**, de 25 à 5 000 flocons, récompenses fixées et visibles d'avance : pièces, gemmes, coffres rares et
+  épiques, Bonnet Neige, planche Smile, Sac Kaki, Bonnet Glacier, rider Skye, planche Toxique, Sac Glacier, rider
+  Blaze et, **au sommet, la planche légendaire Gold Rush**. Un objet déjà possédé devient la moitié de son prix.
+- Les paliers se récupèrent dans l'ordre, d'un toucher chacun (`Road.ClaimNext`) ; un coffre va dans CADEAUX avec
+  son contenu déjà tiré. Rythme prévu : premier palier en deux parties, dixième vers la 40e partie, sommet vers la
+  280e : la route dure, sans saison ni date limite.
+- Icône **flocon** (`ico_snowflake`, Material Icons « ac_unit », ajoutée à `Tools/UiArt/make_ui_art.py` et rendue
+  seule avec `node Tools/UiArt/render.js ico_snowflake`).
+
 ## Décisions
 
 - **Pas de portraits de riders à générer.** Les vignettes actuelles sont des rendus du vrai modèle 3D, fidèles au
@@ -609,6 +626,15 @@ Sans le shader, un avertissement est écrit dans la Console et les menus gardent
   le maximum. Au plafond, une mission donne toujours ses pièces. Le multiplicateur ne baisse jamais (garde-fou).
 - **P2, les records comptent avec le multiplicateur** : c'est le principe d'un multiplicateur de score ; il ne monte
   qu'en jouant, il est donc juste qu'il serve aux records.
+- **P2, route : des « flocons » plutôt que des « trophées »** : la demande cite la route des trophées comme modèle ;
+  pour ne pas recopier Brawl Stars et rester dans l'univers de la neige, les points s'appellent des flocons et la
+  route mène « aux sommets ». Différence voulue : on ne perd **jamais** de flocons (Brawl Stars en retire après
+  une défaite) ; garde-fou « rien qui punit ».
+- **P2, flocons gagnés par la façon de jouer** (arrivée, sans chute, figures, combo, record) et plafonnés par partie
+  (une partie Sans fin interminable ne rapporte pas sans limite) : on progresse en jouant bien, pas en jouant
+  longtemps.
+- **P2, l'image « trophée » sert à la route** (sa destination prévue dans la liste des images : « route de
+  progression, records et succès »).
 - **P2, missions passées regroupées en une bande** : un joueur qui revient après quelques jours retrouve ses
   récompenses (rien de perdu) sans que la page devienne illisible ; un seul toucher pour tout récupérer.
 - **P2, la récompense des missions se récupère à la main** (pas d'ajout automatique) : c'est le moment où le

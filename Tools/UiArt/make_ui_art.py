@@ -44,7 +44,7 @@ ICONS = {
     "back": "e5c4", "finish": "f06e", "fire": "e80e", "trending": "e8e5", "gift": "e8b1", "unlock": "e898",
     "restart": "f053", "vibration": "e62d", "goggles": "e8f4",
     "favorite": "e87d", "heart_broken": "eac2", "all_inclusive": "eb3d",
-    "sell": "f05b", "storefront": "ea12", "rotate": "e577", "swipe": "e9ec",
+    "sell": "f05b", "storefront": "ea12", "rotate": "e577", "swipe": "e9ec", "snowflake": "eb3b",
 }
 for name, code in ICONS.items():
     add(f"{OUT_UI}/Icons/ico_{name}.png", 128, 128,

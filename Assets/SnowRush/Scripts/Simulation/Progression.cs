@@ -134,6 +134,8 @@ namespace SnowRush.Simulation
         public readonly List<AchievementDef> NewAchievements = new List<AchievementDef>();
         /// <summary>Missions terminées pendant cette partie (récompense à récupérer sur la page MISSIONS).</summary>
         public readonly List<MissionState> CompletedMissions = new List<MissionState>();
+        /// <summary>Flocons gagnés pour la route des sommets (<see cref="Road.FlakesFor"/>).</summary>
+        public int FlakesGained;
         public bool LevelUp => LevelAfter > LevelBefore;
     }
 
@@ -243,6 +245,12 @@ namespace SnowRush.Simulation
         public int MultiplierSteps;
         /// <summary>Missions récupérées depuis le début.</summary>
         public int MissionsClaimed;
+
+        // Route des sommets (voir Road).
+        /// <summary>Flocons gagnés depuis le début : ils ne se perdent jamais.</summary>
+        public int Flakes;
+        /// <summary>Paliers de la route déjà récupérés (dans l'ordre : les <see cref="RoadClaimed"/> premiers).</summary>
+        public int RoadClaimed;
 
         // Records et statistiques.
         /// <summary>Meilleur score en mode Descente (carte ALPES ; les autres cartes : <see cref="MapRecords"/>).</summary>
@@ -480,6 +488,8 @@ namespace SnowRush.Simulation
             }
             MultiplierSteps = Math.Clamp(MultiplierSteps, 0, Missions.MaxSteps);
             MissionsClaimed = Math.Max(MissionsClaimed, 0);
+            Flakes = Math.Max(Flakes, 0);
+            RoadClaimed = Math.Clamp(RoadClaimed, 0, Road.Steps.Length);
             if (Sensitivity < 0.5f || Sensitivity > 2f) Sensitivity = 1f;
             if (CameraView < 0 || CameraView > 2) CameraView = 0;
             if (Mode != (int)GameMode.Endless) Mode = (int)GameMode.Descente;
@@ -700,6 +710,8 @@ namespace SnowRush.Simulation
             TotalFrontflips += run.Frontflips;
             TotalDistance += Math.Max(0f, run.Distance);
             Missions.Track(this, run, rewards.CompletedMissions);
+            rewards.FlakesGained = Road.FlakesFor(run, rewards.NewBestScore || rewards.NewBestTime || rewards.NewBestDistance);
+            Flakes += rewards.FlakesGained;
 
             // Récompenses : expérience et pièces (ramassées + bonus de score à l'arrivée).
             int score = Math.Max(0, run.Score);
