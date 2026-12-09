@@ -290,6 +290,14 @@ namespace SnowRush.UI
             set => _previewYawTarget = value;
         }
 
+        public Vector2 PreviewOrbit
+        {
+            set
+            {
+                if (cameraController != null) cameraController.SetShowcaseOrbit(value.x, value.y);
+            }
+        }
+
         /// <summary>
         /// Fait tourner le rider sur lui-même dans les menus (autour de la normale de la pente : la planche reste à plat).
         /// Retour en douceur de face en quittant l'écran ; jamais pendant une descente.

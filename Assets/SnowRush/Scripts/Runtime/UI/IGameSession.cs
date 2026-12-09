@@ -97,6 +97,11 @@ namespace SnowRush.UI
         void PreviewLook(RiderLook look);
         /// <summary>Rotation du rider sur lui-même dans les menus (degrés, aperçu qu'on fait tourner au doigt) ; 0 = de face.</summary>
         float PreviewYaw { set; }
+        /// <summary>
+        /// Caméra des menus autour du rider : x = élévation (degrés, positif : vue d'au-dessus), y = distance (part de la
+        /// distance normale, moins de 1 : plus près). (0, 1) : cadrage normal.
+        /// </summary>
+        Vector2 PreviewOrbit { set; }
         ShowcaseView Showcase { set; }
         /// <summary>
         /// Fond illustré derrière le rider dans les menus (image de Resources/UI) ; null : le décor 3D (en course,

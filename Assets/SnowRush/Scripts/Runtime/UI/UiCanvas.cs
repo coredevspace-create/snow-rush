@@ -82,8 +82,17 @@ namespace SnowRush.UI
         public bool Began;
         /// <summary>Le doigt vient de se lever (cette image).</summary>
         public bool Ended;
-        /// <summary>Déplacement du doigt depuis l'image précédente (unités virtuelles).</summary>
+        /// <summary>Déplacement du doigt depuis l'image précédente (unités virtuelles) ; nul quand deux doigts pincent.</summary>
         public Vector2 Delta;
+        /// <summary>Position du premier doigt (unités virtuelles).</summary>
+        public Vector2 Position;
+        /// <summary>Doigts posés sur la zone (0, 1 ou 2).</summary>
+        public int Fingers;
+        /// <summary>
+        /// Pincement depuis l'image précédente : écart entre les deux doigts divisé par l'écart précédent (1 : aucun ;
+        /// plus de 1 : les doigts s'écartent).
+        /// </summary>
+        public float Pinch;
     }
 
     /// <summary>Un doigt (ou la souris) vu par l'interface, en unités virtuelles (origine en haut à gauche).</summary>
@@ -115,6 +124,11 @@ namespace SnowRush.UI
         /// <summary>Temps réel (s), indépendant de la pause.</summary>
         public float Time { get; protected set; }
         public float DeltaTime { get; protected set; }
+        /// <summary>Molette de la souris à cette image (crans ; positif : vers le haut).</summary>
+        public float Scroll { get; protected set; }
+        /// <summary>Position de la souris (unités virtuelles), si une souris est branchée (<see cref="HasHover"/>).</summary>
+        public Vector2 Hover { get; protected set; }
+        public bool HasHover { get; protected set; }
         /// <summary>Touche retour (Android) ou Échap pressée à cette image (ignorée sous une fenêtre).</summary>
         public bool BackPressed
         {
@@ -139,6 +153,9 @@ namespace SnowRush.UI
         private readonly HashSet<int> _tappedPointers = new HashSet<int>();
         private readonly HashSet<string> _seenButtons = new HashSet<string>();
         private readonly Dictionary<string, Vector2> _dragLast = new Dictionary<string, Vector2>();
+        /// <summary>Second doigt d'une zone qu'on fait glisser (pincement) et écart des deux doigts à l'image précédente.</summary>
+        private readonly Dictionary<string, int> _dragSecond = new Dictionary<string, int>();
+        private readonly Dictionary<string, float> _pinchLast = new Dictionary<string, float>();
         private readonly List<string> _stale = new List<string>(4); // réutilisée : rien d'alloué à chaque image
 
         // ------------------------------------------------------------------ Dessin
@@ -246,11 +263,12 @@ namespace SnowRush.UI
 
         /// <summary>
         /// Zone qu'on fait glisser au doigt : le doigt posé dedans la garde jusqu'à ce qu'il se lève, même s'il en sort.
+        /// Un second doigt posé sur la zone pendant ce temps pince (<see cref="UiDrag.Pinch"/>).
         /// À appeler après les boutons posés sur la même zone : un doigt déjà pris par un bouton ne la fait pas glisser.
         /// </summary>
         public UiDrag Drag(string id, Rect r)
         {
-            var state = new UiDrag();
+            var state = new UiDrag { Pinch = 1f };
             _seenButtons.Add(id);
             OnButtonDrawn(id, r);
             if (!InputEnabled)
@@ -265,12 +283,15 @@ namespace SnowRush.UI
                 {
                     if (_dragLast.TryGetValue(id, out var last)) state.Delta = p.Position - last;
                     _dragLast[id] = p.Position;
+                    state.Position = p.Position;
                     state.Active = !p.Ended;
+                    state.Fingers = p.Ended ? 0 : 1;
                     if (p.Ended)
                     {
                         state.Ended = true;
                         Release(id);
                     }
+                    else TrackSecondFinger(id, r, p, ref state);
                 }
                 else Release(id);
                 return state;
@@ -278,21 +299,65 @@ namespace SnowRush.UI
 
             foreach (var p in Pointers)
             {
-                if (!p.Began || p.Ended || _capturedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
+                if (!p.Began || _capturedPointers.Contains(p.Id) || _tappedPointers.Contains(p.Id) || !r.Contains(p.Position)) continue;
+                if (p.Ended)
+                {
+                    // Toucher très bref (posé et levé dans la même image) : un appui sans glisser (double toucher).
+                    state.Began = state.Ended = true;
+                    state.Position = p.Position;
+                    _tappedPointers.Add(p.Id);
+                    break;
+                }
                 _captures[id] = p.Id;
                 _capturedPointers.Add(p.Id);
                 _dragLast[id] = p.Position;
+                state.Position = p.Position;
                 state.Active = state.Began = true;
+                state.Fingers = 1;
                 break;
             }
             return state;
         }
 
+        /// <summary>Second doigt d'une zone qu'on fait glisser : pris s'il se pose sur la zone, puis mesure du pincement.</summary>
+        private void TrackSecondFinger(string id, Rect r, UiPointer first, ref UiDrag state)
+        {
+            if (_dragSecond.TryGetValue(id, out int secondId))
+            {
+                if (TryGetPointer(secondId, out var second) && !second.Ended)
+                {
+                    float distance = Vector2.Distance(first.Position, second.Position);
+                    if (_pinchLast.TryGetValue(id, out float before) && before > 1f) state.Pinch = distance / before;
+                    _pinchLast[id] = distance;
+                    state.Fingers = 2;
+                    state.Delta = Vector2.zero; // à deux doigts, on pince : le premier doigt ne fait pas tourner
+                    return;
+                }
+                _capturedPointers.Remove(secondId);
+                _dragSecond.Remove(id);
+                _pinchLast.Remove(id);
+                return;
+            }
+            foreach (var q in Pointers)
+            {
+                if (!q.Began || q.Ended || q.Id == first.Id || _capturedPointers.Contains(q.Id) || !Inflate(r, 60f).Contains(q.Position)) continue;
+                _dragSecond[id] = q.Id;
+                _capturedPointers.Add(q.Id);
+                _pinchLast[id] = Vector2.Distance(first.Position, q.Position);
+                state.Fingers = 2;
+                state.Delta = Vector2.zero;
+                break;
+            }
+        }
+
         private void Release(string id)
         {
             if (_captures.TryGetValue(id, out int pointerId)) _capturedPointers.Remove(pointerId);
+            if (_dragSecond.TryGetValue(id, out int secondId)) _capturedPointers.Remove(secondId);
             _captures.Remove(id);
             _dragLast.Remove(id);
+            _dragSecond.Remove(id);
+            _pinchLast.Remove(id);
         }
 
         private bool TryGetPointer(int id, out UiPointer pointer)

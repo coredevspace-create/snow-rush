@@ -49,6 +49,9 @@ namespace SnowRush.UI
             foreach (var pair in _current) _previous[pair.Key] = pair.Value;
 
             BackPressed = ReadBackKey();
+            Scroll = ReadScroll();
+            HasHover = ReadMouse(out var mouse);
+            Hover = HasHover ? ToVirtual(mouse) : Vector2.zero;
             var sa = Screen.safeArea;
             Safe = new Rect(sa.x / PixelsPerUnit, (Screen.height - sa.yMax) / PixelsPerUnit, sa.width / PixelsPerUnit,
                             sa.height / PixelsPerUnit);
@@ -66,6 +69,36 @@ namespace SnowRush.UI
 #elif ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetKeyDown(KeyCode.Escape);
 #else
+            return false;
+#endif
+        }
+
+        /// <summary>Molette, en crans : l'Input System donne 1 par cran (réglage uniforme) ou 120 (valeur brute de Windows).</summary>
+        private static float ReadScroll()
+        {
+#if SNOWRUSH_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            var m = Mouse.current;
+            if (m == null) return 0f;
+            float y = m.scroll.ReadValue().y;
+            return Mathf.Abs(y) > 10f ? y / 120f : y;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.mouseScrollDelta.y;
+#else
+            return 0f;
+#endif
+        }
+
+        private static bool ReadMouse(out Vector2 pixels)
+        {
+#if SNOWRUSH_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            var m = Mouse.current;
+            pixels = m != null ? m.position.ReadValue() : Vector2.zero;
+            return m != null;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            pixels = Input.mousePosition;
+            return Input.mousePresent;
+#else
+            pixels = Vector2.zero;
             return false;
 #endif
         }

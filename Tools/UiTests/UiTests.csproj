@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Tests de l'interface sans Unity : géométrie (UiMeshBuilder), formats des nombres (UiFormat) et découpage en
-    lignes (UiTextWrap) :
+    Tests de l'interface sans Unity : géométrie (UiMeshBuilder), formats des nombres (UiFormat), découpage en
+    lignes (UiTextWrap), doigts (UiCanvas) et aperçu qu'on fait tourner (ShowcaseTurntable, avec UiKit et la
+    simulation, dont il dépend) :
       dotnet test Tools/UiTests
     Les sources sont celles du projet Unity ; UnityStubs.cs remplace les quelques types de UnityEngine utilisés.
     Les mêmes tests tournent dans le Test Runner de Unity (Assets/SnowRush/Tests/EditModeUi).
@@ -20,6 +21,9 @@
     <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiMeshBuilder.cs" />
     <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiFormat.cs" />
     <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiTextWrap.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/UiKit.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Runtime/UI/ShowcaseTurntable.cs" />
+    <Compile Include="../../Assets/SnowRush/Scripts/Simulation/**/*.cs" Exclude="../../Assets/SnowRush/Scripts/Simulation/AssemblyInfo.cs" />
     <Compile Include="../../Assets/SnowRush/Tests/EditModeUi/**/*.cs" />
     <Compile Include="UnityStubs.cs" />
   </ItemGroup>

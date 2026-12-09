@@ -40,6 +40,7 @@ namespace SnowRush.CameraSystem
         private float _showcaseBlend;
         private Vector3 _showcaseOffset = new Vector3(2.6f, 1.25f, 0.9f);
         private float _showcaseLookShift;
+        private float _orbitPitchTarget, _orbitZoomTarget = 1f, _orbitPitch, _orbitZoom = 1f;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         /// <summary>Multiplie la distance et la hauteur de la caméra (réglage « proche / normale / large »).</summary>
@@ -58,6 +59,16 @@ namespace SnowRush.CameraSystem
         {
             _showcaseOffset = offset;
             _showcaseLookShift = lookShift;
+        }
+
+        /// <summary>
+        /// Caméra de la vitrine déplacée au doigt : <paramref name="pitch"/> degrés d'élévation autour du rider (positif :
+        /// vue d'au-dessus) et distance multipliée par <paramref name="zoom"/> (moins de 1 : gros plan). Lissé.
+        /// </summary>
+        public void SetShowcaseOrbit(float pitch, float zoom)
+        {
+            _orbitPitchTarget = Mathf.Clamp(pitch, -20f, 70f);
+            _orbitZoomTarget = Mathf.Clamp(zoom, 0.4f, 2f);
         }
 
         public PlayerController Target
@@ -240,13 +251,24 @@ namespace SnowRush.CameraSystem
             // Vitrine des menus : transition douce vers une vue de face du rider.
             _showcaseBlend = Mathf.MoveTowards(_showcaseBlend, Showcase ? 1f : 0f, Time.unscaledDeltaTime * 1.4f);
             float showcase = _showcaseBlend * _showcaseBlend * (3f - 2f * _showcaseBlend);
+            float orbitK = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+            _orbitPitch = Mathf.Lerp(_orbitPitch, Showcase ? _orbitPitchTarget : 0f, orbitK);
+            _orbitZoom = Mathf.Lerp(_orbitZoom, Showcase ? _orbitZoomTarget : 1f, orbitK);
             if (showcase > 0f)
             {
                 Quaternion heading = Quaternion.Euler(0f, sim.Heading * Mathf.Rad2Deg, 0f);
-                Vector3 showPos = riderPos + heading * _showcaseOffset;
-                Vector3 toRider = riderPos + Vector3.up * 0.95f - showPos;
+                // Point visé : le bassin, ou plus haut en gros plan (buste et visage).
+                float closeUp = Mathf.InverseLerp(1f, 0.55f, _orbitZoom);
+                Vector3 pivot = riderPos + Vector3.up * Mathf.Lerp(0.95f, 1.25f, closeUp);
+                Vector3 arm = riderPos + heading * _showcaseOffset - pivot;
+                // Orbite demandée au doigt : la caméra monte ou descend autour du rider, puis s'approche ou recule.
+                Vector3 axis = Vector3.Cross(arm, Vector3.up);
+                if (Mathf.Abs(_orbitPitch) > 0.01f && axis.sqrMagnitude > 1e-6f)
+                    arm = Quaternion.AngleAxis(_orbitPitch, axis.normalized) * arm;
+                Vector3 showPos = pivot + arm * _orbitZoom;
+                Vector3 toRider = pivot - showPos;
                 Vector3 side = Vector3.Cross(Vector3.up, toRider).normalized;
-                Quaternion showRot = Quaternion.LookRotation(toRider + side * _showcaseLookShift, Vector3.up);
+                Quaternion showRot = Quaternion.LookRotation(toRider + side * (_showcaseLookShift * _orbitZoom), Vector3.up);
                 pos = Vector3.Lerp(pos, showPos, showcase);
                 rot = Quaternion.Slerp(rot, showRot, showcase);
                 shakeOffset *= 1f - showcase;

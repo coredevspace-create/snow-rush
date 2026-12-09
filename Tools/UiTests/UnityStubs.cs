@@ -12,6 +12,10 @@ namespace UnityEngine
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
         public static Vector2 operator *(Vector2 a, float d) => new Vector2(a.x * d, a.y * d);
         public static Vector2 operator *(float d, Vector2 a) => new Vector2(a.x * d, a.y * d);
+        public float magnitude => MathF.Sqrt(x * x + y * y);
+        public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
+        public static bool operator ==(Vector2 a, Vector2 b) => a.Equals(b);
+        public static bool operator !=(Vector2 a, Vector2 b) => !a.Equals(b);
         public bool Equals(Vector2 o) => x == o.x && y == o.y;
         public override bool Equals(object o) => o is Vector2 v && Equals(v);
         public override int GetHashCode() => HashCode.Combine(x, y);
@@ -64,5 +68,10 @@ namespace UnityEngine
         public static float Round(float f) => MathF.Round(f, MidpointRounding.ToEven);
         public static int RoundToInt(float f) => (int)MathF.Round(f, MidpointRounding.ToEven);
         public static int CeilToInt(float f) => (int)MathF.Ceiling(f);
+        public static float Exp(float f) => MathF.Exp(f);
+        public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float Repeat(float t, float length) => Clamp(t - MathF.Floor(t / length) * length, 0f, length);
+        public static float MoveTowards(float current, float target, float maxDelta)
+            => MathF.Abs(target - current) <= maxDelta ? target : current + MathF.Sign(target - current) * maxDelta;
     }
 }

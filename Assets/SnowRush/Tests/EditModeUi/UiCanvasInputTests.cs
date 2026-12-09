@@ -72,6 +72,63 @@ namespace SnowRush.UI.Tests
         }
 
         [Test]
+        public void Drag_SecondFingerPinches_WithoutTurning_ThenTheFirstFingerTurnsAgain()
+        {
+            var ui = new TouchCanvas();
+            var zone = new Rect(0f, 0f, 400f, 400f);
+
+            ui.Frame(Down(1, 100f, 200f));
+            var drag = ui.Drag("zone", zone);
+            Assert.AreEqual(1, drag.Fingers);
+            Assert.AreEqual(1f, drag.Pinch);
+
+            // Un second doigt se pose à 100 unités du premier : il pince, le premier ne fait plus tourner.
+            ui.Frame(Move(1, 100f, 200f), Down(2, 200f, 200f));
+            drag = ui.Drag("zone", zone);
+            Assert.AreEqual(2, drag.Fingers);
+            Assert.AreEqual(Vector2.zero, drag.Delta);
+
+            // Les doigts s'écartent à 150 unités : pincement de 1,5 ; le mouvement du premier doigt ne tourne pas.
+            ui.Frame(Move(1, 75f, 200f), Move(2, 225f, 200f));
+            drag = ui.Drag("zone", zone);
+            Assert.AreEqual(2, drag.Fingers);
+            Assert.AreEqual(1.5f, drag.Pinch, 1e-4f);
+            Assert.AreEqual(Vector2.zero, drag.Delta);
+
+            // Le second doigt se lève : le premier reprend la main, sans saut (il était déjà en 75).
+            ui.Frame(Move(1, 75f, 200f), Up(2, 225f, 200f));
+            drag = ui.Drag("zone", zone);
+            Assert.AreEqual(1, drag.Fingers);
+            Assert.AreEqual(1f, drag.Pinch);
+            ui.Frame(Move(1, 95f, 200f));
+            drag = ui.Drag("zone", zone);
+            Assert.AreEqual(20f, drag.Delta.x, 1e-4f);
+
+            // Un doigt posé hors de la zone (au-delà de la marge) ne pince pas.
+            ui.Frame(Move(1, 95f, 200f), Down(3, 900f, 900f));
+            drag = ui.Drag("zone", zone);
+            Assert.AreEqual(1, drag.Fingers);
+        }
+
+        [Test]
+        public void Drag_SeesAVeryShortTap_UnlessAButtonTookIt()
+        {
+            var ui = new TouchCanvas();
+            var zone = new Rect(0f, 0f, 200f, 200f);
+            var button = new Rect(10f, 10f, 50f, 50f);
+
+            ui.Frame(Tap(1, 100f, 100f));
+            var drag = ui.Drag("zone", zone);
+            Assert.IsTrue(drag.Began && drag.Ended && !drag.Active, "posé et levé dans la même image : un toucher");
+            Assert.AreEqual(new Vector2(100f, 100f), drag.Position);
+
+            ui.Frame(Tap(2, 20f, 20f));
+            Assert.IsTrue(ui.Button("button", button).Clicked);
+            drag = ui.Drag("zone", zone);
+            Assert.IsFalse(drag.Began || drag.Ended, "le bouton garde son toucher");
+        }
+
+        [Test]
         public void Drag_LeavesFingersTakenByAButton_AndFingersPosedOutside()
         {
             var ui = new TouchCanvas();

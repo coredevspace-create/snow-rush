@@ -86,6 +86,9 @@ namespace SnowRush.UI
 
         private bool ShowcasePage => Page == MenuPage.Customize || Page == MenuPage.Shop;
 
+        /// <summary>Pages où l'on fait tourner le rider au doigt : l'accueil, la boutique et la personnalisation.</summary>
+        private bool TurnablePage => ShowcasePage || Page == MenuPage.Main;
+
         /// <summary>
         /// Fond illustré derrière le rider : la boutique et la personnalisation ont leur pièce du chalet ; l'accueil et
         /// les autres pages du menu, la montagne de jour ou de nuit (comme l'éclairage du rider).
@@ -126,7 +129,8 @@ namespace SnowRush.UI
                     s.Showcase = ShowcasePage ? ShowcaseView.Customize : ShowcaseView.Menu;
                     s.Backdrop = BackdropOf(Page, s);
                     DrawMenuPage(ui, s);
-                    s.PreviewYaw = ShowcasePage ? Turntable.Yaw : 0f;
+                    s.PreviewYaw = TurnablePage ? Turntable.Yaw : 0f;
+                    s.PreviewOrbit = TurnablePage ? new Vector2(Turntable.Pitch, Turntable.Zoom) : new Vector2(0f, 1f);
                     break;
                 case SessionPhase.Countdown:
                 case SessionPhase.Running:
@@ -169,6 +173,7 @@ namespace SnowRush.UI
             {
                 Page = MenuPage.Main;
                 PageTime = 0f;
+                Turntable.Reset(); // retour au menu : le rider de l'accueil se présente de face
                 if (previous == SessionPhase.Running || previous == SessionPhase.Countdown)
                 {
                     if (s.AbandonedCoins > 0) Toast($"Partie abandonnée : {s.AbandonedCoins} pièces gardées");
@@ -229,11 +234,12 @@ namespace SnowRush.UI
             if (page == MenuPage.Settings) _returnPage = Page == MenuPage.Credits ? _returnPage : Page;
             if (ShowcasePage)
             {
-                // Fin de l'essayage : le rider reprend son équipement et se remet de face.
+                // Fin de l'essayage : le rider reprend son équipement.
                 s.PreviewBoard(null);
                 s.PreviewLook(s.Profile.Look);
-                Turntable.Reset();
             }
+            // En changeant de page, le rider se remet de face, à la distance normale.
+            if (TurnablePage) Turntable.Reset();
             if (page == MenuPage.Customize) _customize.Open(s);
             if (page == MenuPage.Shop) _shop.Open(s, shopTab, shopFocus);
             if (page == MenuPage.Road) _road.Open();

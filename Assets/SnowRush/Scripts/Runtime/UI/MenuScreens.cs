@@ -101,6 +101,14 @@ namespace SnowRush.UI
                 ui.Fill(r, new Color(0.02f, 0.05f, 0.12f, 0.66f), 31f);
                 ui.Text(r, goal, 28f, Color.white, UiFont.Bold, UiAlign.Center);
             }
+
+            // Le rider, au centre : on le fait tourner au doigt dans tous les sens, on zoome (après les boutons, qui
+            // gardent la priorité). L'aide ne s'affiche qu'au début, tant qu'on n'a jamais touché à un aperçu.
+            float areaX0 = safe.x + m + bw + 24f, areaX1 = safe.xMax - m - rw - 24f;
+            float areaY0 = safe.y + 150f, areaY1 = by - 96f;
+            if (areaX1 - areaX0 > 120f && areaY1 - areaY0 > 200f)
+                fe.Turntable.Update(ui, new Rect(areaX0, areaY0, areaX1 - areaX0, areaY1 - areaY0),
+                                    !fe.Turntable.EverUsed && fe.PageTime > 1.5f);
         }
 
         private BoardDef _goalBoard;

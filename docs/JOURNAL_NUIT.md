@@ -9,6 +9,8 @@ Journaux des nuits précédentes : [9 décembre](JOURNAL_NUIT_2026-12-09.md) (P1
 
 - **N0 fait** : branche créée, journal de la nuit précédente archivé, demande recopiée, plan ci-dessous.
 - **N1 fait** : caméra des sauts, le rider reste cadré près du centre de l'écran pendant tout le saut.
+- **N2 fait** : sur l'accueil (et en boutique, personnalisation), on fait tourner le rider dans tous les sens au doigt,
+  on zoome en pinçant (ou à la molette), un double toucher le remet de face.
 - **Pour reprendre :** `git fetch origin nuit/2026-12-10` puis `git checkout nuit/2026-12-10`, lire « Plan », puis
   « Fait, commit par commit » et la partie de l'étape en cours.
 - **Pour tester dans Unity :** passer d'abord sur la branche `nuit/2026-12-10` (un `git pull` sur une autre branche
@@ -53,7 +55,7 @@ La demande dit « On fait une nouvelle nuit » : les règles des nuits précéde
 |---|---|---|
 | N0 | Branche, journal archivé, demande recopiée, plan | fait |
 | N1 | Caméra des sauts : le rider reste au centre de l'écran en l'air (il sortait par le bas) | fait |
-| N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | à faire |
+| N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | fait |
 | N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | à faire |
 | N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | à faire |
 | N5 | Plan des pistes : choisir sa piste sur un plan de station, étoiles et records par piste | à faire |
@@ -71,7 +73,8 @@ demande, reçoit la plus grande part de la fin de nuit.
 | # | Commit | Contenu |
 |---|---|---|
 | 1 | `5efecb5` | N0 : branche créée, journal du 9 décembre archivé, demande recopiée, règles et plan |
-| 2 | (ce commit) | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
+| 2 | `4d30d03` | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
+| 3 | (ce commit) | N2 : rider de l'accueil manipulable (tourner, vue d'au-dessus, zoom, double toucher), 6 tests |
 
 ## N1 : caméra des sauts
 
@@ -97,6 +100,31 @@ Tests (`VerticalFollowTests`, 3) : sur un saut type (départ à +5 m/s, récepti
 0,6 m et la caméra ne bouge jamais plus vite que le rider ; des bosses de 20 cm restent lissées (la borne ne rend pas la
 caméra raide) ; le ressort atteint sa cible sans la dépasser.
 
+## N2 : le rider de l'accueil, qu'on fait tourner dans tous les sens
+
+Sur l'accueil, la zone libre au centre (entre les deux colonnes de boutons, au-dessus de la rangée du bas) fait
+maintenant comme la boutique et la personnalisation, en plus complet (`UI/ShowcaseTurntable.cs`) :
+
+- **glisser à gauche ou à droite** : le rider tourne sur lui-même (tour complet), avec un élan qui s'éteint au lâcher ;
+- **glisser vers le haut ou le bas** : la caméra monte autour de lui jusqu'à une vue plongeante de 55° (on voit le
+  dessus du casque et de la planche) ou descend en légère contre-plongée (8°) ;
+- **pincer à deux doigts** (ou la molette sur ordinateur) : gros plan jusqu'à 0,55 fois la distance normale (la caméra
+  vise alors le buste plutôt que le bassin), recul jusqu'à 1,45 fois ;
+- **double toucher** : retour en douceur de face, à la distance normale ;
+- en quittant la page ou au retour d'une course, le rider se représente de face.
+
+Les boutons gardent la priorité : un doigt posé sur un bouton ne fait pas tourner le rider. L'aide « Glisse pour faire
+tourner · pince pour zoomer » ne s'affiche sur l'accueil qu'au début (après 1,5 s), tant qu'on n'a jamais manipulé
+d'aperçu ; elle disparaît dès le premier geste.
+
+Technique : `UiCanvas.Drag` gère un second doigt (pincement, sans rotation pendant qu'on pince) et les touchers très
+brefs (posés et levés dans la même image, pour le double toucher) ; la molette est lue par `UnityUiCanvas`. La caméra
+des menus (`RiderCameraController.SetShowcaseOrbit`) applique l'élévation et la distance, lissées ; le fond illustré,
+attaché à la caméra, suit. Tests : 4 sur l'aperçu (`ShowcaseTurntableTests` : rotation et bornes, élan, pincement et
+molette, double toucher), 2 sur les doigts (`UiCanvasInputTests` : pincement, toucher bref). Les tests de l'interface
+compilent désormais aussi `UiKit` et la simulation, dont l'aperçu dépend (quelques fonctions ajoutées aux remplaçants
+de Unity de `Tools/UiTests`).
+
 ## Décisions
 
 - **« Que ça rende accro »** est compris avec les garde-fous du cahier des charges (règle 7) : une interface qui donne
@@ -115,6 +143,17 @@ caméra raide) ; le ressort atteint sa cible sans la dépasser.
 3. Petits sauts et bosses : la caméra reste aussi calme qu'avant.
 4. Réglages fins, en Play Mode, dans `Camera_Default` : `Air Screen Y` (0,5 = centre exact), `Max Vertical Lag Air`
    (plus petit = caméra qui colle davantage au rider).
+
+**N2, rider de l'accueil** :
+
+1. Sur l'accueil, attendre 2 s : l'aide « Glisse pour faire tourner · pince pour zoomer » apparaît sous le rider.
+2. Glisser horizontalement au centre : le rider tourne, garde un peu d'élan au lâcher. Glisser vers le bas : la caméra
+   monte (vue d'au-dessus) ; vers le haut : elle redescend. Le fond illustré reste en place derrière.
+3. Molette (ordinateur) ou pincement (téléphone, Unity Remote) : gros plan sur le buste, puis recul.
+4. Double clic ou double toucher : le rider revient de face. JOUER, puis retour au menu : il est de face.
+5. Partir d'un bouton (BOUTIQUE, JOUER…) et glisser : le rider ne tourne pas, le bouton n'est pas déclenché si l'on
+   sort du bouton.
+6. Même chose en BOUTIQUE et en PERSONNALISATION (l'élévation et le zoom y marchent aussi).
 
 ## Bloqué
 
