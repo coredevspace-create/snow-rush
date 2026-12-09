@@ -34,6 +34,13 @@ namespace SnowRush.UI
             Rarity.Epique => new Color(0.74f, 0.47f, 1f),
             _ => new Color(1f, 0.66f, 0.16f),
         };
+
+        /// <summary>Couleur d'un niveau de piste (verte, bleue, rouge, noire), comme sur les plans des stations.</summary>
+        public static Color LevelColor(PisteLevel level)
+        {
+            var c = PisteLevels.Color(level);
+            return new Color(c.X, c.Y, c.Z);
+        }
     }
 
     public enum UiButtonStyle
@@ -328,6 +335,33 @@ namespace SnowRush.UI
             string text = UiFormat.Number(price);
             ui.Text(new Rect(x, y - size * 0.75f, ui.TextWidth(text, size, UiFont.Black) + 8f, size * 1.5f), text, size,
                     UiCanvas.WithAlpha(gems ? UiTheme.Gem : UiTheme.Gold, alpha), UiFont.Black);
+        }
+
+        /// <summary>
+        /// Pastille du niveau d'une piste (« ● ROUGE ») posée à <paramref name="topLeft"/> : fond de la couleur du niveau
+        /// (liseré blanc pour la noire, lisible sur fond sombre) ; renvoie sa largeur, 0 sans niveau.
+        /// </summary>
+        public static float LevelTag(UiCanvas ui, Vector2 topLeft, PisteLevel level, float size = 26f)
+        {
+            if (level == PisteLevel.None) return 0f;
+            string name = PisteLevels.Name(level);
+            float h = size * 1.5f, dot = size * 0.62f;
+            float w = LevelTagWidth(ui, level, size);
+            var r = new Rect(topLeft.x, topLeft.y, w, h);
+            ui.Fill(r, UiTheme.LevelColor(level), h * 0.5f);
+            if (level == PisteLevel.Noire) ui.Border(r, new Color(1f, 1f, 1f, 0.85f), 3f, h * 0.5f);
+            var d = new Rect(r.x + h * 0.55f - dot * 0.5f + size * 0.2f, r.center.y - dot * 0.5f, dot, dot);
+            ui.Fill(d, Color.white, dot * 0.5f);
+            ui.Text(new Rect(d.xMax + size * 0.4f, r.y, w, h), name, size, Color.white, UiFont.Black);
+            return w;
+        }
+
+        /// <summary>Largeur de <see cref="LevelTag"/> (pour l'aligner à droite) ; 0 sans niveau.</summary>
+        public static float LevelTagWidth(UiCanvas ui, PisteLevel level, float size = 26f)
+        {
+            if (level == PisteLevel.None) return 0f;
+            float h = size * 1.5f;
+            return h * 0.55f + size * 0.62f + size * 0.4f + ui.TextWidth(PisteLevels.Name(level), size, UiFont.Black) + size * 0.6f;
         }
 
         /// <summary>Texte d'une ligne réduit si besoin pour tenir dans <paramref name="r"/> (noms longs, petits écrans).</summary>

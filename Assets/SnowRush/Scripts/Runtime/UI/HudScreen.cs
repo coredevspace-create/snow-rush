@@ -363,6 +363,20 @@ namespace SnowRush.UI
             var r = UiCanvas.Centered(new Vector2(ui.W * 0.5f, ui.H * 0.38f), 400f, 340f);
             ui.Text(r, UiFormat.Number(n), 300f * scale, UiCanvas.WithAlpha(Color.white, a), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
 
+            // Piste au départ : niveau (pastille de couleur) et nom, comme le panneau en haut d'une piste.
+            var map = MapCatalog.Get(s.Map);
+            if (map.Level != PisteLevel.None)
+            {
+                const float tagSize = 30f, nameSize = 46f;
+                float lw = UiKit.LevelTagWidth(ui, map.Level, tagSize);
+                float nw = ui.TextWidth(map.Name, nameSize, UiFont.Black);
+                float x = ui.W * 0.5f - (lw + 20f + nw) * 0.5f, y = ui.Safe.y + 120f;
+                var plate = new Rect(x - 28f, y - 16f, lw + 20f + nw + 56f, tagSize * 1.5f + 32f);
+                UiKit.Panel(ui, plate, plate.height * 0.5f);
+                UiKit.LevelTag(ui, new Vector2(x, y), map.Level, tagSize);
+                ui.Text(new Rect(x + lw + 20f, y - 10f, nw + 10f, tagSize * 1.5f + 20f), map.Name, nameSize, Color.white, UiFont.Black);
+            }
+
             // Rappel des commandes pendant l'attente (pas pour rejouer : départ court, on les connaît déjà).
             if (s.CountdownDuration < 2f) return;
             float w = 1060f, h = 236f;

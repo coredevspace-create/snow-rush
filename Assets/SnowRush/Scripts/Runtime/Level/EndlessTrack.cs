@@ -250,6 +250,7 @@ namespace SnowRush.Level
             foreach (var s in _chunks.Values) DestroyMesh(s.Mesh);
             foreach (var s in _freeChunks) DestroyMesh(s.Mesh);
             DestroyMesh(_markerMesh);
+            DestroyLevelMarkers();
         }
 
         /// <summary>
@@ -349,9 +350,13 @@ namespace SnowRush.Level
             }
             if (!Course.HasFinish) return;
             var c = Course.Config;
-            float z = c.FinishZ, center = Course.CenterX(z), half = c.RideHalfWidth + 3f;
+            float z = c.FinishZ, half = c.RideHalfWidth + 3f;
             const float poleHeight = 9f;
-            Vector3 left = SurfacePoint(center - half, z), right = SurfacePoint(center + half, z);
+            // En travers de la piste (perpendiculaire à son cap) : l'arche reste droite face au rider dans un virage.
+            float heading = Course.Heading(z), cos = Mathf.Cos(heading), sin = Mathf.Sin(heading);
+            float centerX = Course.CenterX(z);
+            Vector3 left = SurfacePoint(centerX - half * cos, z + half * sin);
+            Vector3 right = SurfacePoint(centerX + half * cos, z - half * sin);
             foreach (var ground in new[] { left, right })
             {
                 var pole = Primitive(PrimitiveType.Cylinder, "Mât d'arrivée", finishPoleMaterial);
@@ -619,8 +624,93 @@ namespace SnowRush.Level
         {
             var go = _markerPool.Acquire();
             go.transform.SetPositionAndRotation(SurfacePoint(m.X, m.Z) - Vector3.up * 0.3f, Quaternion.identity);
+            go.GetComponent<MeshRenderer>().sharedMaterial = MarkerMaterialFor(m.Side);
             go.SetActive(true);
             section.Items.Add(new Item { Pool = _markerPool, Go = go });
+        }
+
+        // ------------------------------------------------------------------ Balises aux couleurs du niveau
+
+        private Material _levelMarkerLeft, _levelMarkerRight;
+        private Texture2D _levelMarkerLeftTex, _levelMarkerRightTex;
+        private PisteLevel _markerLevel;
+
+        /// <summary>
+        /// Matériau d'une balise : celui de la scène (bandes orange et noires) sans niveau de piste ; sinon une copie aux
+        /// couleurs du niveau, sommet orange pour les balises de droite (dans le sens de la descente), comme les jalons
+        /// des stations.
+        /// </summary>
+        private Material MarkerMaterialFor(int side)
+        {
+            var level = _course != null ? _course.Config.Level : PisteLevel.None;
+            if (level == PisteLevel.None || markerMaterial == null) return markerMaterial;
+            if (_levelMarkerLeft == null || _markerLevel != level) BuildLevelMarkers(level);
+            return side > 0 ? _levelMarkerRight : _levelMarkerLeft;
+        }
+
+        private void BuildLevelMarkers(PisteLevel level)
+        {
+            DestroyLevelMarkers();
+            _markerLevel = level;
+            var c = PisteLevels.Color(level);
+            var color = new Color(c.X, c.Y, c.Z);
+            _levelMarkerLeftTex = LevelMarkerTexture(color, false);
+            _levelMarkerRightTex = LevelMarkerTexture(color, true);
+            _levelMarkerLeft = LevelMarkerMaterial(level, _levelMarkerLeftTex, "gauche");
+            _levelMarkerRight = LevelMarkerMaterial(level, _levelMarkerRightTex, "droite");
+        }
+
+        private Material LevelMarkerMaterial(PisteLevel level, Texture2D texture, string side) =>
+            new Material(markerMaterial)
+            {
+                name = $"Balise {PisteLevels.Name(level)} ({side})",
+                mainTexture = texture,
+                hideFlags = HideFlags.DontSave,
+            };
+
+        /// <summary>
+        /// Texture d'une balise (V le long de la hauteur, 0 au pied) : couleur du niveau avec deux bandes blanches, sommet
+        /// orange vif pour celles de droite. Quelques octets : 4 × 64 pixels, sans mipmaps.
+        /// </summary>
+        private static Texture2D LevelMarkerTexture(Color level, bool right)
+        {
+            const int w = 4, h = 64;
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = right ? "Balise (droite)" : "Balise (gauche)",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave,
+            };
+            var pixels = new Color32[w * h];
+            Color32 body = level, white = new Color32(245, 247, 250, 255), orange = new Color32(255, 112, 12, 255);
+            for (int y = 0; y < h; y++)
+            {
+                float v = (y + 0.5f) / h;
+                Color32 col = body;
+                if (right && v > 0.78f) col = orange;
+                else if ((v > 0.40f && v < 0.46f) || (v > 0.60f && v < 0.66f)) col = white;
+                for (int x = 0; x < w; x++) pixels[y * w + x] = col;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private void DestroyLevelMarkers()
+        {
+            DestroyRuntimeObject(_levelMarkerLeft);
+            DestroyRuntimeObject(_levelMarkerRight);
+            DestroyRuntimeObject(_levelMarkerLeftTex);
+            DestroyRuntimeObject(_levelMarkerRightTex);
+            _levelMarkerLeft = _levelMarkerRight = null;
+            _levelMarkerLeftTex = _levelMarkerRightTex = null;
+        }
+
+        private static void DestroyRuntimeObject(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Destroy(o); else DestroyImmediate(o);
         }
 
         private GameObject CreateTree(int variant)
@@ -755,7 +845,9 @@ namespace SnowRush.Level
         /// <summary>
         /// Grille de sommets (colonnes = écarts à l'axe, rangées le long de la piste) remplie à partir de la fonction de
         /// hauteur. Normales et tangentes par différences sur une grille élargie d'une rangée et d'une colonne de chaque
-        /// côté : elles ne dépendent que de la fonction, donc deux segments voisins ont les mêmes au raccord.
+        /// côté : elles ne dépendent que de la fonction, donc deux segments voisins ont les mêmes au raccord. Sur une piste
+        /// dessinée, les colonnes sont des écarts mesurés en travers de la piste (× <see cref="EndlessCourse.Row.Scale"/>
+        /// selon X) : la piste garde sa largeur dans les virages.
         /// </summary>
         private sealed class Grid
         {
@@ -814,7 +906,7 @@ namespace SnowRush.Level
                     int baseIndex = (r + 1) * ec;
                     for (int c = 0; c < ec; c++)
                     {
-                        float x = row.Center + _extCols[c];
+                        float x = row.Center + _extCols[c] * row.Scale;
                         _heights[baseIndex + c] = _backdrop ? course.BackdropHeight(row, x) : course.Height(row, x);
                     }
                 }
@@ -827,12 +919,13 @@ namespace SnowRush.Level
                     {
                         int i = r * nc + c;
                         int h = (r + 1) * ec + (c + 1);
-                        float x = row.Center + _cols[c];
+                        float x = row.Center + _cols[c] * row.Scale;
                         float height = _heights[h];
-                        // Pente latérale (rangée : X varie seul) puis pente le long de la colonne (X suit l'axe).
-                        float dhdx = (_heights[h + 1] - _heights[h - 1]) / (_extCols[c + 2] - _extCols[c]);
+                        // Pente latérale (rangée : X varie seul) puis pente le long de la colonne (X suit l'axe et, sur
+                        // une piste dessinée, l'écartement des colonnes).
+                        float dhdx = (_heights[h + 1] - _heights[h - 1]) / ((_extCols[c + 2] - _extCols[c]) * row.Scale);
                         float dhdzColumn = (_heights[h + ec] - _heights[h - ec]) / (2f * _rowSpacing);
-                        float dhdz = dhdzColumn - dhdx * row.CenterSlope;
+                        float dhdz = dhdzColumn - dhdx * (row.CenterSlope + _cols[c] * row.ScaleSlope);
                         var normal = new Vector3(-dhdx, 1f, -dhdz).normalized;
                         var tangent = new Vector3(1f, dhdx, 0f).normalized;
                         _vertices[i] = new Vector3(x, height - baseY, z - z0);

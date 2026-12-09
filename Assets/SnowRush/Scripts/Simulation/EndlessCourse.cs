@@ -41,6 +41,20 @@ namespace SnowRush.Simulation
         public float NoiseAmplitude = 0.6f;
         public float NoiseScale = 0.025f;
 
+        // ------------------------------------------------------------------ Piste dessinée
+        /// <summary>
+        /// Tracé dessiné (virages, lacets, murs, replats), à la place des méandres : la piste tourne vraiment, la neige
+        /// descend dans le sens de la piste et sa largeur est mesurée en travers. Null : piste classique (méandres).
+        /// </summary>
+        public PisteLayout Layout;
+        /// <summary>Niveau de la piste (couleur des balises) ; None : balises orange et noires.</summary>
+        public PisteLevel Level;
+        /// <summary>
+        /// Anticipation du guidage (s) : le cap vers lequel le rider revient sans commande est pris à cette distance
+        /// devant lui (vitesse × durée), pour suivre les virages d'une piste dessinée. 0 : cap de la piste sous le rider.
+        /// </summary>
+        public float GuidanceLookAhead;
+
         // ------------------------------------------------------------------ Virages
         public float MeanderAmplitudeA = 22f;
         public float MeanderWavelengthA = 640f;
@@ -162,6 +176,11 @@ namespace SnowRush.Simulation
         public float Height;
         /// <summary>Cap du tremplin (radians, 0 = +Z).</summary>
         public float Heading;
+        /// <summary>
+        /// Mètres selon X par mètre en travers de l'axe du tremplin (1 / cos du cap) : la bande dégagée garde sa largeur
+        /// réelle sur une piste dessinée qui part en biais. 0 : comme 1 (piste classique).
+        /// </summary>
+        public float CrossScale;
 
         /// <summary>Début et fin de la zone dégagée : élan, rampe et réception.</summary>
         public float ZoneStart => Z - 30f;
@@ -174,7 +193,8 @@ namespace SnowRush.Simulation
 
         /// <summary>Vrai si un objet de rayon <paramref name="radius"/> en (x, z) gênerait l'élan ou la réception.</summary>
         public bool Blocks(float x, float z, float radius)
-            => z >= ZoneStart && z <= ZoneEnd && MathF.Abs(x - LaneX(z)) < LaneHalfWidth + radius;
+            => z >= ZoneStart && z <= ZoneEnd
+               && MathF.Abs(x - LaneX(z)) < (LaneHalfWidth + radius) * (CrossScale > 0f ? CrossScale : 1f);
     }
 
     /// <summary>Mât d'éclairage au bord de la piste (projecteur tourné vers l'axe).</summary>
@@ -238,6 +258,12 @@ namespace SnowRush.Simulation
     ///
     /// Repère local : Z = distance depuis le départ (sens de la descente), X latéral, Y vers le haut.
     /// Logique pure (sans Unity), testée hors moteur ; la piste Unity (EndlessTrack) en construit les maillages.
+    ///
+    /// Piste dessinée (<see cref="EndlessCourseConfig.Layout"/>) : l'axe suit le tracé (vrais virages) ; l'altitude d'un
+    /// point est celle de l'axe au pied de la perpendiculaire (la neige descend dans le sens de la piste, à plat en
+    /// travers) ; toutes les largeurs sont mesurées perpendiculairement à la piste (<see cref="Across"/>,
+    /// <see cref="LateralX"/>) : sur une rangée (Z constant), un mètre en travers vaut environ <see cref="Scale"/> mètres
+    /// selon X. Sur une piste classique, rien ne change.
     /// </summary>
     public sealed class EndlessCourse
     {
@@ -252,6 +278,7 @@ namespace SnowRush.Simulation
         private readonly GradientNoise2D _reliefNoise;
         private readonly float _phaseA, _phaseB, _phaseC1, _phaseC2;
         private readonly float _kA, _kB, _kC1, _kC2, _kWave, _kRoller;
+        private readonly PisteLayout _layout;
 
         public EndlessCourse(int seed, EndlessCourseConfig config = null)
         {
@@ -270,11 +297,17 @@ namespace SnowRush.Simulation
             _kC2 = TwoPi / 210f;
             _kWave = TwoPi / Config.GradientWaveLength;
             _kRoller = TwoPi / Config.RollerWavelength;
+            _layout = Config.Layout;
         }
 
         public int Seed { get; }
         public EndlessCourseConfig Config { get; }
         public float SegmentLength => Config.SegmentLength;
+
+        /// <summary>Vrai sur une piste dessinée (<see cref="EndlessCourseConfig.Layout"/>).</summary>
+        public bool HasLayout => _layout != null;
+        /// <summary>Tracé de la piste dessinée (null sur une piste classique).</summary>
+        public PisteLayout Layout => _layout;
 
         /// <summary>Vrai si le parcours a une arrivée (<see cref="EndlessCourseConfig.FinishZ"/>).</summary>
         public bool HasFinish => Config.FinishZ > 0f;
@@ -300,6 +333,7 @@ namespace SnowRush.Simulation
         /// <summary>Position latérale de l'axe de la piste.</summary>
         public float CenterX(float z)
         {
+            if (_layout != null) return _layout.CenterX(z);
             float m = Difficulty(z);
             if (m <= 0f) return 0f;
             return m * Meander(z);
@@ -308,6 +342,7 @@ namespace SnowRush.Simulation
         /// <summary>Dérivée de <see cref="CenterX"/> (tangente de l'angle de l'axe).</summary>
         public float CenterSlope(float z)
         {
+            if (_layout != null) return _layout.CenterSlope(z);
             if (z <= 0f) return 0f;
             var c = Config;
             float meanderSlope = c.MeanderAmplitudeA * _kA * MathF.Cos(_kA * z + _phaseA)
@@ -316,16 +351,127 @@ namespace SnowRush.Simulation
         }
 
         /// <summary>Cap de l'axe de la piste (radians, 0 = +Z) : le rider y est guidé.</summary>
-        public float Heading(float z) => MathF.Atan(CenterSlope(z));
+        public float Heading(float z) => _layout != null ? _layout.Heading(z) : MathF.Atan(CenterSlope(z));
+
+        /// <summary>
+        /// Cap vers lequel la glisse se réaligne d'elle-même (<see cref="SnowboardPhysics.TrackHeading"/>) : celui de la
+        /// piste un peu plus loin (<see cref="EndlessCourseConfig.GuidanceLookAhead"/> secondes à cette vitesse), pour
+        /// entamer les virages d'une piste dessinée comme un vrai rider ; celui de la piste ici sur les autres cartes.
+        /// </summary>
+        public float GuidanceHeading(float z, float speed) =>
+            Heading(z + MathF.Max(0f, speed) * Config.GuidanceLookAhead);
+
+        /// <summary>
+        /// Mètres selon X par mètre en travers de la piste, sur la rangée <paramref name="z"/> (1 / cos du cap). Toujours
+        /// 1 sur une piste classique (largeurs mesurées selon X, comme avant).
+        /// </summary>
+        public float Scale(float z)
+        {
+            if (_layout == null) return 1f;
+            float s = _layout.CenterSlope(z);
+            return MathF.Sqrt(1f + s * s);
+        }
+
+        /// <summary>
+        /// Point de la rangée <paramref name="z"/> situé à <paramref name="across"/> m de l'axe, distance mesurée en
+        /// travers de la piste (perpendiculairement à l'axe, courbure des virages comprise).
+        /// </summary>
+        public float LateralX(float z, float across)
+        {
+            if (_layout == null) return CenterX(z) + across;
+            Bend(z, out _, out _, out float bend);
+            return CenterX(z) + AcrossToQ(across, bend) * Scale(z);
+        }
+
+        /// <summary>Distance à l'axe (m, signée, mesurée en travers de la piste) d'un point du parcours.</summary>
+        public float Across(float x, float z)
+        {
+            if (_layout == null) return x - CenterX(z);
+            Bend(z, out _, out _, out float bend);
+            return QToAcross((x - CenterX(z)) / Scale(z), bend);
+        }
+
+        // Piste dessinée : un point de la rangée z est repéré par q = écart selon X / Scale, égal à la distance à l'axe
+        // en ligne droite. Dans un virage, l'intérieur se resserre : distance n = q − bend · q² (développement au second
+        // ordre en q × courbure, assez précis sur la piste : rayon ≥ deux demi-largeurs), et le pied de la perpendiculaire
+        // à l'axe n'est pas sur la rangée (FootZ). Au-delà des berges, la correction plafonne (BendSpan).
+
+        /// <summary>Sinus et cosinus du cap, et « bend » = ½ × dcap/dz × sin² / cos (0 sur une piste classique).</summary>
+        private void Bend(float z, out float sin, out float cos, out float bend)
+        {
+            float heading = _layout.Heading(z);
+            sin = MathF.Sin(heading);
+            cos = MathF.Cos(heading);
+            bend = 0.5f * HeadingRate(z) * sin * sin / cos;
+        }
+
+        /// <summary>Variation du cap (rad par m selon Z), piste dessinée.</summary>
+        private float HeadingRate(float z) => (_layout.Heading(z + 0.25f) - _layout.Heading(z - 0.25f)) * 2f;
+
+        private float QToAcross(float q, float bend)
+        {
+            float b = BendSpan(q);
+            return q - bend * b * b;
+        }
+
+        /// <summary>Inverse de <see cref="QToAcross"/> (Newton, deux pas suffisent : la correction est petite).</summary>
+        private float AcrossToQ(float across, float bend)
+        {
+            float b = BendSpan(across);
+            float q = across + bend * b * b;
+            for (int i = 0; i < 2; i++)
+            {
+                b = BendSpan(q);
+                float slope = 1f - 2f * bend * b * BendSpanSlope(q);
+                q -= (q - bend * b * b - across) / slope;
+            }
+            return q;
+        }
+
+        /// <summary>Écart sur lequel joue la correction de courbure : exact jusqu'au sommet des berges, puis il plafonne.</summary>
+        private float BendSpan(float q)
+        {
+            float q0 = Config.TrackHalfWidth;
+            float a = MathF.Abs(q);
+            if (a <= q0) return q;
+            const float soft = 20f;
+            return MathF.Sign(q) * (q0 + soft * MathF.Tanh((a - q0) / soft));
+        }
+
+        private float BendSpanSlope(float q)
+        {
+            float a = MathF.Abs(q) - Config.TrackHalfWidth;
+            if (a <= 0f) return 1f;
+            float t = MathF.Tanh(a / 20f);
+            return 1f - t * t;
+        }
+
+        /// <summary>
+        /// Z du pied de la perpendiculaire à l'axe menée du point (rangée <paramref name="row"/>, écart q) ; et sa
+        /// distance à l'axe. L'altitude de la piste est celle de l'axe à ce pied : la neige descend dans le sens de la
+        /// piste et reste à plat en travers, même dans les virages serrés.
+        /// </summary>
+        private float FootZ(in Row row, float q, out float across)
+        {
+            float sin = row.HeadingSin, cos = row.HeadingCos, rate = row.HeadingRate;
+            float b = BendSpan(q);
+            float bent = b * b * rate * sin;
+            across = q - 0.5f * bent * sin / cos;
+            // Premier ordre : q × sin du cap (plafonné au loin, TiltSpan) ; second ordre : courbure.
+            return row.Z + TiltSpan(q) * sin + bent * (cos - 0.5f * sin * sin / cos);
+        }
 
         private float Meander(float z)
             => Config.MeanderAmplitudeA * MathF.Sin(_kA * z + _phaseA) + Config.MeanderAmplitudeB * MathF.Sin(_kB * z + _phaseB);
 
         /// <summary>Axe du couloir toujours libre (aucun obstacle à moins de <see cref="CorridorHalfWidth"/> + rayon).</summary>
-        public float CorridorX(float z) => CenterX(z) + CorridorAmplitude(z) * CorridorWave(z);
+        public float CorridorX(float z) => _layout != null
+            ? LateralX(z, CorridorAmplitude(z) * CorridorWave(z))
+            : CenterX(z) + CorridorAmplitude(z) * CorridorWave(z);
 
         public float CorridorSlope(float z)
         {
+            if (_layout != null) return (CorridorX(z + 0.25f) - CorridorX(z - 0.25f)) * 2f;
             float waveSlope = _kC1 * MathF.Cos(_kC1 * z + _phaseC1) + 0.35f * _kC2 * MathF.Cos(_kC2 * z + _phaseC2);
             float ampSlope = (Config.CorridorEndAmplitude - Config.CorridorStartAmplitude) * DifficultySlope(z);
             return CenterSlope(z) + ampSlope * CorridorWave(z) + CorridorAmplitude(z) * waveSlope;
@@ -353,16 +499,40 @@ namespace SnowRush.Simulation
             public float Center;
             /// <summary>Dérivée de l'axe (dX/dZ).</summary>
             public float CenterSlope;
+            /// <summary>Mètres selon X par mètre en travers (<see cref="EndlessCourse.Scale"/>) ; 1 sur une piste classique.</summary>
+            public float Scale;
+            /// <summary>Dérivée de <see cref="Scale"/> selon Z.</summary>
+            public float ScaleSlope;
+            /// <summary>Piste dessinée : sinus et cosinus du cap (0 et 1 sur une piste classique).</summary>
+            public float HeadingSin, HeadingCos;
+            /// <summary>Piste dessinée : variation du cap (rad par m selon Z) ; 0 sur une piste classique.</summary>
+            public float HeadingRate;
         }
 
-        public Row RowAt(float z) => new Row
+        public Row RowAt(float z)
         {
-            Z = z,
-            Base = BaseHeight(z),
-            Roller = Roller(z),
-            Center = CenterX(z),
-            CenterSlope = CenterSlope(z),
-        };
+            var row = new Row
+            {
+                Z = z,
+                Base = BaseHeight(z),
+                Roller = Roller(z),
+                Center = CenterX(z),
+                CenterSlope = CenterSlope(z),
+                Scale = 1f,
+                HeadingCos = 1f,
+            };
+            if (_layout != null)
+            {
+                float s = row.CenterSlope;
+                row.Scale = MathF.Sqrt(1f + s * s);
+                row.ScaleSlope = (Scale(z + 0.25f) - Scale(z - 0.25f)) * 2f;
+                float heading = _layout.Heading(z);
+                row.HeadingSin = MathF.Sin(heading);
+                row.HeadingCos = MathF.Cos(heading);
+                row.HeadingRate = HeadingRate(z);
+            }
+            return row;
+        }
 
         /// <summary>
         /// Altitude de l'axe, intégrale exacte de la pente : pente de départ adoucie, puis pente qui augmente avec la
@@ -370,6 +540,7 @@ namespace SnowRush.Simulation
         /// </summary>
         public float BaseHeight(float z)
         {
+            if (_layout != null) return _layout.BaseHeight(z);
             var c = Config;
             float g0 = c.StartGradient;
             if (z <= 0f) return -(1f - c.StartEaseAmount) * g0 * z;
@@ -385,6 +556,7 @@ namespace SnowRush.Simulation
         /// <summary>Pente locale de l'axe (dY/dZ, négative en descente).</summary>
         public float BaseSlope(float z)
         {
+            if (_layout != null) return _layout.BaseSlope(z);
             var c = Config;
             float g0 = c.StartGradient;
             if (z <= 0f) return -(1f - c.StartEaseAmount) * g0;
@@ -397,6 +569,8 @@ namespace SnowRush.Simulation
         private float Roller(float z)
         {
             if (z <= 0f) return 0f;
+            if (_layout != null) // phase comptée le long de la piste : crêtes en travers de la piste, régulières en virage
+                return _layout.Rollers(z) * MathF.Sin(_kRoller * _layout.ArcLength(z)) * SmoothStep(0f, Config.StartEaseLength, z);
             return Config.RollerAmplitude * MathF.Sin(_kRoller * z) * SmoothStep(0f, Config.StartEaseLength, z);
         }
 
@@ -426,10 +600,34 @@ namespace SnowRush.Simulation
         /// <summary>Altitude du terrain (piste, berges, puis collines et montagnes au loin).</summary>
         public float Height(in Row row, float x)
         {
+            if (_layout != null)
+            {
+                // Piste dessinée : altitude et bosses de l'axe au pied de la perpendiculaire, berges selon la distance à
+                // l'axe mesurée en travers.
+                float zf = FootZ(row, (x - row.Center) / row.Scale, out float across);
+                float dq = MathF.Abs(across);
+                float hq = _layout.BaseHeight(zf) + Roller(zf) + SnowNoise(x, row.Z) + BankProfile(dq);
+                if (dq > ReliefStart) hq += Relief(x, row.Z, dq);
+                return hq;
+            }
             float d = MathF.Abs(x - row.Center);
             float h = row.Base + row.Roller + SnowNoise(x, row.Z) + BankProfile(d);
             if (d > ReliefStart) h += Relief(x, row.Z, d);
             return h;
+        }
+
+        /// <summary>
+        /// Écart en travers qui décale le pied de la perpendiculaire le long de l'axe (piste dessinée) : exact sur la piste
+        /// détaillée et un peu au-delà, puis il plafonne en douceur (le relief lointain ne se met pas à pencher sur des
+        /// kilomètres).
+        /// </summary>
+        private float TiltSpan(float q)
+        {
+            float q0 = Config.MeshHalfWidth + 40f;
+            float a = MathF.Abs(q);
+            if (a <= q0) return q;
+            const float soft = 120f;
+            return MathF.Sign(q) * (q0 + soft * MathF.Tanh((a - q0) / soft));
         }
 
         public float Height(float x, float z) => Height(RowAt(z), x);
@@ -479,11 +677,21 @@ namespace SnowRush.Simulation
         public float BackdropHeight(in Row row, float x)
         {
             var c = Config;
-            float d = MathF.Abs(x - row.Center);
+            float d, baseHeight;
+            if (_layout != null)
+            {
+                baseHeight = _layout.BaseHeight(FootZ(row, (x - row.Center) / row.Scale, out float across));
+                d = MathF.Abs(across);
+            }
+            else
+            {
+                baseHeight = row.Base;
+                d = MathF.Abs(x - row.Center);
+            }
             float inner = c.MeshHalfWidth;
             float outer = c.MeshHalfWidth + 40f;
             if (d >= outer) return Height(row, x);
-            float safe = row.Base + BankProfile(d) - c.BackdropMargin;
+            float safe = baseHeight + BankProfile(d) - c.BackdropMargin;
             if (d <= inner) return safe;
             return safe + (Height(row, x) - safe) * SmoothStep(inner, outer, d);
         }
@@ -510,8 +718,17 @@ namespace SnowRush.Simulation
         public float[] BackdropColumns()
         {
             var c = Config;
-            var list = new List<float> { 0f, 20f, c.RideHalfWidth };
-            AddSpan(list, c.RideHalfWidth, c.MeshHalfWidth, 15f);
+            var list = new List<float> { 0f };
+            if (c.RideHalfWidth > 20f + 1e-3f) list.Add(20f); // colonnes croissantes, même pour une piste étroite
+            list.Add(c.RideHalfWidth);
+            if (_layout != null)
+            {
+                // Piste dessinée : berges courtes et raides, virages serrés : des sommets sur la berge et à son sommet,
+                // sinon les grandes mailles du fond traverseraient la berge entre deux sommets.
+                AddSpan(list, c.RideHalfWidth, c.TrackHalfWidth, 5f);
+                AddSpan(list, c.TrackHalfWidth, c.MeshHalfWidth, 10f);
+            }
+            else AddSpan(list, c.RideHalfWidth, c.MeshHalfWidth, 15f);
             AddSpan(list, c.MeshHalfWidth, c.MeshHalfWidth + 40f, 20f);
             AddSpan(list, c.MeshHalfWidth + 40f, c.BackdropHalfWidth, c.BackdropCellWidth);
             return Mirror(list);
@@ -546,36 +763,82 @@ namespace SnowRush.Simulation
 
         /// <summary>
         /// Tremplin du segment <paramref name="segment"/>, s'il y en a un : seulement sur les segments pairs (jamais deux à
-        /// la suite), le premier toujours au segment 2 ; posé sur le couloir libre, plus haut avec la difficulté.
+        /// la suite), le premier toujours au segment 2 ; posé sur le couloir libre, plus haut avec la difficulté. Sur une
+        /// piste dessinée, seulement au début des tronçons à tremplin (lignes droites), jamais dans un virage.
         /// </summary>
         public bool TryGetKicker(int segment, out EndlessKicker kicker)
         {
             kicker = default;
-            if (segment < 2 || (segment & 1) != 0) return false;
             var c = Config;
             var rnd = new HashRandom(Seed, segment, 101);
             float start = segment * c.SegmentLength;
-            float chance = SimMath.Lerp(c.KickerStartChance, c.KickerEndChance, Difficulty(start));
-            if (rnd.Next01() > chance && segment != 2) return false;
+            float z;
+            if (_layout != null)
+            {
+                // Piste dessinée : un tremplin au début de chaque tronçon qui en prévoit un (lignes droites), selon sa
+                // probabilité ; aucun ailleurs.
+                if (!TryFindKickerLeg(start, start + c.SegmentLength, out z, out float chance)) return false;
+                if (rnd.Next01() > chance) return false;
+                z += rnd.Range(-3f, 3f);
+            }
+            else
+            {
+                if (segment < 2 || (segment & 1) != 0) return false;
+                float chance = SimMath.Lerp(c.KickerStartChance, c.KickerEndChance, Difficulty(start));
+                if (rnd.Next01() > chance && segment != 2) return false;
+                z = start + 10f + rnd.Next01() * 20f;
+            }
 
-            float z = start + 10f + rnd.Next01() * 20f;
             float height = SimMath.Lerp(c.KickerStartHeight, c.KickerEndHeight, Difficulty(z)) * rnd.Range(0.85f, 1.15f);
             float width = 4.5f + height;
             float limit = c.RideHalfWidth - width * 0.5f - 2f;
-            float center = CenterX(z);
+            float heading = MathF.Atan(CorridorSlope(z));
             var k = new EndlessKicker
             {
-                X = SimMath.Clamp(CorridorX(z), center - limit, center + limit),
+                X = LateralX(z, SimMath.Clamp(Across(CorridorX(z), z), -limit, limit)),
                 Z = z,
                 Width = width,
                 Length = 2.2f * height + 2.6f,
                 Height = height,
-                Heading = MathF.Atan(CorridorSlope(z)),
+                Heading = heading,
+                CrossScale = _layout != null ? 1f / MathF.Cos(heading) : 0f,
             };
             // Parcours avec arrivée : la réception d'un tremplin ne déborde jamais sur la ligne.
             if (!ContentAllowed(k.ZoneEnd)) return false;
+            // Piste dessinée : pas de tremplin dont la réception partirait dans un virage.
+            if (_layout != null && MathF.Abs(Heading(k.ZoneEnd) - Heading(k.ZoneStart)) > 10f * SimMath.Deg2Rad) return false;
             kicker = k;
             return true;
+        }
+
+        /// <summary>Distance entre le début d'un tronçon à tremplin et le tremplin (piste dessinée).</summary>
+        public const float KickerLegOffset = 16f;
+
+        /// <summary>
+        /// Piste dessinée : tremplin prévu dans [<paramref name="from"/>, <paramref name="to"/>[ : <see cref="KickerLegOffset"/>
+        /// après le début d'un tronçon dont <see cref="PisteLeg.Kickers"/> est positif, à chaque tour du tracé.
+        /// </summary>
+        private bool TryFindKickerLeg(float from, float to, out float z, out float chance)
+        {
+            z = 0f;
+            chance = 0f;
+            if (to <= 0f) return false;
+            float period = _layout.Period;
+            int firstLap = Math.Max(0, (int)MathF.Floor((from - KickerLegOffset) / period));
+            for (int lap = firstLap; lap <= firstLap + 1; lap++)
+            {
+                for (int i = 0; i < _layout.LegCount; i++)
+                {
+                    float k = _layout.Leg(i).Kickers;
+                    if (k <= 0f) continue;
+                    float at = lap * period + _layout.LegStart(i) + KickerLegOffset;
+                    if (at < from || at >= to) continue;
+                    z = at;
+                    chance = k;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -619,7 +882,7 @@ namespace SnowRush.Simulation
             PlaceLights(output, start, end);
             var rnd = new HashRandom(Seed, segment, 202);
             PlaceTrackObstacles(ref rnd, output, start, end, kickers.Slice(0, kickerCount));
-            PlaceBankDecor(ref rnd, output, start, end);
+            PlaceBankDecor(ref rnd, output, start, end, kickers.Slice(0, kickerCount));
             PlaceMarkers(output, start, end);
             PlaceCoins(ref rnd, output, segment, start);
         }
@@ -639,6 +902,11 @@ namespace SnowRush.Simulation
             if (c.MarkerSpacing <= 0f) return;
             float last = HasFinish ? c.FinishZ + 40f : float.MaxValue;
             float d = c.RideHalfWidth + c.MarkerEdgeOffset;
+            if (_layout != null)
+            {
+                PlaceMarkersAlongTrack(output, start, end, last, d);
+                return;
+            }
             for (int side = -1; side <= 1; side += 2)
             {
                 float origin = c.MarkerStart + (side > 0 ? c.MarkerSpacing * 0.5f : 0f);
@@ -649,6 +917,32 @@ namespace SnowRush.Simulation
                     if (z >= end || z > last) break;
                     if (z < start) continue;
                     float x = CenterX(z) + side * d;
+                    if (TooClose(output.Obstacles, x, z, MarkerRadius, 0.3f) || NearLight(output.Lights, x, z, MarkerRadius)) continue;
+                    output.Markers.Add(new EndlessMarker { X = x, Z = z, Side = side });
+                }
+            }
+        }
+
+        /// <summary>
+        /// Balises d'une piste dessinée : même quinconce, mais l'écart est compté le long de la piste (longueur parcourue),
+        /// pour qu'elles restent régulières dans les virages, et elles sont posées en travers de l'axe.
+        /// </summary>
+        private void PlaceMarkersAlongTrack(EndlessSegment output, float start, float end, float last, float d)
+        {
+            var c = Config;
+            float a0 = _layout.ArcLength(start), a1 = _layout.ArcLength(end);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float origin = c.MarkerStart + (side > 0 ? c.MarkerSpacing * 0.5f : 0f);
+                int first = Math.Max(0, (int)MathF.Ceiling((a0 - origin) / c.MarkerSpacing - 1e-4f));
+                for (int k = first; ; k++)
+                {
+                    float a = origin + k * c.MarkerSpacing;
+                    if (a >= a1) break;
+                    float z = _layout.ZAtArcLength(a);
+                    if (z >= end || z > last) break;
+                    if (z < start) continue;
+                    float x = LateralX(z, side * d);
                     if (TooClose(output.Obstacles, x, z, MarkerRadius, 0.3f) || NearLight(output.Lights, x, z, MarkerRadius)) continue;
                     output.Markers.Add(new EndlessMarker { X = x, Z = z, Side = side });
                 }
@@ -669,10 +963,9 @@ namespace SnowRush.Simulation
                 float z = c.LightStart + k * c.LightSpacing;
                 if (z >= end) break;
                 if (z < start) continue;
-                float center = CenterX(z);
                 float d = c.RideHalfWidth + c.LightEdgeOffset;
-                output.Lights.Add(new EndlessLight { X = center - d, Z = z, Side = -1 });
-                output.Lights.Add(new EndlessLight { X = center + d, Z = z, Side = 1 });
+                output.Lights.Add(new EndlessLight { X = LateralX(z, -d), Z = z, Side = -1 });
+                output.Lights.Add(new EndlessLight { X = LateralX(z, d), Z = z, Side = 1 });
             }
         }
 
@@ -695,6 +988,7 @@ namespace SnowRush.Simulation
             float mid = (start + end) * 0.5f;
             float ramp = SmoothStep(c.SafeStartLength, c.SafeStartLength + c.ObstacleRampLength, mid);
             float expected = SimMath.Lerp(c.MinObstaclesPerSegment, c.MaxObstaclesPerSegment, Difficulty(mid)) * ramp;
+            if (_layout != null) expected *= MathF.Max(0f, _layout.LegAt(mid).Obstacles);
             int count = (int)expected + (rnd.Next01() < expected - (int)expected ? 1 : 0);
 
             int placed = 0;
@@ -711,11 +1005,11 @@ namespace SnowRush.Simulation
                     ShapeC = rnd.Next01(),
                 };
                 SizeObstacle(ref o, ref rnd, onBank: false);
-                o.X = CenterX(o.Z) + rnd.Range(-c.RideHalfWidth + 1.5f, c.RideHalfWidth - 1.5f);
+                o.X = LateralX(o.Z, rnd.Range(-c.RideHalfWidth + 1.5f, c.RideHalfWidth - 1.5f));
 
                 if (!ContentAllowed(o.Z)) continue;
                 if (BlocksKicker(kickers, o.X, o.Z, o.Radius)) continue;
-                if (MathF.Abs(o.X - CorridorX(o.Z)) < CorridorHalfWidth(o.Z) + o.Radius) continue;
+                if (MathF.Abs(Across(o.X, o.Z) - Across(CorridorX(o.Z), o.Z)) < CorridorHalfWidth(o.Z) + o.Radius) continue;
                 if (TooClose(output.Obstacles, o.X, o.Z, o.Radius, 4f)) continue;
                 output.Obstacles.Add(o);
                 placed++;
@@ -723,11 +1017,19 @@ namespace SnowRush.Simulation
         }
 
         /// <summary>Forêt sur les berges, sapins de lisière et rochers : décor et limites naturelles (on y chute aussi).</summary>
-        private void PlaceBankDecor(ref HashRandom rnd, EndlessSegment output, float start, float end)
+        private void PlaceBankDecor(ref HashRandom rnd, EndlessSegment output, float start, float end,
+                                    ReadOnlySpan<EndlessKicker> kickers)
         {
             var c = Config;
             int bankTrees = c.BankTreesPerSegment;
             int edgeTrees = c.EdgeTreesPerSegment;
+            if (_layout != null)
+            {
+                // Piste dessinée : alpage dégagé ou forêt dense selon le tronçon.
+                float forest = MathF.Max(0f, _layout.LegAt(0.5f * (start + end)).Forest);
+                bankTrees = (int)MathF.Round(bankTrees * forest);
+                edgeTrees = (int)MathF.Round(edgeTrees * forest);
+            }
             int rocks = (int)c.BankRocksPerSegment + (rnd.Next01() < c.BankRocksPerSegment - (int)c.BankRocksPerSegment ? 1 : 0);
             int total = bankTrees + edgeTrees + rocks;
             for (int i = 0, attempts = 0; i < total && attempts < total * 4; attempts++)
@@ -765,9 +1067,11 @@ namespace SnowRush.Simulation
                     o.Radius = 0.3f * o.Size;
                     d = SimMath.Lerp(c.RideHalfWidth + 5f, c.MeshHalfWidth - 3f, MathF.Sqrt(rnd.Next01()));
                 }
-                o.X = CenterX(o.Z) + side * d;
+                o.X = LateralX(o.Z, side * d);
                 if (TooClose(output.Obstacles, o.X, o.Z, o.Radius * 0.5f, 0.5f)) continue;
                 if (NearLight(output.Lights, o.X, o.Z, o.Radius * 0.5f)) continue;
+                // Piste dessinée étroite : l'élan et la réception d'un tremplin débordent sur les berges, gardées dégagées.
+                if (_layout != null && BlocksKicker(kickers, o.X, o.Z, o.Radius)) continue;
                 output.Obstacles.Add(o);
                 i++;
             }
@@ -807,7 +1111,7 @@ namespace SnowRush.Simulation
                     default: offset = 0f; break;
                 }
                 float z = z0 + i * c.CoinSpacing;
-                TryAddCoin(output, CorridorX(z) + offset, z);
+                TryAddCoin(output, CorridorX(z) + offset * Scale(z), z);
             }
         }
 

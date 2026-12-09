@@ -14,6 +14,8 @@ Journaux des nuits précédentes : [9 décembre](JOURNAL_NUIT_2026-12-09.md) (P1
 - **N3 fait** : le rider bouge beaucoup plus en course (bras dans les virages, appuis sur le nez ou la queue, rebonds,
   coup d'œil en arrière, shifty et bras écartés en l'air, nez relevé à l'ollie, main posée aux grosses réceptions,
   célébration après une figure parfaite, charge avant un tremplin, vibrations à grande vitesse).
+- **N4 fait** : quatre petites pistes qui tournent comme en montagne, une par niveau (verte LES MARMOTTES, bleue LE
+  GRAND LACET, rouge LA COMBE AUX SAPINS, noire LE MUR) ; niveaux des cartes, balises aux couleurs du niveau.
 - **Pour reprendre :** `git fetch origin nuit/2026-12-10` puis `git checkout nuit/2026-12-10`, lire « Plan », puis
   « Fait, commit par commit » et la partie de l'étape en cours.
 - **Pour tester dans Unity :** passer d'abord sur la branche `nuit/2026-12-10` (un `git pull` sur une autre branche
@@ -60,7 +62,7 @@ La demande dit « On fait une nouvelle nuit » : les règles des nuits précéde
 | N1 | Caméra des sauts : le rider reste au centre de l'écran en l'air (il sortait par le bas) | fait |
 | N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | fait |
 | N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | fait |
-| N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | à faire |
+| N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | fait |
 | N5 | Plan des pistes : choisir sa piste sur un plan de station, étoiles et records par piste | à faire |
 | N6 | Page PROFIL | à faire |
 | N7 | Page PREMIUM : abonnement et prix ; souscription « BIENTÔT » (aucun paiement réel) | à faire |
@@ -78,7 +80,8 @@ demande, reçoit la plus grande part de la fin de nuit.
 | 1 | `5efecb5` | N0 : branche créée, journal du 9 décembre archivé, demande recopiée, règles et plan |
 | 2 | `4d30d03` | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
 | 3 | `39fe84e` | N2 : rider de l'accueil manipulable (tourner, vue d'au-dessus, zoom, double toucher), 6 tests |
-| 4 | (ce commit) | N3 : rider plus animé en course, couche de style déterministe (`RiderStyle`), 13 tests |
+| 4 | `0bc8c20` | N3 : rider plus animé en course, couche de style déterministe (`RiderStyle`), 13 tests |
+| 5 | (ce commit) | N4 : 4 petites pistes à virages (verte à noire), niveaux des cartes, balises colorées, 47 tests |
 
 ## N1 : caméra des sauts
 
@@ -179,6 +182,69 @@ Tests (`RiderStyleTests`, 13) :
 - charge sur un tremplin seulement ;
 - même course, mêmes mouvements (déterministe).
 
+## N4 : des pistes avec des virages, de la verte à la noire
+
+Avant, toutes les cartes générées étaient une longue piste presque droite (de légers méandres). Quatre petites pistes
+dessinées s'ajoutent, chacune avec son niveau, comme dans une station :
+
+| Piste | Niveau | Longueur | Vitesse max | Caractère |
+|---|---|---|---|---|
+| LES MARMOTTES | verte | 900 m (≈ 1 min) | 55 km/h | large (48 m), douce (11° au plus), trois grands virages, 3 petits tremplins (1,2 m), presque aucun obstacle |
+| LE GRAND LACET | bleue | 1,1 km | 66 km/h | un grand S (40° à droite puis 42° à gauche), 3 tremplins (2 m), bosses avant l'arrivée |
+| LA COMBE AUX SAPINS | rouge | 1,1 km | 76 km/h | étroite (32 m), deux S serrés dans une forêt dense, sapins sur la piste, 3 tremplins (2,5 m) |
+| LE MUR | noire | 1,2 km | 86 km/h | très étroite (26 m), raide (jusqu'à 29°), virages secs, mur couvert de bosses, rochers, 3 gros tremplins (3 à 3,8 m) |
+
+Comment c'est fait :
+
+- **Le tracé** (`Simulation/PisteLayout.cs`) : une piste est une suite de tronçons (longueur, cap en fin de tronçon,
+  pente, tremplins, obstacles, forêt, bosses). Le cap et la pente passent en douceur d'un tronçon à l'autre ; l'axe et
+  l'altitude sont leurs intégrales exactes (tabulées au mètre). Les pistes sont décrites dans `MapCatalog`.
+- **La neige** (`EndlessCourse`, seulement pour ces pistes : les autres cartes ne changent pas) : l'altitude d'un point
+  est celle de l'axe au pied de la perpendiculaire. La neige descend donc dans le sens de la piste et reste à plat en
+  travers, même dans un virage. Les largeurs (zone praticable, berges) sont mesurées en travers de la piste, et les
+  bosses ont leurs crêtes en travers.
+- **Les virages** ont un rayon d'au moins deux demi-largeurs de piste, berges comprises (70 m au plus serré, sur la
+  noire).
+- **Les tremplins** ne sont que dans les lignes droites prévues pour eux, 16 m après le début du tronçon. Leur élan et
+  leur réception sont dégagés, berges comprises : sur une piste étroite, ils débordent sur les berges.
+- **L'arrivée** est 30 m après la fin du tracé, en ligne droite. L'arche est perpendiculaire à la piste.
+- **Le guidage de la glisse** vise le cap de la piste 0,8 s plus loin : le rider entame les virages comme un vrai
+  rider. Sans rien toucher, il dérive vers l'extérieur des virages de 7 m (verte), 12 m (bleue) ou 15 m (rouge) et
+  reste sur la piste. Sur la noire, il faut tourner.
+- **La sortie de piste** est mesurée en travers de la piste.
+- **Les balises** prennent la couleur du niveau, avec deux bandes blanches. Celles de droite (dans le sens de la
+  descente) ont un sommet orange, comme les jalons des stations. C'est aussi le cas sur FORÊT (bleue), NUIT (rouge) et
+  ALPES en Sans fin (rouge).
+- **Les cartes existantes** reçoivent un niveau : ALPES rouge, FORÊT bleue, NUIT rouge, GRAND SOMMET noire.
+- **Sans fin sur une petite piste** : le tracé se répète et se charge avec la distance (obstacles, couloir plus
+  étroit, tremplins plus hauts, vitesse).
+- **Interface** :
+  - écran MAPS sur 4 colonnes (les grandes cartes en haut, les petites pistes en dessous), avec la pastille du niveau
+    sur chaque carte ;
+  - au départ, un panneau « ● ROUGE  LA COMBE AUX SAPINS » au-dessus du compte à rebours ;
+  - sur l'accueil, la pastille du niveau à côté du nom de la carte.
+
+  Le vrai plan des pistes vient à l'étape N5.
+- **Le relief lointain** reste sous la piste dans les virages serrés : sommets supplémentaires sur les berges, rangées
+  tous les 15 m au lieu de 30 m.
+- **Le temps de référence** (bonus de temps) vaut environ 1,6 fois le temps d'un rider qui suit l'axe sans figure,
+  comme FORÊT et NUIT : 95 s, 95 s, 85 s et 85 s.
+
+Tests (`PisteLayoutTests`, 39 cas, plus 8 cas de départ ajoutés d'eux-mêmes aux `StartGroundingTests`), pour chaque
+piste :
+
+- tracé exact (axe, altitude, longueur parcourue contre une somme pas à pas), bouclage sans à-coup ;
+- virages assez larges ;
+- neige qui descend dans le sens de la piste (à moins de 3°) et à plat en travers ;
+- largeurs mesurées en travers ;
+- tremplins dans les lignes droites, élan et réception dégagés, trois par piste ;
+- couloir libre ;
+- balises au bord, régulières le long de la piste ;
+- relief lointain sous la piste (toutes les cartes) ;
+- quatre pistes différentes, de plus en plus raides, rapides et étroites ;
+- autres cartes inchangées ;
+- un rider qui suit l'axe arrive sans chute ni sortie, avant le temps de référence.
+
 ## Décisions
 
 - **« Que ça rende accro »** est compris avec les garde-fous du cahier des charges (règle 7) : une interface qui donne
@@ -186,6 +252,11 @@ Tests (`RiderStyleTests`, 13) :
   pression : pas de compte à rebours, rien de perdu si l'on ne revient pas, pas de mission « joue N parties ».
 - **Premium** : la page est réelle (offre, prix, avantages), mais aucun paiement n'existe dans le jeu (aucune boutique
   d'applications n'est branchée) : le bouton d'abonnement reste marqué « BIENTÔT » (règle 5).
+- **« Petites pistes »** : des pistes plus courtes (0,9 à 1,2 km, environ une minute) et plus étroites que les grandes
+  cartes, qui tournent comme en montagne. Quatre plutôt que « 2 ou 3 » : une par niveau. Elles reprennent les images
+  des cartes existantes (aucune nouvelle image).
+- **Tremplins sur les pistes** : trois par piste, toujours au même endroit (une piste dessinée se rejoue et
+  s'apprend), dans les lignes droites seulement.
 
 ## À tester dans Unity
 
@@ -228,6 +299,24 @@ Tests (`RiderStyleTests`, 13) :
    (720°, flip). Rien après une réception ratée.
 6. Vérifier que la planche ne s'enfonce pas dans la neige pendant les appuis (elle pivote autour de l'extrémité au
    sol) ; sinon réduire `Press Angle`. Tout couper : décocher `Style Moves`.
+
+**N4, petites pistes** :
+
+1. Menu, MAPS : 8 cartes. En bas : LES MARMOTTES (pastille VERTE), LE GRAND LACET (BLEUE), LA COMBE AUX SAPINS
+   (ROUGE), LE MUR (NOIRE). Choisir LES MARMOTTES, mode Descente, JOUER.
+2. Au départ, le panneau « ● VERTE  LES MARMOTTES » s'affiche au-dessus du compte à rebours. La piste tourne : trois
+   grands virages, balises vertes (sommet orange à droite), trois petits tremplins dans les lignes droites.
+3. Sans toucher aux commandes, le rider suit à peu près les virages. L'arrivée est en ligne droite, sous l'arche.
+4. LE MUR : très raide, il faut tourner. Sortir de la piste fait chuter.
+5. Dans les virages serrés (LA COMBE AUX SAPINS, LE MUR), vérifier :
+   - pas de trou ni de marche dans la neige ;
+   - le relief lointain ne traverse pas les berges ;
+   - aucun sapin sur la réception d'un tremplin ;
+   - la neige n'est pas penchée en travers de la piste.
+6. Sans fin sur une petite piste : la piste continue (le tracé se répète).
+7. FORÊT et NUIT : les balises sont maintenant bleues et rouges.
+8. Sur téléphone, vérifier que la construction des segments ne fait pas d'à-coups : les petites pistes demandent un peu
+   plus de calcul par sommet.
 
 ## Bloqué
 

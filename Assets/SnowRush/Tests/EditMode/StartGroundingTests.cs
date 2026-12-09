@@ -63,7 +63,7 @@ namespace SnowRush.Simulation.Tests
             int steps = (int)(seconds / Dt), grounded = 0;
             for (int i = 0; i < steps; i++)
             {
-                sim.TrackHeading = course.Heading(sim.Position.Z - TrackOrigin.Z); // comme DescentGame.FollowEndless
+                sim.TrackHeading = course.GuidanceHeading(sim.Position.Z - TrackOrigin.Z, sim.Speed); // comme DescentGame.FollowEndless
                 sim.Step(RiderInput.None, Dt);
                 Assert.AreNotEqual(RiderPhase.Crashed, sim.Phase, $"chute à t = {i * Dt:0.00} s");
                 float snow = ground.HeightAt(sim.Position.X, sim.Position.Z);

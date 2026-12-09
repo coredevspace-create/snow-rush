@@ -521,7 +521,7 @@ namespace SnowRush.Game
             float z = endless.LocalZ(player.transform.position);
             _trackZ = z;
             endless.FocusZ = z;
-            player.Simulation.TrackHeading = endless.Course.Heading(z);
+            player.Simulation.TrackHeading = endless.Course.GuidanceHeading(z, player.Simulation.Speed);
         }
 
         private void UpdateEndlessRun()
@@ -565,7 +565,7 @@ namespace SnowRush.Game
         {
             var course = endless.Course;
             float limit = Mathf.Min(endlessOutOfBounds, course.Config.MeshHalfWidth - 8f);
-            if (Mathf.Abs(x - course.CenterX(z)) > limit)
+            if (Mathf.Abs(course.Across(x, z)) > limit) // mesuré en travers de la piste (virages des pistes dessinées)
             {
                 player.Simulation.Crash(CrashReason.OutOfBounds);
                 return;

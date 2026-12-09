@@ -55,8 +55,19 @@ namespace SnowRush.UI
                      new Color(0.02f, 0.05f, 0.13f, 0.95f), UiFit.Stretch, 30f);
             ui.Border(face, new Color(1f, 1f, 1f, 0.35f), 3f, 30f);
             float modeTag = UiKit.Tag(ui, new Vector2(face.x + 22f, face.y + 20f), "MODE", UiTheme.Blue, Color.white, 26f);
-            UiKit.Tag(ui, new Vector2(face.x + 22f + modeTag + 12f, face.y + 20f), UiFormat.Concat("CARTE ", map.Name), new Color(0.02f, 0.05f, 0.13f, 0.82f),
-                      UiTheme.Sky, 26f);
+            // Carte choisie : nom (raccourci si long) et pastille du niveau de la piste.
+            float levelW = UiKit.LevelTagWidth(ui, map.Level, 24f);
+            float mapRoom = face.width - 44f - modeTag - 12f - (levelW > 0f ? levelW + 10f : 0f);
+            string mapText = UiFormat.Concat("CARTE ", map.Name);
+            float mapSize = 26f;
+            if (ui.TextWidth(mapText, mapSize, UiFont.Black) + mapSize * 1.1f > mapRoom) mapText = map.Name;
+            float textW = ui.TextWidth(mapText, mapSize, UiFont.Black);
+            if (textW + mapSize * 1.1f > mapRoom && textW > 0f) mapSize = Mathf.Max(18f, mapSize * (mapRoom - mapSize * 1.1f) / textW);
+            float mapTag = UiKit.Tag(ui, new Vector2(face.x + 22f + modeTag + 12f, face.y + 20f), mapText, new Color(0.02f, 0.05f, 0.13f, 0.82f),
+                                     UiTheme.Sky, mapSize);
+            if (levelW > 0f)
+                UiKit.LevelTag(ui, new Vector2(face.x + 22f + modeTag + 12f + mapTag + 10f, face.y + 20f + (mapSize * 1.5f - 36f) * 0.5f),
+                               map.Level, 24f);
             ui.Text(new Rect(face.x + 26f, face.yMax - 142f, face.width - 52f, 76f), selected.Name, 70f, Color.white, UiFont.Black,
                     UiAlign.Left, UiTextFx.Shadow);
             ui.Text(new Rect(face.x + 26f, face.yMax - 74f, face.width - 52f, 46f),
@@ -312,15 +323,17 @@ namespace SnowRush.UI
             fe.HandleTopBar(UiKit.TopBar(ui, s.Profile), s);
 
             var maps = MapCatalog.All;
-            float gap = 34f;
-            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1500f);
-            float cw = (total - gap) / 2f;
-            float ch = Mathf.Min(cw * 0.6f + 96f, (safe.yMax - 60f - (safe.y + 170f) - gap) / 2f);
+            // Deux colonnes jusqu'à 4 cartes, puis quatre (grandes cartes en haut, petites pistes dessinées en dessous).
+            int columns = maps.Length > 4 ? 4 : 2, rows = (maps.Length + columns - 1) / columns;
+            float gap = columns > 2 ? 24f : 34f;
+            float total = Mathf.Min(safe.width - 2f * UiKit.Margin, columns > 2 ? 1760f : 1500f);
+            float cw = (total - gap * (columns - 1)) / columns;
             float x0 = ui.W * 0.5f - total * 0.5f, y0 = safe.y + 170f;
+            float ch = Mathf.Min(cw * 0.6f + 96f, (safe.yMax - 40f - y0 - gap * (rows - 1)) / rows);
             for (int i = 0; i < maps.Length; i++)
             {
                 float appear = Ease(Mathf.Clamp01((fe.PageTime - i * 0.05f) / 0.3f));
-                var r = new Rect(x0 + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap) + 40f * (1f - appear), cw, ch);
+                var r = new Rect(x0 + (i % columns) * (cw + gap), y0 + (i / columns) * (ch + gap) + 40f * (1f - appear), cw, ch);
                 DrawMapCard(ui, s, fe, r, maps[i]);
             }
         }
@@ -330,16 +343,26 @@ namespace SnowRush.UI
         {
             var state = ui.Button(UiFormat.Join("map_", (int)map.Id), r);
             bool selected = map.Available && s.Map == map.Id;
+            // Tailles de texte à l'échelle de la carte (deux ou quatre colonnes).
+            float k = Mathf.Clamp(r.width / 733f, 0.55f, 1f);
+            float tagSize = Mathf.Max(21f, 26f * k);
             UiKit.Panel(ui, r, 28f, UiTheme.PanelSolid);
             var image = new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 106f);
             ui.Image(image, map.Image, map.Available ? Color.white : new Color(0.55f, 0.6f, 0.7f), UiFit.Cover, 22f);
-            float x = r.x + 28f, w = r.width - 56f;
-            ui.Text(new Rect(x, image.yMax + 6f, w, 54f), map.Name, 48f, Color.white, UiFont.Black);
-            ui.Text(new Rect(x, image.yMax + 52f, w, 40f), map.Info, 28f, UiTheme.TextDim, UiFont.SemiBold);
+            float x = r.x + 28f * k, w = r.width - 56f * k;
+            UiKit.FitText(ui, new Rect(x, image.yMax + 6f, w, 54f), map.Name, Mathf.Max(34f, 48f * k), Color.white);
+            UiKit.FitText(ui, new Rect(x, image.yMax + 52f, w, 40f), map.Info, Mathf.Max(22f, 28f * k), UiTheme.TextDim,
+                          UiFont.SemiBold);
+            // Niveau de la piste, en haut à droite de l'image.
+            if (map.Level != PisteLevel.None)
+            {
+                float lw = UiKit.LevelTagWidth(ui, map.Level, tagSize);
+                UiKit.LevelTag(ui, new Vector2(image.xMax - 16f - lw, image.y + 16f), map.Level, tagSize);
+            }
 
             if (!map.Available)
             {
-                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, 26f);
+                UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "BIENTÔT", UiTheme.PanelLight, Color.white, tagSize);
                 var lockR = UiCanvas.Centered(image.center, 90f, 90f);
                 ui.Fill(lockR, new Color(0.02f, 0.05f, 0.12f, 0.75f), 45f);
                 UiKit.Icon(ui, UiCanvas.Inset(lockR, 21f), "lock", Color.white);
@@ -348,11 +371,11 @@ namespace SnowRush.UI
             }
 
             float tag = selected
-                ? UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉE", UiTheme.Yellow, UiTheme.Ink, 26f)
-                : UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "DISPONIBLE", UiTheme.Green, UiTheme.Ink, 26f);
-            if (map.ForceNight)
+                ? UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "SÉLECTIONNÉE", UiTheme.Yellow, UiTheme.Ink, tagSize)
+                : UiKit.Tag(ui, new Vector2(image.x + 16f, image.y + 16f), "DISPONIBLE", UiTheme.Green, UiTheme.Ink, tagSize);
+            if (map.ForceNight && k > 0.8f) // cartes étroites : la ligne de présentation le dit déjà
                 UiKit.Tag(ui, new Vector2(image.x + 16f + tag + 10f, image.y + 16f), "TOUJOURS DE NUIT", new Color(0.02f, 0.05f, 0.13f, 0.85f),
-                          UiTheme.Sky, 26f);
+                          UiTheme.Sky, tagSize);
             if (selected) ui.Border(r, UiTheme.Yellow, 4f, 28f);
 
             // Record de la carte dans le mode choisi, en bas de l'image.
@@ -362,11 +385,12 @@ namespace SnowRush.UI
             string second = endless ? BestDistanceText(p.BestDistanceFor(map.Id)) : UiFormat.Time(p.BestTimeFor(map.Id));
             ui.Image(new Rect(image.x, image.yMax - 76f, image.width, 76f), "grad_v", new Color(0.02f, 0.05f, 0.13f, 0.9f),
                      UiFit.Stretch, 22f);
+            float recordSize = Mathf.Max(20f, 30f * k);
             ui.Text(new Rect(image.x + 18f, image.yMax - 62f, image.width - 36f, 50f),
                     best > 0 ? UiFormat.Join(endless ? "SANS FIN  Record : " : "DESCENTE  Record : ", best)
-                        : endless ? "SANS FIN  Record : --" : "DESCENTE  Record : --", 30f,
+                        : endless ? "SANS FIN  Record : --" : "DESCENTE  Record : --", recordSize,
                     UiTheme.Gold, UiFont.ExtraBold);
-            ui.Text(new Rect(image.x + 18f, image.yMax - 62f, image.width - 36f, 50f), second, 30f, Color.white, UiFont.Bold,
+            ui.Text(new Rect(image.x + 18f, image.yMax - 62f, image.width - 36f, 50f), second, recordSize, Color.white, UiFont.Bold,
                     UiAlign.Right);
 
             if (!state.Clicked) return;
