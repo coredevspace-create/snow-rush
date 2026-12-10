@@ -16,6 +16,9 @@ Journaux des nuits précédentes : [9 décembre](JOURNAL_NUIT_2026-12-09.md) (P1
   célébration après une figure parfaite, charge avant un tremplin, vibrations à grande vitesse).
 - **N4 fait** : quatre petites pistes qui tournent comme en montagne, une par niveau (verte LES MARMOTTES, bleue LE
   GRAND LACET, rouge LA COMBE AUX SAPINS, noire LE MUR) ; niveaux des cartes, balises aux couleurs du niveau.
+- **N5 fait** : le bouton MAPS ouvre un plan des pistes (les 8 pistes tracées à leur couleur sur l'image du massif,
+  numérotées de la plus facile à la plus dure, avec une fiche à droite). Trois étoiles par piste en Descente
+  (ARRIVÉE, CHRONO, SANS CHUTE), qui tombent à l'écran d'arrivée ; une étoile neuve rapporte 5 gemmes.
 - **Pour reprendre :** `git fetch origin nuit/2026-12-10` puis `git checkout nuit/2026-12-10`, lire « Plan », puis
   « Fait, commit par commit » et la partie de l'étape en cours.
 - **Pour tester dans Unity :** passer d'abord sur la branche `nuit/2026-12-10` (un `git pull` sur une autre branche
@@ -63,7 +66,7 @@ La demande dit « On fait une nouvelle nuit » : les règles des nuits précéde
 | N2 | Rider de l'accueil : le faire tourner dans tous les sens au doigt, zoom, retour de face | fait |
 | N3 | Rider plus animé en course (bras, flexion, grabs, réceptions, regard…) | fait |
 | N4 | Pistes : niveaux verte, bleue, rouge, noire ; petites pistes à virages, toutes différentes | fait |
-| N5 | Plan des pistes : choisir sa piste sur un plan de station, étoiles et records par piste | à faire |
+| N5 | Plan des pistes : choisir sa piste sur un plan de station, étoiles et records par piste | fait |
 | N6 | Page PROFIL | à faire |
 | N7 | Page PREMIUM : abonnement et prix ; souscription « BIENTÔT » (aucun paiement réel) | à faire |
 | N8 | Interface beaucoup plus développée, inspirée des jeux connus | à faire |
@@ -81,7 +84,8 @@ demande, reçoit la plus grande part de la fin de nuit.
 | 2 | `4d30d03` | N1 : caméra des sauts, retard vertical borné, rider visé et recentré en l'air, 3 tests |
 | 3 | `39fe84e` | N2 : rider de l'accueil manipulable (tourner, vue d'au-dessus, zoom, double toucher), 6 tests |
 | 4 | `0bc8c20` | N3 : rider plus animé en course, couche de style déterministe (`RiderStyle`), 13 tests |
-| 5 | (ce commit) | N4 : 4 petites pistes à virages (verte à noire), niveaux des cartes, balises colorées, 47 tests |
+| 5 | `4e22f45` | N4 : 4 petites pistes à virages (verte à noire), niveaux des cartes, balises colorées, 47 tests |
+| 6 | (ce commit) | N5 : plan des pistes, 3 étoiles par piste (arrivée, chrono, sans chute), étoiles à l'arrivée, 6 tests |
 
 ## N1 : caméra des sauts
 
@@ -245,6 +249,94 @@ piste :
 - autres cartes inchangées ;
 - un rider qui suit l'axe arrive sans chute ni sortie, avant le temps de référence.
 
+## N5 : le plan des pistes et les étoiles
+
+Le bouton MAPS de l'accueil ouvrait une grille de huit cartes. Il ouvre maintenant un **plan des pistes**, comme le
+plan d'une station de ski, et chaque piste a **trois étoiles** à gagner, comme dans les jeux à niveaux connus (trois
+étoiles par niveau).
+
+**Le plan** (`Runtime/UI/PisteMapScreen.cs`) :
+
+- Les pistes sont tracées sur l'image du massif (`map_peak`, déjà dans le projet), chacune à la couleur de son niveau,
+  avec un liseré blanc. Elles sont numérotées de 1 à 8, de la plus facile à la plus dure :
+
+  | N° | Piste | Niveau |
+  |---|---|---|
+  | 1 | LES MARMOTTES | verte |
+  | 2 | FORÊT | bleue |
+  | 3 | LE GRAND LACET | bleue |
+  | 4 | ALPES | rouge |
+  | 5 | NUIT | rouge |
+  | 6 | LA COMBE AUX SAPINS | rouge |
+  | 7 | LE MUR | noire |
+  | 8 | GRAND SOMMET | noire, en pointillés, « BIENTÔT » |
+
+- Le tracé vient de la vraie forme de la piste : on relève l'axe de la piste générée, sans sa pente générale, et on
+  l'exagère pour qu'il se lise sur le plan. Les virages d'une piste sur le plan sont donc ceux qu'on descend.
+- À l'ouverture, les pistes se dessinent une à une. Sous chaque départ, une pastille montre les étoiles gagnées.
+- Toucher une piste (son départ ou son tracé) la met en avant : trait plus épais et blanc autour, halo sur le départ,
+  un petit point qui la descend toutes les 7 s. GRAND SOMMET répond « piste en préparation ».
+- Sous le plan, la légende des niveaux et le compteur d'étoiles (« 6/21 »).
+- La fiche à droite :
+  - en-tête : image, numéro, niveau, « NUIT » s'il y a lieu, nom ;
+  - difficulté et description ;
+  - les 3 étoiles avec leur condition (« Moins de 1:25 ») ;
+  - l'objectif suivant (« Objectif : finir sans chute »), ou « PISTE MAÎTRISÉE : 3 ÉTOILES ! » ;
+  - le choix du mode (DESCENTE ou SANS FIN) ;
+  - les records Descente (score, temps) et Sans fin (score, distance) ;
+  - deux boutons :
+    - CHOISIR : retour à l'accueil avec cette piste ;
+    - JOUER : la course part tout de suite.
+- Écrans étroits (4:3) : le plan garde ses proportions, se centre face à la fiche, la légende raccourcit.
+
+**Les étoiles** (`Simulation/PisteStars.cs`), en Descente seulement (le Sans fin n'a pas d'arrivée) :
+
+| Étoile | Condition |
+|---|---|
+| ARRIVÉE | finir la descente |
+| CHRONO | finir en moins que le temps de référence de la piste (celui du bonus de temps) |
+| SANS CHUTE | finir sans aucune chute |
+
+Les temps de référence sont ceux des cartes :
+
+| Piste | Temps de référence |
+|---|---|
+| ALPES | 1:40 |
+| FORÊT | 2:05 |
+| NUIT | 1:55 |
+| LES MARMOTTES, LE GRAND LACET | 1:35 |
+| LA COMBE AUX SAPINS, LE MUR | 1:25 |
+
+Règles des étoiles :
+
+- **Gagnées pour toujours**, même si l'on rejoue moins bien.
+- **Gemmes** : une étoile gagnée pour la première fois rapporte 5 gemmes. 21 étoiles possibles, soit 105 gemmes.
+- **Deux succès** :
+  - « Trois étoiles » : les 3 étoiles d'une piste, 10 gemmes ;
+  - « Étoile des neiges » : 15 étoiles, 20 gemmes.
+- **Sauvegarde** : avec les records de chaque carte, et un champ à part pour ALPES (dont les records sont ailleurs).
+  Les anciennes sauvegardes commencent à 0 étoile. Une valeur abîmée est nettoyée au chargement.
+
+**À l'arrivée** (`ResultsScreen`), en Descente :
+
+- Les trois places d'étoiles s'affichent à droite du titre, sous la barre des monnaies. Les étoiles gagnées tombent
+  une à une en tournant, avec un son qui monte d'une note à chaque étoile et des éclats dorés. « NOUVELLE » s'affiche
+  sur celles gagnées pour la première fois.
+- Dans les récompenses, une ligne « Étoile CHRONO gagnée » (ou « 3 nouvelles étoiles ») avec ses gemmes.
+
+Le temps de référence de la course est transmis au profil avec le résultat. Le bonus de temps et l'étoile CHRONO
+comparent donc au même temps.
+
+Tests (`PisteStarsTests`, 6 cas) :
+
+- les trois étoiles se gagnent chacune de leur côté ;
+- elles s'ajoutent d'une course à l'autre sans jamais se perdre ;
+- les gemmes ne sont données qu'une fois ;
+- les étoiles sont gardées par carte, ALPES compris ;
+- le nettoyage d'une sauvegarde abîmée ;
+- chaque carte jouable a un temps de référence. Sur les petites pistes, les tests de N4 vérifient déjà qu'un rider
+  qui suit l'axe arrive avant ce temps.
+
 ## Décisions
 
 - **« Que ça rende accro »** est compris avec les garde-fous du cahier des charges (règle 7) : une interface qui donne
@@ -257,6 +349,10 @@ piste :
   des cartes existantes (aucune nouvelle image).
 - **Tremplins sur les pistes** : trois par piste, toujours au même endroit (une piste dessinée se rejoue et
   s'apprend), dans les lignes droites seulement.
+- **Étoiles** : trois conditions simples, lisibles d'avance sur la fiche, gagnées pour toujours. Elles donnent un but
+  à chaque piste sans pression : rien ne se perd, aucun délai. Seule une étoile neuve rapporte des gemmes.
+- **Numéros du plan** : de 1 à 8 dans l'ordre de difficulté, pour que le plan se lise comme une progression.
+- **Accueil** : le bouton garde son nom « MAPS » (celui des maquettes) ; la page s'appelle PLAN DES PISTES.
 
 ## À tester dans Unity
 
@@ -317,6 +413,25 @@ piste :
 7. FORÊT et NUIT : les balises sont maintenant bleues et rouges.
 8. Sur téléphone, vérifier que la construction des segments ne fait pas d'à-coups : les petites pistes demandent un peu
    plus de calcul par sommet.
+
+**N5, plan des pistes et étoiles** :
+
+1. Accueil, MAPS : le plan des pistes s'ouvre et les huit pistes se dessinent une à une, chacune à sa couleur. La piste
+   choisie est en avant, un point blanc la descend.
+2. Toucher le départ ou le tracé d'une autre piste : la fiche change. Toucher la 8 (pointillés) : « GRAND SOMMET :
+   piste en préparation ».
+3. Choisir LE MUR, CHOISIR : retour à l'accueil, message « Piste LE MUR choisie », la carte de l'accueil montre LE MUR
+   et NOIRE. Rouvrir MAPS, choisir une piste, JOUER : la course part directement.
+4. Finir LES MARMOTTES en Descente sans chute et en moins de 1:35. À l'arrivée :
+   - les trois étoiles tombent une à une, avec « NOUVELLE » ;
+   - les récompenses indiquent « 3 nouvelles étoiles » et +15 gemmes ;
+   - le succès « Trois étoiles » est obtenu.
+5. Refaire la même piste : les étoiles tombent encore, sans « NOUVELLE » ni gemmes. Le plan affiche 3 étoiles sous le
+   départ 1, et la fiche « PISTE MAÎTRISÉE : 3 ÉTOILES ! ».
+6. Finir une course avec une chute : la place SANS CHUTE reste vide.
+7. Sur la fiche, passer en SANS FIN : « Les étoiles se gagnent en mode DESCENTE ». En Sans fin, l'écran d'arrivée n'a
+   pas d'étoiles.
+8. Écran 4:3 (iPad, ou Game view en 4:3) : le plan est centré face à la fiche, rien ne se chevauche.
 
 ## Bloqué
 

@@ -115,6 +115,8 @@ namespace SnowRush.Simulation
         public int DistancePoints;
         /// <summary>Multiplicateur de score permanent appliqué pendant la partie (0 ou 1 : aucun).</summary>
         public float ScoreMultiplier;
+        /// <summary>Temps de référence de la Descente (s) : bonus de temps et étoile CHRONO ; 0 : celui de la carte.</summary>
+        public float ParTime;
     }
 
     /// <summary>Ce que la descente a rapporté (affiché sur l'écran de fin).</summary>
@@ -136,6 +138,12 @@ namespace SnowRush.Simulation
         public readonly List<MissionState> CompletedMissions = new List<MissionState>();
         /// <summary>Flocons gagnés pour la route des sommets (<see cref="Road.FlakesFor"/>).</summary>
         public int FlakesGained;
+        /// <summary>Étoiles que vaut cette descente (bits de <see cref="PisteStars"/>), déjà gagnées ou non.</summary>
+        public int Stars;
+        /// <summary>Celles gagnées pour la première fois (comptées dans <see cref="GemsGained"/>).</summary>
+        public int NewStars;
+        /// <summary>Gemmes des nouvelles étoiles.</summary>
+        public int StarGems;
         public bool LevelUp => LevelAfter > LevelBefore;
     }
 
@@ -169,6 +177,8 @@ namespace SnowRush.Simulation
             new AchievementDef { Id = "runs10", Name = "Pisteur", Description = "Terminer 10 descentes", Icon = "finish", Gems = 10, Target = 10, Progress = p => p.RunsFinished },
             new AchievementDef { Id = "level5", Name = "Habitué", Description = "Atteindre le niveau 5", Icon = "medal", Gems = 10, Target = 5, Progress = p => p.Level },
             new AchievementDef { Id = "endless3k", Name = "Longue route", Description = "Parcourir 3 km d'une traite en mode Sans fin", Icon = "all_inclusive", Gems = 15, Target = 3000, Progress = p => (int)p.BestEndlessDistanceAllMaps },
+            new AchievementDef { Id = "stars3", Name = "Trois étoiles", Description = "Gagner les 3 étoiles d'une piste", Icon = "star", Gems = 10, Target = PisteStars.PerMap, Progress = p => p.BestStarCount },
+            new AchievementDef { Id = "stars15", Name = "Étoile des neiges", Description = "Réunir 15 étoiles", Icon = "star", Gems = 20, Target = 15, Progress = p => p.TotalStars },
         };
     }
 
@@ -186,6 +196,8 @@ namespace SnowRush.Simulation
         /// <summary>Sans fin : plus longue distance (m).</summary>
         public float BestDistance;
         public int Runs;
+        /// <summary>Descente : étoiles gagnées (bits de <see cref="PisteStars"/>).</summary>
+        public int Stars;
     }
 
     /// <summary>
@@ -265,6 +277,8 @@ namespace SnowRush.Simulation
         public int BestEndlessScore;
         /// <summary>Plus longue distance (m) parcourue en une partie Sans fin (carte ALPES).</summary>
         public float BestEndlessDistance;
+        /// <summary>Étoiles de la Descente ALPES (bits de <see cref="PisteStars"/> ; autres cartes : <see cref="MapRecords"/>).</summary>
+        public int AlpesStars;
         /// <summary>Records des autres cartes, par carte et par mode.</summary>
         public List<MapRecord> MapRecords = new List<MapRecord>();
         public int EndlessRuns;
@@ -374,6 +388,43 @@ namespace SnowRush.Simulation
             }
         }
 
+        /// <summary>Étoiles gagnées sur une carte (bits de <see cref="PisteStars"/>).</summary>
+        public int StarsFor(MapId map)
+        {
+            if (map == MapId.Alpes) return AlpesStars & PisteStars.All;
+            var r = FindRecord(map, GameMode.Descente);
+            return r != null ? r.Stars & PisteStars.All : 0;
+        }
+
+        /// <summary>Nombre d'étoiles gagnées sur une carte (0 à 3).</summary>
+        public int StarCount(MapId map) => PisteStars.Count(StarsFor(map));
+
+        /// <summary>Étoiles gagnées sur toutes les cartes.</summary>
+        public int TotalStars
+        {
+            get
+            {
+                int n = PisteStars.Count(AlpesStars);
+                if (MapRecords == null) return n;
+                foreach (var r in MapRecords)
+                    if (r.Mode == (int)GameMode.Descente) n += PisteStars.Count(r.Stars);
+                return n;
+            }
+        }
+
+        /// <summary>Le plus d'étoiles gagnées sur une même carte (0 à 3).</summary>
+        public int BestStarCount
+        {
+            get
+            {
+                int best = PisteStars.Count(AlpesStars);
+                if (MapRecords == null) return best;
+                foreach (var r in MapRecords)
+                    if (r.Mode == (int)GameMode.Descente) best = Math.Max(best, PisteStars.Count(r.Stars));
+                return best;
+            }
+        }
+
         private MapRecord FindRecord(MapId map, GameMode mode)
         {
             if (MapRecords == null) return null;
@@ -430,7 +481,9 @@ namespace SnowRush.Simulation
                 r.BestScore = Math.Max(0, r.BestScore);
                 r.BestTime = Math.Max(0f, r.BestTime);
                 r.BestDistance = Math.Max(0f, r.BestDistance);
+                r.Stars = r.Mode == (int)GameMode.Descente ? r.Stars & PisteStars.All : 0;
             }
+            AlpesStars &= PisteStars.All;
             BestTrickName ??= "";
             Name = string.IsNullOrWhiteSpace(Name) ? "Rider" : Name.Trim();
             if (!OwnedBoards.Contains(BoardCatalog.DefaultBoard)) OwnedBoards.Add(BoardCatalog.DefaultBoard);
@@ -685,10 +738,14 @@ namespace SnowRush.Simulation
                 }
                 if (newTime) rewards.NewBestTime = true;
                 if (newScore) rewards.NewBestScore = bestScore > 0 || run.Score > 0;
+                // Étoiles : celles de cette descente s'ajoutent, une étoile neuve rapporte des gemmes.
+                rewards.Stars = PisteStars.Earned(run);
+                rewards.NewStars = rewards.Stars & ~StarsFor(run.Map);
                 if (run.Map == MapId.Alpes)
                 {
                     if (newTime) BestTime = run.Time;
                     if (newScore) BestScore = run.Score;
+                    AlpesStars |= rewards.Stars;
                 }
                 else
                 {
@@ -696,7 +753,11 @@ namespace SnowRush.Simulation
                     r.Runs++;
                     if (newTime) r.BestTime = run.Time;
                     if (newScore) r.BestScore = run.Score;
+                    r.Stars |= rewards.Stars;
                 }
+                rewards.StarGems = PisteStars.Count(rewards.NewStars) * PisteStars.GemsPerStar;
+                rewards.GemsGained += rewards.StarGems;
+                Gems += rewards.StarGems;
             }
             if (run.MaxCombo > BestCombo)
             {

@@ -370,7 +370,11 @@ namespace SnowRush.Game
             Distance = finished && Mode == GameMode.Descente ? FinishDistance : Distance,
             DistancePoints = Score.DistancePoints,
             ScoreMultiplier = Score.ScoreMultiplier,
+            ParTime = Mode == GameMode.Descente ? DescenteParTime : 0f,
         };
+
+        /// <summary>Temps de référence de la Descente (s) : bonus de temps et étoile CHRONO.</summary>
+        private float DescenteParTime => Map.GeneratedDescente ? Map.ParTime : parTime;
 
         // ------------------------------------------------------------------ Phases
 
@@ -416,8 +420,7 @@ namespace SnowRush.Game
             _gameOverAt = -1f;
             if (Mode == GameMode.Descente)
             {
-                float par = Map.GeneratedDescente ? Map.ParTime : parTime;
-                TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, par - RunTime) * pointsPerSecondUnderPar));
+                TimeBonus = Score.AddBonus(Mathf.RoundToInt(Mathf.Max(0f, DescenteParTime - RunTime) * pointsPerSecondUnderPar));
             }
             LastReport = BuildReport(true);
             LastRewards = ApplyToProfile(LastReport);

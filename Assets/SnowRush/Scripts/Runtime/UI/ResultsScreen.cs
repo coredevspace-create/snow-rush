@@ -19,9 +19,14 @@ namespace SnowRush.UI
         private const float RecordAt = 1.25f;
         /// <summary>Durée du tampon NOUVEAU RECORD (et de celui de la montée de niveau) au centre de son panneau.</summary>
         private const float StampTime = 1.5f;
+        /// <summary>Étoiles de la Descente : la première tombe à ce moment, les suivantes à intervalle régulier.</summary>
+        private const float StarsAt = 0.4f, StarStep = 0.3f;
+        private const float StarSlotW = 130f, StarGap = 10f, StarSize = 80f;
 
         private readonly UiParticles _particles = new UiParticles(200);
         private int _ticks;
+        /// <summary>Étoiles déjà apparues (son et éclats une seule fois).</summary>
+        private int _starsShown;
         private bool _checked, _recordFx, _almostFx, _levelFx;
         private float _levelTime;
         private string _recordValue, _almostText, _unlockText;
@@ -30,6 +35,7 @@ namespace SnowRush.UI
         {
             _particles.Clear();
             _ticks = 0;
+            _starsShown = 0;
             _checked = _recordFx = _almostFx = _levelFx = false;
             _levelTime = 0f;
             _recordValue = _almostText = _unlockText = null;
@@ -79,13 +85,22 @@ namespace SnowRush.UI
 
             string title = endless ? UiFormat.Concat("SANS FIN : ", UiFormat.Upper(UiFormat.Distance(report.Distance)))
                 : report.Finished ? "COURSE TERMINÉE !" : "PARTIE TERMINÉE !";
-            ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), title,
-                    100f, UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
-
             float total = Mathf.Min(safe.width - 2f * UiKit.Margin, 1780f);
             float gap = 30f;
             float leftW = total * 0.54f, rightW = total - leftW - gap;
             float x0 = ui.W * 0.5f - total * 0.5f;
+            if (endless)
+                ui.Text(new Rect(0f, safe.y + 96f - 30f * (1f - appear), ui.W, 120f), title,
+                        100f, UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
+            else
+            {
+                // Descente : le titre entre le logo et les trois étoiles de la piste, qui tombent une à une sous la barre des monnaies.
+                float starsW = 3f * StarSlotW + 2f * StarGap, starsX = x0 + total - starsW;
+                float tx = safe.x + 340f;
+                UiKit.FitText(ui, new Rect(tx, safe.y + 96f - 30f * (1f - appear), starsX - 30f - tx, 120f), title, 100f,
+                              UiCanvas.WithAlpha(Color.white, appear), UiFont.Black, UiAlign.Center, UiTextFx.Outline);
+                DrawStars(ui, new Vector2(starsX, safe.y + 100f), rewards, age, appear);
+            }
             float y0 = safe.y + 222f, h = 640f;
             // Le tampon du record fait trembler les panneaux.
             var shake = Vector2.zero;
@@ -136,6 +151,56 @@ namespace SnowRush.UI
             var replay = UiCanvas.Scale(new Rect(bx + menuW + pairGap, by, replayW, replayH), pulse * (0.9f + 0.1f * appear));
             if (UiKit.Button(ui, "results_replay", replay, "REJOUER", "replay", UiButtonStyle.Primary, true, 86f))
                 s.StartRun();
+        }
+
+        /// <summary>
+        /// Les trois étoiles de la piste (arrivée, chrono, sans chute) : les places vides d'abord, puis chaque étoile gagnée
+        /// tombe en tournant avec un son qui monte ; « NOUVELLE » sur celles gagnées pour la première fois.
+        /// </summary>
+        private void DrawStars(UiCanvas ui, Vector2 topLeft, RunRewards rewards, float age, float appear)
+        {
+            for (int i = 0; i < PisteStars.Bits.Length; i++)
+            {
+                int bit = PisteStars.Bits[i];
+                bool earned = (rewards.Stars & bit) != 0;
+                var slot = new Rect(topLeft.x + i * (StarSlotW + StarGap), topLeft.y, StarSlotW, 116f);
+                var center = new Vector2(slot.center.x, slot.y + StarSize * 0.5f);
+                // Place vide : étoile sombre.
+                UiKit.Icon(ui, UiCanvas.Centered(center + new Vector2(0f, 4f), StarSize + 8f, StarSize + 8f), "star",
+                           new Color(0.01f, 0.03f, 0.09f, 0.55f * appear));
+                UiKit.Icon(ui, UiCanvas.Centered(center, StarSize, StarSize), "star", new Color(1f, 1f, 1f, 0.16f * appear));
+                float at = StarsAt + i * StarStep, t = age - at;
+                bool shown = earned && t >= 0f;
+                if (shown)
+                {
+                    if (_starsShown <= i)
+                    {
+                        _starsShown = i + 1;
+                        UiCanvas.PlaySound(UiSound.Reward, 1f + 0.14f * i);
+                        _particles.Burst(center, 16, UiParticleShape.Sparkle, 560f, 360f, null, 56f, 0.8f);
+                    }
+                    float scale = t < 0.16f ? Mathf.Lerp(2.2f, 0.88f, Ease(t / 0.16f))
+                        : t < 0.3f ? Mathf.Lerp(0.88f, 1f, (t - 0.16f) / 0.14f) : 1f;
+                    float spin = Mathf.Lerp(-70f, 0f, Ease(Mathf.Clamp01(t / 0.3f)));
+                    float shine = 0.5f + 0.5f * Mathf.Sin(ui.Time * 2.4f + i);
+                    ui.Image(UiCanvas.Centered(center, 170f, 170f), "glow", new Color(1f, 0.82f, 0.3f, (0.3f + 0.2f * shine) * Mathf.Clamp01(t / 0.2f)),
+                             UiFit.Stretch);
+                    ui.PushRotation(spin, center);
+                    UiKit.Icon(ui, UiCanvas.Centered(center, StarSize * scale, StarSize * scale), "star", UiTheme.Gold);
+                    ui.PopRotation();
+                    if ((rewards.NewStars & bit) != 0 && t > 0.3f)
+                    {
+                        // Gagnée pour la première fois : petite pastille penchée, collée en bas à droite de l'étoile.
+                        const string fresh = "NOUVELLE";
+                        var tag = new Vector2(center.x + 2f, center.y + 10f);
+                        ui.PushRotation(-8f, tag + new Vector2(40f, 12f));
+                        UiKit.Tag(ui, tag, fresh, UiTheme.Red, Color.white, 16f * HudScreen.PopScale(t - 0.3f));
+                        ui.PopRotation();
+                    }
+                }
+                UiKit.FitText(ui, new Rect(slot.x, slot.y + StarSize + 4f, slot.width, 32f), PisteStars.Name(bit), 25f,
+                              UiCanvas.WithAlpha(shown ? Color.white : UiTheme.TextDim, appear), UiFont.Black, UiAlign.Center, UiTextFx.Shadow);
+            }
         }
 
         /// <summary>
@@ -316,10 +381,27 @@ namespace SnowRush.UI
             const int maxRows = 3;
             int roadTiers = Road.ReachedWith(profile.Flakes) - Road.ReachedWith(profile.Flakes - rewards.FlakesGained);
             bool unlocks = _unlockText != null && _levelFx;
-            int total = (unlocks ? 1 : 0) + rewards.CompletedMissions.Count + (roadTiers > 0 ? 1 : 0) + rewards.NewAchievements.Count;
+            bool newStars = rewards.NewStars != 0;
+            int total = (unlocks ? 1 : 0) + (newStars ? 1 : 0) + rewards.CompletedMissions.Count + (roadTiers > 0 ? 1 : 0)
+                        + rewards.NewAchievements.Count;
             int shown = 0;
             const string claim = "À RÉCUPÉRER";
             float tagW = ui.TextWidth(claim, 24f, UiFont.Black) + 24f * 1.1f;
+            if (newStars)
+            {
+                // Étoiles gagnées pour la première fois sur cette piste : des gemmes.
+                var row = new Rect(x, ay, w, 46f);
+                UiKit.Icon(ui, new Rect(row.x, row.y + 4f, 38f, 38f), "star", UiTheme.Gold);
+                int count = PisteStars.Count(rewards.NewStars);
+                string text = count == 1 ? UiFormat.Concat(UiFormat.Concat("Étoile ", PisteStars.Name(FirstBit(rewards.NewStars))), " gagnée")
+                    : UiFormat.Join(null, count, " nouvelles étoiles");
+                UiKit.FitText(ui, new Rect(row.x + 50f, row.y, w - 200f, row.height), text, 30f, Color.white, UiFont.Bold);
+                ui.Image(new Rect(row.xMax - 130f, row.y + 2f, 42f, 42f), "gem", Color.white, UiFit.Contain);
+                ui.Text(new Rect(row.xMax - 84f, row.y, 84f, row.height), UiFormat.Join("+", rewards.StarGems), 30f, UiTheme.Gem, UiFont.Black,
+                        UiAlign.Right);
+                ay += 52f;
+                shown++;
+            }
             if (unlocks)
             {
                 // Montée de niveau : ce qui se débloque en boutique.
@@ -368,6 +450,13 @@ namespace SnowRush.UI
             if (total == 0)
                 UiKit.FitText(ui, new Rect(x, ay, w, 40f), "Les flocons font avancer la ROUTE des sommets.", 28f, UiTheme.TextDim,
                               UiFont.SemiBold);
+        }
+
+        private static int FirstBit(int stars)
+        {
+            foreach (int bit in PisteStars.Bits)
+                if ((stars & bit) != 0) return bit;
+            return 0;
         }
 
         private static void Tile(UiCanvas ui, Rect r, string image, string icon, string value, Color color)

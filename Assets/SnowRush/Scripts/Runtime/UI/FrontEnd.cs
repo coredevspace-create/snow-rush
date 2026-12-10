@@ -68,6 +68,7 @@ namespace SnowRush.UI
         private readonly MissionsScreen _missions = new MissionsScreen();
         private readonly RoadScreen _road = new RoadScreen();
         private readonly CollectionScreen _collection = new CollectionScreen();
+        private readonly PisteMapScreen _pistes = new PisteMapScreen();
 
         /// <summary>Plein écran des récompenses (coffre à ouvrir, cadeau reçu), par-dessus les menus.</summary>
         public RewardOverlay Rewards { get; } = new RewardOverlay();
@@ -188,7 +189,7 @@ namespace SnowRush.UI
             {
                 case MenuPage.Main: _menus.DrawMain(ui, s, this); break;
                 case MenuPage.Modes: _menus.DrawModes(ui, s, this); break;
-                case MenuPage.Maps: _menus.DrawMaps(ui, s, this); break;
+                case MenuPage.Maps: _pistes.Draw(ui, s, this); break;
                 case MenuPage.Customize: _customize.Draw(ui, s, this); break;
                 case MenuPage.Shop: _shop.Draw(ui, s, this); break;
                 case MenuPage.Records: _menus.DrawRecords(ui, s, this); break;
@@ -243,6 +244,7 @@ namespace SnowRush.UI
             if (page == MenuPage.Customize) _customize.Open(s);
             if (page == MenuPage.Shop) _shop.Open(s, shopTab, shopFocus);
             if (page == MenuPage.Road) _road.Open();
+            if (page == MenuPage.Maps) _pistes.Open(s);
             Page = page;
             PageTime = 0f;
         }
@@ -283,8 +285,9 @@ namespace SnowRush.UI
                                    "planches et accessoires en boutique. Aucun achat en argent réel.", "coin");
                     break;
                 case UiKit.TopBarAction.BuyGems:
-                    Info("GEMMES", "Les gemmes se gagnent en montant de niveau et en réussissant des succès. Elles achètent les " +
-                                   "objets épiques et légendaires de la boutique. Aucun achat en argent réel.", "gem");
+                    Info("GEMMES", "Les gemmes se gagnent en montant de niveau, en réussissant des succès et en décrochant les " +
+                                   "étoiles des pistes. Elles achètent les objets épiques et légendaires de la boutique. Aucun achat " +
+                                   "en argent réel.", "gem");
                     break;
                 case UiKit.TopBarAction.Premium:
                     ComingSoon("PASSE PREMIUM", "Le Passe Premium arrivera avec les achats sécurisés (vérifiés sur serveur). " +
